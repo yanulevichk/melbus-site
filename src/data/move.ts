@@ -28,8 +28,8 @@ export const EXAMPLE = { from: 'Warszawa, Mokotów', to: 'Warszawa, Bemowo', flo
 /** 18.11.2026 — три пакета (решение владельца): 1 грузотакси по часам; 2 вещи уже упакованы — выносим, везём, заносим
  *  (разборка и сборка — по желанию, отдельно); 3 под ключ — упаковка, разборка и сборка мебели входят. */
 export const LEVELS = [
-  { id: 1, icon: 'wheel', t: l('Грузотакси', 'Taxi bagażowe', 'Вантажне таксі', 'Van and driver'),
-    d: l('Бус с водителем. Грузите вы, везём мы. 150 zł в час, минимум 2 часа.', 'Bus z kierowcą. Ty ładujesz, my wieziemy. 150 zł za godzinę, minimum 2 godziny.', 'Бус із водієм. Вантажите ви, веземо ми. 150 zł на годину, мінімум 2 години.', 'A van with a driver. You load, we drive. 150 zł an hour, 2 hours minimum.') },
+  { id: 1, icon: 'wheel', t: l('Бус с водителем', 'Bus z kierowcą', 'Бус із водієм', 'Van with a driver'),
+    d: l('Грузите вы, везём мы. 150 zł в час, минимум 2 часа.', 'Ty ładujesz, my wieziemy. 150 zł za godzinę, minimum 2 godziny.', 'Вантажите ви, веземо ми. 150 zł на годину, мінімум 2 години.', 'You load, we drive. 150 zł an hour, 2 hours minimum.') },
   { id: 2, icon: 'carry', t: l('Перевозка', 'Transport', 'Перевезення', 'Transport'),
     d: l('Вещи уже упакованы. Мы выносим, везём и заносим. Разборку и сборку мебели можно добавить.', 'Rzeczy są już spakowane. Wynosimy, wieziemy i wnosimy. Demontaż i montaż mebli można dodać.', 'Речі вже спаковані. Ми виносимо, веземо й заносимо. Розбирання та збирання меблів можна додати.', 'Your things are already packed. We carry them out, drive and carry them in. Furniture assembly can be added.') },
   { id: 3, icon: 'key', t: l('Под ключ', 'Pod klucz', 'Під ключ', 'Full service'),

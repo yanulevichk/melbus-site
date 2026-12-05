@@ -14,14 +14,17 @@ const l = (ru: string, pl: string, uk: string, en: string): L => ({ ru, pl, uk, 
 export const home = {
   /** 1. Первый экран: заголовок «что и где» + главные плюсы, фон — видео с бусом по кругу */
   hero: {
+    // 05.12.2026: «Варшава» на первом экране (дизайнер: сразу сказать, где работаем; для поиска — польское «Warszawa»)
+    kicker: l('Варшава и 100 км вокруг', 'Warszawa i okolice do 100 km', 'Варшава і 100 км довкола', 'Warsaw and up to 100 km around'),
     // 05.12.2026 (владелец): без географии в заголовке — правило маршрута проверяет форма (routeOk в move.ts)
     h1: l('Переезд с бригадой — или просто бус с водителем', 'Przeprowadzka z ekipą — albo sam bus z kierowcą', 'Переїзд із бригадою — або просто бус із водієм', 'A move with a crew — or just a van with a driver'),
     lead: l('Отметьте вещи в форме за пару минут или пришлите видео — цена будет фиксированной.', 'Zaznacz rzeczy w formularzu w kilka minut albo wyślij wideo — cena będzie stała.', 'Позначте речі у формі за кілька хвилин або надішліть відео — ціна буде фіксованою.', 'Tick off your things in the form in a couple of minutes or send a video — the price will be fixed.'),
+    // 05.12.2026: без повторов «фиксированная цена» (она уже в тексте выше) и без обещания приложения, которого у клиента ещё нет
     usp: [
-      l('Цена по видео за 2 часа', 'Cena z wideo w 2 godziny', 'Ціна за відео за 2 години', 'Price from a video in 2 hours'),
-      l('Фиксированная цена, без доплат на месте', 'Stała cena, bez dopłat na miejscu', 'Фіксована ціна, без доплат на місці', 'Fixed price, no extra fees on the day'),
+      l('Цена не изменится в день переезда', 'Cena nie zmieni się w dniu przeprowadzki', 'Ціна не зміниться в день переїзду', 'The price won’t change on moving day'),
       l('Бережём дом и вещи', 'Chronimy dom i rzeczy', 'Бережемо дім і речі', 'We protect your home and things'),
-      l('Ничего не потеряется: опись каждой коробки в приложении', 'Nic nie zginie: spis każdego kartonu w aplikacji', 'Нічого не загубиться: опис кожної коробки в застосунку', 'Nothing gets lost: every box’s contents listed in the app'),
+      l('Ничего не потеряется: каждая коробка подписана', 'Nic nie zginie: każdy karton jest opisany', 'Нічого не загубиться: кожна коробка підписана', 'Nothing gets lost: every box is labelled'),
+      l('Фактура VAT, оплата BLIK, картой или наличными', 'Faktura VAT, płatność BLIK-iem, kartą lub gotówką', 'Фактура VAT, оплата BLIK, карткою або готівкою', 'VAT invoice; pay by BLIK, card or cash'),
     ],
     alt: l('Белый бус MELBUS у дома в Варшаве: грузчик ставит белые коробки в кузов', 'Biały bus MELBUS przed domem w Warszawie: pracownik wkłada białe kartony do auta', 'Білий бус MELBUS біля будинку у Варшаві: вантажник ставить білі коробки в кузов', 'A white MELBUS van outside a Warsaw building: a mover loads white boxes'),
   },
@@ -41,7 +44,7 @@ export const home = {
     extras: l('Упаковку, разборку и сборку мебели можно добавить — форма сразу покажет цену.', 'Pakowanie, demontaż i montaż mebli możesz dodać — formularz od razu pokaże cenę.', 'Пакування, розбирання й збирання меблів можна додати — форма одразу покаже ціну.', 'Add packing and furniture assembly if you need them — the form shows the price straight away.'),
     hourlyT: l('Грузите сами?', 'Ładujesz sam?', 'Вантажите самі?', 'Loading it yourself?'),
     hourlyD: l('Бус с водителем — {n} zł в час, минимум 2 часа. Это единственная услуга по часам: время зависит от вас.', 'Bus z kierowcą — {n} zł za godzinę, minimum 2 godziny. To jedyna usługa rozliczana za godzinę: czas zależy od Ciebie.', 'Бус із водієм — {n} zł на годину, мінімум 2 години. Це єдина послуга з погодинною оплатою: час залежить від вас.', 'A van with a driver for {n} zł an hour, 2 hours minimum. It’s our only hourly service, because the time depends on you.'),
-    hourlyLink: l('Посчитать грузотакси', 'Policz taxi bagażowe', 'Порахувати вантажне таксі', 'Price a van and driver'),
+    hourlyLink: l('Посчитать цену по часам', 'Policz cenę za godzinę', 'Порахувати погодинну ціну', 'Price it by the hour'),
     demo: l('Цифры для примера: ставки ещё утверждаются.', 'Ceny przykładowe: stawki są jeszcze ustalane.', 'Цифри для прикладу: ставки ще затверджуються.', 'Sample figures: rates are still being finalised.'),
     next: l('Рассчитать свой переезд', 'Policz swoją przeprowadzkę', 'Розрахувати свій переїзд', 'Price your move'),
   },
@@ -61,8 +64,8 @@ export const home = {
     lead: l('Шесть шагов — от видео на телефоне до последней собранной полки.', 'Sześć kroków — od wideo z telefonu po ostatnią złożoną półkę.', 'Шість кроків — від відео на телефоні до останньої зібраної полиці.', 'Six steps, from a phone video to the last shelf assembled.'),
     note: l('Изображения — визуализация.', 'Zdjęcia to wizualizacja.', 'Зображення — візуалізація.', 'Images are visualisations.'),
     items: [
-      ['video', l('Видео', 'Wideo', 'Відео', 'Video'), l('Снимаете квартиру на телефон: две-три минуты, комната за комнатой.', 'Nagrywasz mieszkanie telefonem: dwie, trzy minuty, pokój po pokoju.', 'Знімаєте квартиру на телефон: дві-три хвилини, кімната за кімнатою.', 'Film your flat on your phone: two or three minutes, room by room.')],
-      ['price', l('Цена', 'Cena', 'Ціна', 'Price'), l('В течение 2 часов днём присылаем цену за весь переезд. Дальше она не меняется.', 'W ciągu 2 godzin w dzień wysyłamy cenę za całą przeprowadzkę. Potem już się nie zmienia.', 'Протягом 2 годин удень надсилаємо ціну за весь переїзд. Далі вона не змінюється.', 'Within 2 hours (daytime) we send the price for the whole move. From then on it doesn’t change.')],
+      ['video', l('Видео или список', 'Wideo lub lista', 'Відео або список', 'Video or list'), l('Снимаете квартиру на телефон или отмечаете вещи в форме — пара минут.', 'Nagrywasz mieszkanie telefonem albo zaznaczasz rzeczy w formularzu — kilka minut.', 'Знімаєте квартиру на телефон або позначаєте речі у формі — кілька хвилин.', 'Film your flat on your phone or tick off your things in the form — a couple of minutes.')],
+      ['price', l('Цена', 'Cena', 'Ціна', 'Price'), l('Форма покажет цену сразу, по видео — пришлём в течение 2 часов днём. Дальше она не меняется.', 'Formularz pokaże cenę od razu, z wideo — wyślemy ją w ciągu 2 godzin w dzień. Potem już się nie zmienia.', 'Форма покаже ціну одразу, за відео — надішлемо протягом 2 годин удень. Далі вона не змінюється.', 'The form shows the price at once; from a video we send it within 2 hours (daytime). After that it doesn’t change.')],
       ['booking', l('Бронь', 'Rezerwacja', 'Бронювання', 'Booking'), l('Вносите задаток через BLIK или картой — дата закреплена за вами.', 'Wpłacasz zadatek BLIKIEM lub kartą — termin jest Twój.', 'Вносите завдаток через BLIK або карткою — дата закріплена за вами.', 'Confirm with a deposit by BLIK or card — the date is yours.')],
       ['pack', l('Упаковка', 'Pakowanie', 'Пакування', 'Packing'), l('Пакуем по комнатам в белые коробки. Или пакуете вы — тогда дешевле.', 'Pakujemy pokój po pokoju w białe kartony. Albo pakujesz Ty — wtedy taniej.', 'Пакуємо по кімнатах у білі коробки. Або пакуєте ви — тоді дешевше.', 'We pack room by room into white boxes. Or you pack yourself, and it costs less.')],
       ['road', l('Дорога', 'Droga', 'Дорога', 'On the road'), l('Мебель закреплена ремнями и укрыта одеялами — доезжает целой.', 'Meble są przypięte pasami i owinięte kocami — dojeżdżają w całości.', 'Меблі закріплені ременями й укриті ковдрами — доїжджають цілими.', 'Furniture is strapped down and wrapped in blankets, so it arrives intact.')],
@@ -88,7 +91,7 @@ export const home = {
     cols: [
       [l('Фиксированная цена', 'Stała cena', 'Фіксована ціна', 'Fixed price'), l('Риск «не уложились по времени» — наш. Сумма из принятой оферты не меняется.', 'Ryzyko „nie zmieściliśmy się w czasie” jest nasze. Kwota z przyjętej oferty się nie zmienia.', 'Ризик «не встигли вчасно» — наш. Сума з прийнятої оферти не змінюється.', 'The risk of running over time is ours. The amount in the accepted offer doesn’t change.')],
       [l('Пунктуальность', 'Punktualność', 'Пунктуальність', 'Punctuality'), l('Окно прибытия — 30 минут. Опоздаем по своей вине — скидка 100 zł за каждые 30 минут.', 'Okno przyjazdu to 30 minut. Jeśli spóźnimy się z naszej winy — 100 zł rabatu za każde 30 minut.', 'Вікно прибуття — 30 хвилин. Запізнимося з нашої вини — знижка 100 zł за кожні 30 хвилин.', 'A 30-minute arrival window. If we’re late through our own fault, you get 100 zł off for every 30 minutes.')],
-      [l('Сохранность', 'Bezpieczeństwo mienia', 'Безпека речей', 'Protection'), l('Защищаем мебель и дом. Если мы что-то повредим — возместим ущерб по процедуре рекламации.', 'Chronimy meble i dom. Jeśli coś uszkodzimy — pokryjemy szkodę zgodnie z procedurą reklamacyjną.', 'Захищаємо меблі й дім. Якщо ми щось пошкодимо — відшкодуємо збитки за процедурою рекламації.', 'We protect your furniture and home. If we damage anything, we’ll compensate you under our complaints procedure.')],
+      [l('Сохранность', 'Bezpieczeństwo mienia', 'Безпека речей', 'Protection'), l('Защищаем мебель, пол и двери. Если что-то случится — рассмотрим рекламацию по нашим правилам.', 'Chronimy meble, podłogi i drzwi. Jeśli coś się stanie — rozpatrzymy reklamację zgodnie z naszym regulaminem.', 'Захищаємо меблі, підлогу й двері. Якщо щось станеться — розглянемо рекламацію за нашими правилами.', 'We protect your furniture, floors and doors. If something happens, we handle the complaint under our terms.')],
     ] as [L, L][],
     link: l('Условия гарантии', 'Warunki gwarancji', 'Умови гарантії', 'Guarantee terms'),
   },
@@ -116,6 +119,6 @@ export const home = {
   faqH2: l('Частые вопросы', 'Najczęstsze pytania', 'Часті питання', 'Frequently asked questions'),
   /** 8. Финал */
   endTitle: l('Готовы к переезду? Узнайте цену', 'Planujesz przeprowadzkę? Sprawdź cenę', 'Готові до переїзду? Дізнайтеся ціну', 'Ready to move? Get your price'),
-  finalLead: l('Снимите квартиру, дом или офис на телефон и отправьте нам. Цена не изменится в день переезда.', 'Nagraj mieszkanie, dom lub biuro telefonem i wyślij nam. Cena nie zmieni się w dniu przeprowadzki.', 'Зніміть квартиру, будинок чи офіс на телефон і надішліть нам. Ціна не зміниться в день переїзду.', 'Film your flat, house or office on your phone and send it to us. The price won’t change on moving day.'),
+  finalLead: l('Отметьте вещи в форме или снимите квартиру на телефон — цена не изменится в день переезда.', 'Zaznacz rzeczy w formularzu albo nagraj mieszkanie telefonem — cena nie zmieni się w dniu przeprowadzki.', 'Позначте речі у формі або зніміть квартиру на телефон — ціна не зміниться в день переїзду.', 'Tick off your things in the form or film your flat on your phone — the price won’t change on moving day.'),
   finalAlt: l('Грузчики MELBUS в фирменной форме несут белые коробки к бусу', 'Pracownicy MELBUS w firmowych uniformach niosą białe kartony do busa', 'Вантажники MELBUS у фірмовій формі несуть білі коробки до буса', 'MELBUS movers in uniform carry white boxes to the van'),
 };

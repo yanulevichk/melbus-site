@@ -160,7 +160,7 @@ export const mf = {
   fPerHour: l('zł в час', 'zł za godz.', 'zł за год', 'zł per hour'),
   fOnSite: l('на месте и в пути', 'na miejscu i w drodze', 'на місці й у дорозі', 'on site and driving'),
   fPeopleH: l('часов работы людей', 'godzin pracy ludzi', 'годин роботи людей', 'hours of crew work'),
-  lHourly: l('Грузотакси', 'Taxi bagażowe', 'Вантажне таксі', 'Van and driver'),
+  lHourly: l('Бус с водителем', 'Bus z kierowcą', 'Бус із водієм', 'Van with a driver'),
   lKm: l('Километры', 'Kilometry', 'Кілометри', 'Kilometres'),
   lCarry: l('Вынести и занести', 'Wyniesienie i wniesienie', 'Винести й занести', 'Carrying out and in'),
   lRoad: l('Дорога между адресами', 'Przejazd między adresami', 'Дорога між адресами', 'Driving between addresses'),
