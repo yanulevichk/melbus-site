@@ -30,9 +30,8 @@ const qr = (seed: number) => {
         {B.keys.map(([k, v]) => <div><dt>{k[L]}</dt><dd>{v[L]}</dd></div>)}
       </dl>
     </div>
-    <figure class="bxl__img">
+    <figure class="bxl__img" data-img>
       <img src="/img/boxes.webp" alt={B.alt[L]} width="1600" height="1062" loading="lazy" decoding="async" />
-      <span class="bxl__ai">{ui.aiLabel[L]}</span>
     </figure>
   </div>
   <div class="container">
