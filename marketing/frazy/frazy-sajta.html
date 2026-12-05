@@ -1,0 +1,178 @@
+<title>Фразы сайта MELBUS</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — опросник для владельца
+   IDEA лист согласования текстов: «сейчас» и варианты рядом, как правки на полях
+   PICTURE сама анкета: каждая фраза — карточка с крупным текущим вариантом
+   COLOUR графит #10161D, бумага, бирюза #14DCD5 — только выбор
+   TYPE Unbounded 500 (фразы) + Onest (текст)
+   LAYOUT шапка-полоса с прогрессом; ниже группы по страницам, карточки в одну колонку до 860px */
+:root{color-scheme:light dark;--bg:light-dark(#F4F6F8,#0B1015);--card:light-dark(#FFFFFF,#141B23);--ink:light-dark(#10161D,#E8EDF2);--muted:light-dark(#5B6773,#9AA6B2);--line:light-dark(#D3D9DF,#26303B);--tape:#14DCD5;--deep:light-dark(#077E79,#14DCD5);--g:#10161D}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Onest,system-ui,sans-serif;overflow-x:clip}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.top{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;padding-block:14px}
+.top__in{max-width:860px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px}
+.top b{font-family:Unbounded,Onest,sans-serif;font-weight:500;font-size:1.05rem}
+.prog{display:flex;align-items:center;gap:12px;font-size:.95rem;color:#C9D1D9}
+.bar{width:140px;height:6px;border-radius:3px;background:#26303B;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--tape);transition:width .3s}
+.save{font-size:.85rem;color:#9AA6B2}
+main{max-width:860px;margin:0 auto;padding-block:28px 64px}
+.intro{margin:0 0 28px;color:var(--muted);max-width:62ch}
+.intro strong{color:var(--ink)}
+h2{font-family:Unbounded,Onest,sans-serif;font-weight:500;font-size:1.35rem;letter-spacing:-.01em;margin:40px 0 14px}
+.q{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px 20px 16px;margin-bottom:14px}
+.q.done{border-color:var(--deep)}
+.where{font-size:.85rem;color:var(--muted);margin:0 0 6px}
+.now{font-family:Unbounded,Onest,sans-serif;font-weight:500;font-size:1.15rem;line-height:1.3;margin:0 0 4px}
+.note{font-size:.88rem;color:var(--deep);margin:0 0 12px}
+.opts{display:grid;gap:6px;margin-top:12px}
+.opt{display:flex;align-items:flex-start;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:6px;cursor:pointer;min-height:44px}
+.opt:hover{border-color:var(--muted)}
+.opt input{margin:4px 0 0;width:18px;height:18px;accent-color:#077E79;flex:none}
+.opt.sel{border-color:var(--deep);background:color-mix(in oklab,var(--tape) 10%,var(--card))}
+.opt .k{color:var(--muted);font-size:.9rem}
+.own{width:100%;margin-top:8px;font:16px/1.45 Onest,system-ui,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);resize:vertical;min-height:46px}
+.end{margin-top:40px;padding:24px;border-radius:8px;background:var(--g);color:#fff}
+.end h2{margin:0 0 8px;color:#fff}
+.end p{margin:0 0 14px;color:#C9D1D9}
+.end pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0B1015;border-radius:6px;padding:14px;font:14px/1.5 Onest,system-ui,sans-serif;color:#E8EDF2;max-height:320px;overflow:auto}
+button{font:600 15px Onest,system-ui,sans-serif;background:var(--tape);color:var(--g);border:0;border-radius:3px;padding:12px 18px;cursor:pointer;min-height:44px}
+.offline{display:none;font-size:.9rem;color:#FFB4A8;margin-top:6px}
+@media(max-width:600px){.bar{width:90px}.now{font-size:1.05rem}.q{padding:16px 14px 12px}}
+</style>
+
+<header class="top band"><div class="top__in">
+  <b>Фразы сайта MELBUS</b>
+  <span class="prog"><span id="cnt">Выбрано 0 из 0</span><span class="bar"><i id="barFill"></i></span><span class="save" id="save"></span></span>
+</div></header>
+
+<main class="band">
+  <p class="intro">Здесь все заметные фразы сайта: заголовки, подписи, призывы. У каждой — как сейчас и 3–4 варианта. <strong>Отметьте нужный</strong> или напишите свой. Ответы сохраняются сами — когда закончите, просто напишите мне «готово». Выбранное поставлю на сайт сразу на 4 языках.</p>
+  <p class="offline" id="offline">Сохранение недоступно в этом окне — в конце страницы нажмите «Скопировать ответы» и пришлите мне текст.</p>
+  <div id="list"></div>
+  <section class="end">
+    <h2>Ваши ответы</h2>
+    <p>Если сохранение не работает, скопируйте и пришлите мне этот текст.</p>
+    <pre id="sum">Пока ничего не выбрано.</pre>
+    <button type="button" id="copy">Скопировать ответы</button>
+    <span class="save" id="copied"></span>
+  </section>
+</main>
+
+<script>
+{
+const KEEP = 'Оставить как есть';
+// [id, группа, где на сайте, сейчас, заметка, [варианты]]
+const Q = [
+ ['hero-kicker','Главная','Первый экран, маленькая надпись над заголовком','Полный сервис переездов и грузотакси','',['Переезды с бригадой и грузотакси','Переезды, упаковка и грузотакси','Бус, бригада и коробки — всё для переезда']],
+ ['hero-h1','Главная','Первый экран, главный заголовок','Переезды по Варшаве, Польше и ЕС','',['Переезды в Варшаве и по всей Польше','Переезд квартиры, дома или офиса — Варшава, Польша, ЕС','Переезжаем по Варшаве, Польше и ЕС']],
+ ['hero-lead','Главная','Первый экран, текст под заголовком','Пришлите видео квартиры, дома или офиса — в течение 2 часов назовём цену. В день переезда она не изменится.','',['Снимите квартиру на телефон — за 2 часа пришлём цену. Она не изменится в день переезда.','Отправьте видео — в течение 2 часов получите фиксированную цену.','Цена по видео за 2 часа. В день переезда — без доплат.']],
+ ['hero-usp4','Главная','Первый экран, четвёртый пункт с галочкой','Маркировка коробок — ничего не потеряется','',['Каждая коробка подписана — ничего не потеряется','Порядок в коробках: цвет, номер, QR','Вы знаете, где лежит каждая вещь']],
+ ['kinds-h2','Главная','Блок цен, заголовок','Что перевозим и сколько стоит','',['Сколько стоит переезд','Цены на переезд','Что перевозим и по какой цене']],
+ ['kinds-lead','Главная','Блок цен, текст под заголовком','Цена фиксированная: считаем её по видео и списку вещей. Этаж, тяжёлая мебель и время работы её не меняют.','',['Цену считаем заранее по видео и списку вещей — и больше она не меняется.','Фиксированная цена: сколько назвали — столько и платите.','Считаем по видео один раз. Дальше цена не меняется — ни из-за этажа, ни из-за времени.']],
+ ['guar-h2','Главная','Тёмный блок гарантии','Цена из оферты — окончательная.','Дизайнеру понравилось',['Сколько договорились — столько и платите.','Назвали цену — она не меняется.','Цена в оферте — окончательная.']],
+ ['steps-h2','Главная','Шаги, заголовок','Как проходит переезд','',['Переезд за 6 шагов','Как всё проходит','От видео до новой квартиры']],
+ ['std-h2','Главная','Блок про аккуратность, заголовок','Аккуратность, которую видно','Дизайнеру понравилось',['Бережём ваш дом и вещи','Чисто, аккуратно, без царапин','Заботимся о вещах, как о своих']],
+ ['std-lead','Главная','Блок про аккуратность, текст','Пять лет и двадцать бусов в логистике научили нас простому: чужие вещи бережём как свои.','',['5 лет в логистике и 20 бусов: мы знаем, как довезти вещи целыми.','Пять лет возим чужие вещи — и бережём их как свои.','Пять лет в логистике: аккуратно, вовремя, без потерь.']],
+ ['area-h2','Главная','Где работаем, заголовок','Варшава и 150 км вокруг','',['Варшава и пригороды до 150 км','Где мы работаем','Варшава, пригороды, вся Польша и ЕС']],
+ ['final-h2','Главная','Последний блок, заголовок','Узнайте цену переезда за 2 часа','',['Пришлите видео — цена через 2 часа','Рассчитаем ваш переезд за 2 часа','Готовы к переезду? Узнайте цену']],
+ ['ctaband','Все внутренние страницы','Призыв внизу каждой страницы (кроме главной)','Ваш новый адрес ждёт.','Дизайнер: «непонятно — мне квартиру ищут?»',['Узнайте цену переезда за 2 часа','Пришлите видео — цена через 2 часа','Готовы переехать? Рассчитаем цену']],
+ ['how-h1','Как мы работаем','Главный заголовок страницы','Переезд, как по чек-листу','Вам не нравится',['Как мы работаем','Переезд без сюрпризов','Всё по плану — от видео до последней полки','Переезд шаг за шагом']],
+ ['how-lead','Как мы работаем','Текст под заголовком','Шесть шагов от видео до последней полки и стандарты, которые бригада соблюдает в каждом доме.','',['Как проходит переезд и что бригада делает в каждом доме.','Шесть шагов переезда и правила нашей бригады.','От видео до последней полки: шаги, гарантии и правила бригады.']],
+ ['how-steps','Как мы работаем','Блок шагов','От видео до нового адреса','',['Шесть шагов переезда','Как проходит переезд','От видео до новой квартиры']],
+ ['how-risk','Как мы работаем','Блок про цену','Риск — на нашей стороне','',['Почему цена не меняется','Цена не вырастет','Затянулось — платим мы, а не вы']],
+ ['how-more','Как мы работаем','Блок гарантий','Ещё три гарантии','',['Наши гарантии','Что ещё мы гарантируем','Пунктуальность, сохранность, фактура']],
+ ['how-std','Как мы работаем','Блок про бригаду','Что вы увидите в своём доме','',['Стандарты бригады','Как мы бережём ваш дом','Правила нашей бригады']],
+ ['how-why','Как мы работаем','Блок «Почему мы»','Дисциплина курьерской службы в каждом переезде','',['Почему MELBUS','Опыт курьерской службы — в каждом переезде','Пунктуальность курьеров — в каждом переезде']],
+ ['boxes-h2','Как мы работаем','Блок про коробки','Маркировка коробок: вы точно знаете, где что лежит','',['Каждая коробка подписана','Цвет, номер и QR на каждой коробке','Порядок в коробках']],
+ ['svc-h1','Услуги','Главный заголовок страницы','Всё для переезда в одних руках','',['Наши услуги','Что мы перевозим','Переезды любого размера']],
+ ['svc-lead','Услуги','Текст под заголовком','От одной коробки до офиса на три этажа. Каждая услуга — с фиксированной ценой и бригадой MELBUS.','',['От одного дивана до офиса на три этажа — с фиксированной ценой.','Квартиры, дома, офисы и отдельные вещи — по фиксированной цене.','Любой переезд — с фиксированной ценой и нашей бригадой.']],
+ ['form-h1','Цены и расчёт','Главный заголовок формы','Что у вас дома?','',['Рассчитайте свой переезд','Цена вашего переезда','Что перевозим?']],
+ ['form-level','Цены и расчёт','Шаг 1 формы','Что делаем мы — «Чем больше делаем мы — тем меньше забот у вас»','',['Выберите, что делаем мы','Сколько работы берём на себя','Выберите пакет']],
+ ['contact-h1','Контакты','Главный заголовок','Напишите — ответим быстро','',['Свяжитесь с нами','Напишите или позвоните','Есть вопрос? Напишите']],
+ ['faq-h1','Вопросы и ответы','Главный заголовок','Вопросы и ответы','',['Частые вопросы','Ответы на вопросы','Что спрашивают чаще всего']],
+ ['nf','Страница «не найдено» (404)','Заголовок и текст','Такого адреса нет. Но мы доставим вас туда, куда нужно.','',['Страница не найдена. Вернитесь на главную.','Такой страницы нет — а переезд организуем.','Здесь пусто — как в квартире после нашего переезда.']],
+];
+const S = {};            // id -> {pick, own}
+let db = null;
+const $ = (id) => document.getElementById(id);
+const textOf = (q, a) => !a ? '' : a.pick === 'keep' ? q[3] : a.pick === 'own' ? (a.own || '').trim() : q[5][+a.pick.slice(1)];
+const answered = () => Q.filter((q) => { const a = S[q[0]]; return a && (a.pick !== 'own' || (a.own || '').trim()); }).length;
+
+function render() {
+  const list = $('list'); list.textContent = '';
+  let group = '';
+  for (const q of Q) {
+    const [id, g, where, now, note, alts] = q;
+    if (g !== group) { group = g; const h = document.createElement('h2'); h.textContent = g; list.append(h); }
+    const card = document.createElement('div'); card.className = 'q'; card.id = 'q-' + id;
+    const w = document.createElement('p'); w.className = 'where'; w.textContent = where;
+    const n = document.createElement('p'); n.className = 'now'; n.textContent = '«' + now + '»';
+    card.append(w, n);
+    if (note) { const t = document.createElement('p'); t.className = 'note'; t.textContent = note; card.append(t); }
+    const opts = document.createElement('div'); opts.className = 'opts';
+    const mk = (val, label, sub) => {
+      const l = document.createElement('label'); l.className = 'opt'; l.dataset.v = val;
+      const r = document.createElement('input'); r.type = 'radio'; r.name = id; r.value = val; r.id = id + '-' + val;
+      const s = document.createElement('span'); s.textContent = label;
+      if (sub) { const k = document.createElement('span'); k.className = 'k'; k.textContent = ' ' + sub; s.append(k); }
+      l.append(r, s); opts.append(l); return r;
+    };
+    mk('keep', KEEP, '');
+    alts.forEach((a, i) => mk('a' + i, a, ''));
+    mk('own', 'Свой вариант', '');
+    const own = document.createElement('textarea'); own.className = 'own'; own.id = id + '-text'; own.rows = 1; own.placeholder = 'Напишите свой вариант'; own.hidden = true;
+    card.append(opts, own);
+    opts.addEventListener('change', (e) => { const v = e.target.value; S[id] = { pick: v, own: S[id]?.own || '' }; if (v === 'own') { own.hidden = false; own.focus(); } paint(); save(id); });
+    let t; own.addEventListener('input', () => { S[id] = { pick: 'own', own: own.value }; paint(); clearTimeout(t); t = setTimeout(() => save(id), 700); });
+    list.append(card);
+  }
+  paint();
+}
+function paint() {
+  for (const q of Q) {
+    const id = q[0], a = S[id], card = $('q-' + id);
+    card.querySelectorAll('.opt').forEach((l) => { const on = !!a && l.dataset.v === a.pick; l.classList.toggle('sel', on); l.querySelector('input').checked = on; });
+    const own = $(id + '-text'); own.hidden = !(a && a.pick === 'own'); if (a && a.pick === 'own' && document.activeElement !== own) own.value = a.own || '';
+    card.classList.toggle('done', !!textOf(q, a));
+  }
+  const n = answered();
+  $('cnt').textContent = 'Выбрано ' + n + ' из ' + Q.length;
+  $('barFill').style.width = (100 * n / Q.length) + '%';
+  const lines = Q.filter((q) => textOf(q, S[q[0]])).map((q) => q[1] + ' · ' + q[2] + ': ' + (S[q[0]].pick === 'keep' ? 'оставить' : '«' + textOf(q, S[q[0]]) + '»'));
+  $('sum').textContent = lines.length ? lines.join('\n') : 'Пока ничего не выбрано.';
+}
+const busy = {};
+async function save(id) {
+  try { localStorage.setItem('melbus-frazy', JSON.stringify(S)); } catch {}
+  if (!db) return;
+  if (busy[id]) { busy[id] = 'again'; return; }
+  busy[id] = true; $('save').textContent = 'Сохраняю…';
+  try {
+    const q = Q.find((x) => x[0] === id), a = S[id];
+    await db.doc('answers/' + id).set({ pick: a.pick, own: a.own || '', text: textOf(q, a), where: q[1] + ' · ' + q[2], was: q[3] });
+    $('save').textContent = 'Сохранено';
+  } catch (e) { $('save').textContent = 'Не сохранилось — пришлите текст в конце'; }
+  const again = busy[id] === 'again'; busy[id] = false; if (again) save(id);
+}
+$('copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('sum').textContent); $('copied').textContent = ' Скопировано'; } catch { $('copied').textContent = ' Выделите текст выше и скопируйте вручную'; } });
+
+try { Object.assign(S, JSON.parse(localStorage.getItem('melbus-frazy') || '{}')); } catch {}
+render();
+(async () => {
+  db = await window.claude?.use?.('db').catch(() => null) ?? null;
+  if (!db) { $('offline').style.display = 'block'; return; }
+  const timer = setTimeout(() => { $('save').textContent = 'Нет связи с хранилищем'; }, 10000);
+  db.collection('answers').onSnapshot((snap) => {
+    if (!snap.metadata?.fromCache) clearTimeout(timer);
+    snap.docs.forEach((d) => { const v = d.data(); if (v && v.pick && !busy[d.id]) S[d.id] = { pick: v.pick, own: v.own || '' }; });
+    paint();
+  }, () => { clearTimeout(timer); $('save').textContent = 'Хранилище недоступно'; });
+})();
+}
+</script>
