@@ -67,14 +67,14 @@ export const pages: Record<string, LPage> = {
 
   how: {
     eyebrow: l('Как мы работаем', 'Jak pracujemy', 'Як ми працюємо', 'How we work'),
-    title: l('Переезд,<br>как по чек-листу', 'Przeprowadzka<br>punkt po punkcie', 'Переїзд,<br>як за чек-листом', 'A move that runs<br>like clockwork'),
-    lead: l('Шесть шагов от видео до последней полки и стандарты, которые бригада соблюдает в каждом доме.', 'Sześć kroków od wideo po ostatnią półkę i standardy, których ekipa przestrzega w każdym domu.', 'Шість кроків від відео до останньої полиці та стандарти, яких бригада дотримується в кожному домі.', 'Six steps from the video to the last shelf, and the standards our crew follows in every home.'),
+    title: l('Переезд<br>шаг за шагом', 'Przeprowadzka<br>krok po kroku', 'Переїзд<br>крок за кроком', 'Your move,<br>step by step'),
+    lead: l('Шесть шагов переезда и правила нашей бригады.', 'Sześć kroków przeprowadzki i zasady naszej ekipy.', 'Шість кроків переїзду й правила нашої бригади.', 'The six steps of a move and the rules our crew follows.'),
     // 05.12.2026: вместо мутного фильма (отзыв дизайнера) — чёткое видео с бусом с первого экрана главной
     media: { video: '/video/hero.mp4', poster: '/img/hero/hero.webp',
       alt: l('Белый бус MELBUS у дома в Варшаве: грузчик ставит белые коробки в кузов', 'Biały bus MELBUS przed domem w Warszawie: pracownik wkłada białe kartony do auta', 'Білий бус MELBUS біля будинку у Варшаві: вантажник ставить білі коробки в кузов', 'A white MELBUS van outside a Warsaw building: a mover loads white boxes'),
       caption: l('Бус и бригада MELBUS — каждый переезд по одним правилам.', 'Bus i ekipa MELBUS — każda przeprowadzka według tych samych zasad.', 'Бус і бригада MELBUS — кожен переїзд за тими самими правилами.', 'A MELBUS van and crew — every move follows the same rules.') },
     blocks: [
-      { type: 'list', icons: ['phone', 'tag', 'calendar', 'box', 'pin', 'keys'], eyebrow: l('Шаги', 'Kroki', 'Кроки', 'Steps'), title: l('От видео<br>до нового адреса', 'Od wideo<br>do nowego adresu', 'Від відео<br>до нової адреси', 'From a video<br>to a new address'), items: [
+      { type: 'list', icons: ['phone', 'tag', 'calendar', 'box', 'pin', 'keys'], eyebrow: l('Шаги', 'Kroki', 'Кроки', 'Steps'), title: l('Как проходит<br>переезд', 'Jak wygląda<br>przeprowadzka', 'Як проходить<br>переїзд', 'How the move<br>works'), items: [
         [l('Видео', 'Wideo', 'Відео', 'Video'), l('Снимаете квартиру на телефон.', 'Nagrywasz mieszkanie telefonem.', 'Знімаєте квартиру на телефон.', 'You film your flat on your phone.')],
         [l('Цена', 'Cena', 'Ціна', 'Price'), l('Фиксированная цена в течение 2 часов (днём).', 'Stała cena w ciągu 2 godzin (w dzień).', 'Фіксована ціна протягом 2 годин (удень).', 'A fixed price within 2 hours (daytime).')],
         [l('Бронь', 'Rezerwacja', 'Бронювання', 'Booking'), l('Задаток — BLIK или картой.', 'Zadatek BLIK-iem lub kartą.', 'Завдаток — BLIK або карткою.', 'A deposit by BLIK or card.')],
@@ -88,7 +88,7 @@ export const pages: Record<string, LPage> = {
         [l('Изменения — только с вашего согласия', 'Zmiany — tylko za Twoją zgodą', 'Зміни — лише з вашої згоди', 'Changes only with your consent'), l('Если вещей заметно больше или изменился адрес, бригадир оформляет изменение в приложении. Вы принимаете его до начала работ.', 'Jeśli rzeczy jest wyraźnie więcej albo zmienił się adres, brygadzista zgłasza zmianę w aplikacji. Akceptujesz ją przed rozpoczęciem pracy.', 'Якщо речей помітно більше або змінилася адреса, бригадир оформлює зміну в застосунку. Ви приймаєте її до початку робіт.', 'If there are noticeably more items or the address changes, the crew leader logs the change in the app. You accept it before work begins.')],
         [l('Мелочи бесплатно', 'Drobiazgi gratis', 'Дрібниці безкоштовно', 'Small extras are free'), l('До 5 коробок или один небольшой предмет сверх списка — без доплаты.', 'Do 5 kartonów albo jeden mały przedmiot spoza listy — bez dopłaty.', 'До 5 коробок або один невеликий предмет поза списком — без доплати.', 'Up to 5 boxes or one small item not on the list — at no extra cost.')],
       ] },
-      { type: 'cards', eyebrow: l('Дополнительно', 'Dodatkowo', 'Додатково', 'Plus'), title: l('Ещё три гарантии', 'Jeszcze trzy gwarancje', 'Ще три гарантії', 'Three more guarantees'), items: [
+      { type: 'cards', eyebrow: l('Дополнительно', 'Dodatkowo', 'Додатково', 'Plus'), title: l('Наши гарантии', 'Nasze gwarancje', 'Наші гарантії', 'Our guarantees'), items: [
         [l('Пунктуальность', 'Punktualność', 'Пунктуальність', 'Punctuality'), l('Окно прибытия — 30 минут. Опоздаем по своей вине — скидка 100 zł за каждые 30 минут опоздания.', 'Okno przyjazdu — 30 minut. Jeśli spóźnimy się z naszej winy, dostaniesz 100 zł rabatu za każde 30 minut spóźnienia.', 'Вікно прибуття — 30 хвилин. Запізнимося з нашої вини — знижка 100 zł за кожні 30 хвилин запізнення.', 'A 30-minute arrival window. If we’re late through our own fault, you get 100 zł off for every 30 minutes of delay.')],
         [l('Сохранность', 'Bezpieczeństwo mienia', 'Схоронність', 'Careful handling'), l('Защищаем дом и мебель. Повреждения — по процедуре рекламации.', 'Chronimy dom i meble. Uszkodzenia — zgodnie z procedurą reklamacyjną.', 'Захищаємо дім і меблі. Пошкодження — за процедурою рекламації.', 'We protect your home and furniture. Any damage is handled under the complaints procedure.')],
         [l('Фактура', 'Faktura', 'Фактура', 'Invoice'), l('Всегда выставляем фактуру VAT.', 'Zawsze wystawiamy fakturę VAT.', 'Завжди виставляємо фактуру VAT.', 'We always issue a VAT invoice.')],
@@ -98,23 +98,19 @@ export const pages: Record<string, LPage> = {
         [l('Защита пола и косяков', 'Ochrona podłóg i futryn', 'Захист підлоги й одвірків', 'Floor and door frame protection'), l('Дорожки и накладки до начала работ.', 'Chodniki i osłony przed rozpoczęciem pracy.', 'Доріжки й накладки до початку робіт.', 'Runners and guards in place before work starts.')],
         [l('Белые коробки MELBUS', 'Białe kartony MELBUS', 'Білі коробки MELBUS', 'White MELBUS boxes'), l('Наклейки с названием комнаты и QR-код со списком вещей.', 'Naklejki z nazwą pokoju i kod QR z listą rzeczy.', 'Наліпки з назвою кімнати і QR-код зі списком речей.', 'Room labels and a QR code listing what’s inside.')],
       ] },
-      { type: 'text', eyebrow: l('Почему мы', 'Dlaczego my', 'Чому ми', 'Why us'), title: l('Дисциплина курьерской службы<br>в каждом переезде', 'Dyscyplina firmy kurierskiej<br>w każdej przeprowadzce', 'Дисципліна кур’єрської служби<br>у кожному переїзді', 'Courier discipline<br>in every move'), items: [
-        [l('Точно в срок', 'Punktualnie', 'Точно вчасно', 'Right on time'), l('Больше пяти лет мы работаем в доставке, где всё решают минуты. Опаздывать — не в наших правилах.', 'Od ponad pięciu lat pracujemy w dostawach, gdzie liczy się każda minuta. Spóźnianie się nie leży w naszej naturze.', 'Понад п’ять років ми працюємо в доставці, де все вирішують хвилини. Запізнюватися — не в наших правилах.', 'For over five years we’ve worked in delivery, where every minute counts. Being late isn’t in our nature.')],
-        [l('Свой парк', 'Własna flota', 'Власний парк', 'Our own fleet'), l('Бусы наши, а не арендованные «по звонку».', 'Busy są nasze, a nie wynajmowane „na telefon”.', 'Буси наші, а не орендовані «за дзвінком».', 'The vans are ours, not hired at the last minute.')],
-        [l('Порядок с первого дня', 'Porządek od pierwszego dnia', 'Порядок з першого дня', 'Order from day one'), l('Переезды делаем по тем же правилам, что и доставку: маршрут, время и каждая коробка под контролем.', 'Przeprowadzki prowadzimy według tych samych zasad co dostawy: trasa, czas i każdy karton pod kontrolą.', 'Переїзди робимо за тими самими правилами, що й доставку: маршрут, час і кожна коробка під контролем.', 'We run moves by the same rules as deliveries: the route, the timing and every box are under control.')],
-      ] },
+      // 05.12.2026 (владелец): блок «Почему мы — дисциплина курьерской службы» убран — «курьерские службы — не плюс»
     ],
   },
 
 
   faq: {
     eyebrow: l('Вопросы', 'Pytania', 'Питання', 'Questions'),
-    title: l('Вопросы<br>и ответы', 'Pytania<br>i odpowiedzi', 'Питання<br>й відповіді', 'Questions<br>and answers'),
+    title: l('Частые<br>вопросы', 'Najczęstsze<br>pytania', 'Часті<br>питання', 'Frequently asked<br>questions'),
   },
 
   contact: {
     eyebrow: l('Контакты', 'Kontakt', 'Контакти', 'Contact'),
-    title: l('Напишите —<br>ответим быстро', 'Napisz —<br>odpowiemy szybko', 'Напишіть —<br>відповімо швидко', 'Message us —<br>we’ll reply fast'),
+    title: l('Свяжитесь<br>с нами', 'Skontaktuj się<br>z nami', 'Зв’яжіться<br>з нами', 'Get<br>in touch'),
     lead: l('Работаем 7 дней в неделю. Варшава и 150 км вокруг.', 'Pracujemy 7 dni w tygodniu. Warszawa i okolice do 150 km.', 'Працюємо 7 днів на тиждень. Варшава і 150 км довкола.', 'We work 7 days a week, within 150 km of Warsaw.'),
   },
 };

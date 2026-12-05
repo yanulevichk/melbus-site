@@ -27,7 +27,7 @@ export const home = {
   },
   /** 2. Единственный блок про цены: виды переездов с ценой «от» + что входит + грузотакси по часам */
   kinds: {
-    h2: l('Что перевозим и сколько стоит', 'Co przewozimy i ile to kosztuje', 'Що перевозимо і скільки це коштує', 'What we move and what it costs'),
+    h2: l('Что перевозим и по какой цене', 'Co przewozimy i w jakiej cenie', 'Що перевозимо і за якою ціною', 'What we move and at what price'),
     lead: l('Цена фиксированная: считаем её по видео и списку вещей. Этаж, тяжёлая мебель и время работы её не меняют.', 'Cena jest stała: liczymy ją na podstawie wideo i listy rzeczy. Piętro, ciężkie meble i czas pracy jej nie zmieniają.', 'Ціна фіксована: рахуємо її за відео та списком речей. Поверх, важкі меблі й час роботи її не змінюють.', 'The price is fixed: we work it out from a video and a list of your things. Floors, heavy furniture and working time don’t change it.'),
     from: l('от', 'od', 'від', 'from'),
     byVideo: l('Цена по видео', 'Cena z wideo', 'Ціна за відео', 'Priced from a video'),
@@ -73,7 +73,6 @@ export const home = {
   std: {
     alt: l('Руки в фирменных перчатках MELBUS упаковывают бокал в бумагу и кладут в коробку', 'Ręce w firmowych rękawicach MELBUS pakują kieliszek w papier i wkładają go do kartonu', 'Руки у фірмових рукавичках MELBUS пакують келих у папір і кладуть у коробку', 'Hands in MELBUS gloves wrap a glass in paper and place it in a box'),
     h2: l('Аккуратность, которую видно', 'Staranność, którą widać', 'Акуратність, яку видно', 'Care you can see'),
-    lead: l('Пять лет и двадцать бусов в логистике научили нас простому: чужие вещи бережём как свои.', 'Pięć lat i dwadzieścia busów w logistyce nauczyły nas jednego: cudze rzeczy chronimy jak własne.', 'П’ять років і двадцять бусів у логістиці навчили нас простого: чужі речі бережемо як свої.', 'Five years and twenty vans in logistics taught us one thing: we look after other people’s things as if they were ours.'),
     items: [
       [l('Чистота с порога', 'Czystość od progu', 'Чистота з порога', 'Clean from the doorstep'), l('Бахилы и чистые перчатки — до входа в квартиру.', 'Ochraniacze na buty i czyste rękawice — zanim wejdziemy do mieszkania.', 'Бахіли й чисті рукавички — ще до входу в квартиру.', 'Shoe covers and clean gloves before we step inside.')],
       [l('Защита дома', 'Ochrona domu', 'Захист дому', 'Protecting your home'), l('Укрываем пол, дверные косяки и углы. Уходя, убираем за собой.', 'Zabezpieczamy podłogi, futryny i narożniki. Wychodząc, sprzątamy po sobie.', 'Укриваємо підлогу, одвірки й кути. Перед тим як піти, прибираємо за собою.', 'We cover floors, door frames and corners, and tidy up before we leave.')],
@@ -115,7 +114,7 @@ export const home = {
   },
   faqH2: l('Частые вопросы', 'Najczęstsze pytania', 'Часті питання', 'Frequently asked questions'),
   /** 8. Финал */
-  endTitle: l('Узнайте цену переезда за 2 часа', 'Poznaj cenę przeprowadzki w 2 godziny', 'Дізнайтеся ціну переїзду за 2 години', 'Get your moving price in 2 hours'),
+  endTitle: l('Готовы к переезду? Узнайте цену', 'Planujesz przeprowadzkę? Sprawdź cenę', 'Готові до переїзду? Дізнайтеся ціну', 'Ready to move? Get your price'),
   finalLead: l('Снимите квартиру, дом или офис на телефон и отправьте нам. Цена не изменится в день переезда.', 'Nagraj mieszkanie, dom lub biuro telefonem i wyślij nam. Cena nie zmieni się w dniu przeprowadzki.', 'Зніміть квартиру, будинок чи офіс на телефон і надішліть нам. Ціна не зміниться в день переїзду.', 'Film your flat, house or office on your phone and send it to us. The price won’t change on moving day.'),
   finalAlt: l('Грузчики MELBUS в фирменной форме несут белые коробки к бусу', 'Pracownicy MELBUS w firmowych uniformach niosą białe kartony do busa', 'Вантажники MELBUS у фірмовій формі несуть білі коробки до буса', 'MELBUS movers in uniform carry white boxes to the van'),
 };

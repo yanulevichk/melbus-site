@@ -110,7 +110,7 @@ export const serviceSlug = (id: string, locale: Locale) => serviceById(id)?.slug
 export const servicesText = {
   groups: { move: { ru: 'Переезды', pl: 'Przeprowadzki', uk: 'Переїзди', en: 'Moves' }, extra: { ru: 'Дополнительные услуги', pl: 'Usługi dodatkowe', uk: 'Додаткові послуги', en: 'Extra services' } },
   eyebrow: { ru: 'Услуги', pl: 'Usługi', uk: 'Послуги', en: 'Services' },
-  title: { ru: 'Всё для переезда<br>в одних руках', pl: 'Wszystko do przeprowadzki<br>w jednych rękach', uk: 'Усе для переїзду<br>в одних руках', en: 'Everything for your move<br>in one place' },
+  title: { ru: 'Наши<br>услуги', pl: 'Nasze<br>usługi', uk: 'Наші<br>послуги', en: 'Our<br>services' },
   lead: { ru: 'От одной коробки до офиса на три этажа. Каждая услуга — с фиксированной ценой и бригадой MELBUS.', pl: 'Od jednego kartonu po biuro na trzech piętrach. Każda usługa ze stałą ceną i ekipą MELBUS.', uk: 'Від однієї коробки до офісу на три поверхи. Кожна послуга — з фіксованою ціною та бригадою MELBUS.', en: 'From a single box to a three-floor office. Every service comes with a fixed price and a MELBUS crew.' },
   one: { ru: 'Услуга', pl: 'Usługa', uk: 'Послуга', en: 'Service' },
   incEyebrow: { ru: 'Что входит', pl: 'Co obejmuje', uk: 'Що входить', en: 'What’s included' },
