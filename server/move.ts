@@ -2,7 +2,7 @@
  * Заявка из формы «Что у вас дома» (/kalkulator/): проверяем присланный список, ПЕРЕСЧИТЫВАЕМ цену той же формулой
  * (src/data/move.ts) — цифре из браузера не верим — и пишем по-русски блок для Telegram.
  */
-import { LEVELS, ITEM, P, EXTRAS, PLACE, calc, route, asmOn, type State, type Entry, type End, type Result } from '../src/data/move';
+import { LEVELS, ITEM, P, EXTRAS, PLACE, calc, route, routeOk, asmOn, type State, type Entry, type End, type Result } from '../src/data/move';
 import { mf } from '../src/content/moveform';
 import { esc } from './telegram';
 
@@ -77,6 +77,7 @@ export function moveLines(S: ReturnType<typeof cleanMove>): { lines: string[]; t
   out.push(`<b>📍 Откуда:</b> ${end(S.from)}`, `<b>📍 Куда:</b> ${end(S.to)}`);
   const rt = route(S);
   if (rt) out.push(`🛣 ${Math.round(rt.ab)} км между адресами, ≈${Math.round(rt.min)} мин`);
+  if (!routeOk(S)) out.push('⚠️ Маршрут вне зоны (ни один адрес не в Варшаве и не до 100 км) — переезд на индивидуальных условиях, клиенту обещали перезвонить и назвать цену.');
   if (S.level !== 1 && !video) {
     const n = S.list.reduce((a, e) => a + e.n, 0);
     let items = S.list.map((e) => esc(itemText(e, S.level, 'ru', S.asmAll))).join('; ');

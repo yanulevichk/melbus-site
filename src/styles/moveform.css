@@ -127,6 +127,8 @@
 .mf .route__bar { height: 3px; background: repeating-linear-gradient(90deg, var(--tape) 0 10px, transparent 10px 16px) }
 .mf .route__main { margin: 0; font: 300 22px/1.2 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums }
 .mf .route__sub { margin: 0; font-size: 14px; color: var(--soft) }
+.mf .route__off { display: grid; gap: 4px; margin-top: 10px; padding: 12px 14px; border-left: 3px solid var(--amber); background: color-mix(in oklab, var(--amber) 12%, transparent); border-radius: 4px; font-size: 14px }
+.mf .route__off b { font-weight: 600 }
 @media (min-width: 760px) {
 .mf .route { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
 .mf .route__media { order: 2; aspect-ratio: auto; min-height: 190px }

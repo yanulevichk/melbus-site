@@ -44,8 +44,8 @@ export const ui = {
   svcAi: { ru: 'Картинки — визуализация, созданная ИИ.', pl: 'Obrazy to wizualizacje stworzone przez AI.', uk: 'Зображення — візуалізація, створена ШІ.', en: 'Images are AI-generated visualisations.' },
   sceneSoon: { ru: 'Здесь будет сцена', pl: 'Tu pojawi się scena', uk: 'Тут буде сцена', en: 'Scene coming soon' },
   ctaBand: {
-    title: { ru: 'Ваш новый адрес<br>ждёт.', pl: 'Twój nowy adres<br>czeka.', uk: 'Ваша нова адреса<br>чекає.', en: 'Your new address<br>is waiting.' },
-    lead: { ru: 'Пришлите видео квартиры — в течение 2 часов днём получите цену, которая не изменится.', pl: 'Wyślij wideo mieszkania — w ciągu 2 godzin (w dzień) otrzymasz cenę, która się nie zmieni.', uk: 'Надішліть відео квартири — протягом 2 годин удень отримаєте ціну, яка не зміниться.', en: 'Send us a video of your flat — within 2 hours (daytime) you’ll get a price that won’t change.' },
+    title: { ru: 'Нужно перевезти вещи?<br>Узнайте цену', pl: 'Musisz przewieźć rzeczy?<br>Sprawdź cenę', uk: 'Потрібно перевезти речі?<br>Дізнайтеся ціну', en: 'Need to move your things?<br>Get a price' },
+    lead: { ru: 'Отметьте вещи в форме за пару минут или пришлите видео — цена будет фиксированной.', pl: 'Zaznacz rzeczy w formularzu w kilka minut albo wyślij wideo — cena będzie stała.', uk: 'Позначте речі у формі за кілька хвилин або надішліть відео — ціна буде фіксованою.', en: 'Tick off your things in the form in a couple of minutes or send a video — the price will be fixed.' },
   },
   notFound: {
     title: { ru: 'Страница не найдена', pl: 'Nie znaleziono strony', uk: 'Сторінку не знайдено', en: 'Page not found' },
