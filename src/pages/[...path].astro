@@ -75,8 +75,8 @@ const simple = pg && { eyebrow: pg.eyebrow[L], title: pg.title[L], lead: pg.lead
   {key === 'areas' && <Areas locale={locale} />}
   {key === 'offer' && <Offer locale={locale} />}
 
-  {/* 05.12.2026: «Маркировка коробок» перенесена с главной — после блока «Стандарты бригады» */}
-  {key === 'how' && simple && <Simple locale={locale} {...simple} midAfter={3}><BoxLabels slot="mid" locale={locale} /></Simple>}
+  {/* 05.12.2026: «Маркировка коробок» перенесена с главной — после блока гарантий */}
+  {key === 'how' && simple && <Simple locale={locale} {...simple} midAfter={2}><BoxLabels slot="mid" locale={locale} /></Simple>}
   {/* 18.11.2026: одна страница «Цены и расчёт» = форма «Что у вас дома» (цена по списку вещей и адресам) */}
   {key === 'pricing' && <MoveForm locale={locale} />}
 

@@ -26,7 +26,7 @@ const ogLocale = { ru: 'ru_RU', pl: 'pl_PL', uk: 'uk_UA', en: 'en_GB' }[locale];
 const canonical = new URL(href(locale, pageKey), brand.site).href;
 const fullTitle = pageKey === 'home' ? `${brand.name} — ${title}` : `${title} · ${brand.name}`;
 
-// Разметка для Google: фирма переездов, район обслуживания (без офиса) — Варшава + 150 км, вся Польша и ЕС
+// Разметка для Google: фирма переездов, район обслуживания (без офиса) — Варшава + 100 км, вся Польша и ЕС
 const org = {
   '@context': 'https://schema.org',
   '@type': 'MovingCompany',
@@ -38,7 +38,7 @@ const org = {
   telephone: brand.contact.phone,
   email: brand.contact.email,
   areaServed: [
-    { '@type': 'GeoCircle', geoMidpoint: { '@type': 'GeoCoordinates', latitude: 52.2297, longitude: 21.0122 }, geoRadius: 150000 },
+    { '@type': 'GeoCircle', geoMidpoint: { '@type': 'GeoCoordinates', latitude: 52.2297, longitude: 21.0122 }, geoRadius: 100000 },
     { '@type': 'City', name: 'Warszawa' },
     { '@type': 'Country', name: 'Polska' },
   ],

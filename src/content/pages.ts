@@ -93,11 +93,7 @@ export const pages: Record<string, LPage> = {
         [l('Сохранность', 'Bezpieczeństwo mienia', 'Схоронність', 'Careful handling'), l('Защищаем дом и мебель. Повреждения — по процедуре рекламации.', 'Chronimy dom i meble. Uszkodzenia — zgodnie z procedurą reklamacyjną.', 'Захищаємо дім і меблі. Пошкодження — за процедурою рекламації.', 'We protect your home and furniture. Any damage is handled under the complaints procedure.')],
         [l('Фактура', 'Faktura', 'Фактура', 'Invoice'), l('Всегда выставляем фактуру VAT.', 'Zawsze wystawiamy fakturę VAT.', 'Завжди виставляємо фактуру VAT.', 'We always issue a VAT invoice.')],
       ] },
-      { type: 'cards', eyebrow: l('Стандарты бригады', 'Standardy ekipy', 'Стандарти бригади', 'Crew standards'), title: l('Что вы увидите<br>в своём доме', 'Co zobaczysz<br>w swoim domu', 'Що ви побачите<br>у своєму домі', 'What you’ll see<br>in your home'), items: [
-        [l('Бахилы и перчатки', 'Ochraniacze na buty i rękawice', 'Бахіли й рукавички', 'Shoe covers and gloves'), l('Надеваем до входа в квартиру.', 'Zakładamy przed wejściem do mieszkania.', 'Вдягаємо до входу в квартиру.', 'We put them on before entering your flat.')],
-        [l('Защита пола и косяков', 'Ochrona podłóg i futryn', 'Захист підлоги й одвірків', 'Floor and door frame protection'), l('Дорожки и накладки до начала работ.', 'Chodniki i osłony przed rozpoczęciem pracy.', 'Доріжки й накладки до початку робіт.', 'Runners and guards in place before work starts.')],
-        [l('Белые коробки MELBUS', 'Białe kartony MELBUS', 'Білі коробки MELBUS', 'White MELBUS boxes'), l('Наклейки с названием комнаты и QR-код со списком вещей.', 'Naklejki z nazwą pokoju i kod QR z listą rzeczy.', 'Наліпки з назвою кімнати і QR-код зі списком речей.', 'Room labels and a QR code listing what’s inside.')],
-      ] },
+      // 05.12.2026 (владелец): блок «Стандарты бригады — Что вы увидите в своём доме» убран — то же есть на главной в «Аккуратности»
       // 05.12.2026 (владелец): блок «Почему мы — дисциплина курьерской службы» убран — «курьерские службы — не плюс»
     ],
   },
@@ -111,7 +107,7 @@ export const pages: Record<string, LPage> = {
   contact: {
     eyebrow: l('Контакты', 'Kontakt', 'Контакти', 'Contact'),
     title: l('Свяжитесь<br>с нами', 'Skontaktuj się<br>z nami', 'Зв’яжіться<br>з нами', 'Get<br>in touch'),
-    lead: l('Работаем 7 дней в неделю. Варшава и 150 км вокруг.', 'Pracujemy 7 dni w tygodniu. Warszawa i okolice do 150 km.', 'Працюємо 7 днів на тиждень. Варшава і 150 км довкола.', 'We work 7 days a week, within 150 km of Warsaw.'),
+    lead: l('Работаем 7 дней в неделю. Варшава и 100 км вокруг.', 'Pracujemy 7 dni w tygodniu. Warszawa i okolice do 100 km.', 'Працюємо 7 днів на тиждень. Варшава і 100 км довкола.', 'We work 7 days a week, within 100 km of Warsaw.'),
   },
 };
 
