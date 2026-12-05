@@ -26,7 +26,7 @@ export const meta: Record<string, { title: L; description: L; nav?: string }> = 
   },
   pricing: {
     title: l('Цены и расчёт переезда', 'Cennik i wycena przeprowadzki', 'Ціни й розрахунок переїзду', 'Moving prices and quote'),
-    description: l('Отметьте вещи или пришлите видео — цена за весь переезд сразу, и она не изменится. Грузотакси, перевозка, под ключ.', 'Zaznacz rzeczy albo wyślij wideo — od razu cena za całą przeprowadzkę, która się nie zmieni. Taxi bagażowe, transport, pod klucz.', 'Позначте речі або надішліть відео — ціна за весь переїзд одразу, і вона не зміниться. Вантажне таксі, перевезення, під ключ.', 'Pick your things or send a video and get a price for the whole move right away — one that won’t change. Van and driver, transport, full service.'),
+    description: l('Отметьте вещи или пришлите видео — цена за весь переезд сразу, и она не изменится. Бус с водителем, перевозка, под ключ.', 'Zaznacz rzeczy albo wyślij wideo — od razu cena za całą przeprowadzkę, która się nie zmieni. Bus z kierowcą (taxi bagażowe), transport, pod klucz.', 'Позначте речі або надішліть відео — ціна за весь переїзд одразу, і вона не зміниться. Бус із водієм, перевезення, під ключ.', 'Pick your things or send a video and get a price for the whole move right away — one that won’t change. Van with a driver, transport, full service.'),
     nav: 'pricing',
   },
   how: {
@@ -68,15 +68,15 @@ export const pages: Record<string, LPage> = {
   how: {
     eyebrow: l('Как мы работаем', 'Jak pracujemy', 'Як ми працюємо', 'How we work'),
     title: l('Переезд<br>шаг за шагом', 'Przeprowadzka<br>krok po kroku', 'Переїзд<br>крок за кроком', 'Your move,<br>step by step'),
-    lead: l('Шесть шагов переезда и правила нашей бригады.', 'Sześć kroków przeprowadzki i zasady naszej ekipy.', 'Шість кроків переїзду й правила нашої бригади.', 'The six steps of a move and the rules our crew follows.'),
+    lead: l('Шесть шагов переезда, фиксированная цена и наши гарантии.', 'Sześć kroków przeprowadzki, stała cena i nasze gwarancje.', 'Шість кроків переїзду, фіксована ціна й наші гарантії.', 'The six steps of a move, the fixed price and our guarantees.'),
     // 05.12.2026: вместо мутного фильма (отзыв дизайнера) — чёткое видео с бусом с первого экрана главной
     media: { video: '/video/hero.mp4', poster: '/img/hero/hero.webp',
       alt: l('Белый бус MELBUS у дома в Варшаве: грузчик ставит белые коробки в кузов', 'Biały bus MELBUS przed domem w Warszawie: pracownik wkłada białe kartony do auta', 'Білий бус MELBUS біля будинку у Варшаві: вантажник ставить білі коробки в кузов', 'A white MELBUS van outside a Warsaw building: a mover loads white boxes'),
       caption: l('Бус и бригада MELBUS — каждый переезд по одним правилам.', 'Bus i ekipa MELBUS — każda przeprowadzka według tych samych zasad.', 'Бус і бригада MELBUS — кожен переїзд за тими самими правилами.', 'A MELBUS van and crew — every move follows the same rules.') },
     blocks: [
       { type: 'list', icons: ['phone', 'tag', 'calendar', 'box', 'pin', 'keys'], eyebrow: l('Шаги', 'Kroki', 'Кроки', 'Steps'), title: l('Как проходит<br>переезд', 'Jak wygląda<br>przeprowadzka', 'Як проходить<br>переїзд', 'How the move<br>works'), items: [
-        [l('Видео', 'Wideo', 'Відео', 'Video'), l('Снимаете квартиру на телефон.', 'Nagrywasz mieszkanie telefonem.', 'Знімаєте квартиру на телефон.', 'You film your flat on your phone.')],
-        [l('Цена', 'Cena', 'Ціна', 'Price'), l('Фиксированная цена в течение 2 часов (днём).', 'Stała cena w ciągu 2 godzin (w dzień).', 'Фіксована ціна протягом 2 годин (удень).', 'A fixed price within 2 hours (daytime).')],
+        [l('Видео или список', 'Wideo lub lista', 'Відео або список', 'Video or list'), l('Снимаете квартиру на телефон или отмечаете вещи в форме.', 'Nagrywasz mieszkanie telefonem albo zaznaczasz rzeczy w formularzu.', 'Знімаєте квартиру на телефон або позначаєте речі у формі.', 'You film your flat or tick off your things in the form.')],
+        [l('Цена', 'Cena', 'Ціна', 'Price'), l('Форма — сразу, по видео — в течение 2 часов днём.', 'Formularz — od razu, z wideo — w ciągu 2 godzin w dzień.', 'Форма — одразу, за відео — протягом 2 годин удень.', 'The form shows it at once; from a video within 2 hours (daytime).')],
         [l('Бронь', 'Rezerwacja', 'Бронювання', 'Booking'), l('Задаток — BLIK или картой.', 'Zadatek BLIK-iem lub kartą.', 'Завдаток — BLIK або карткою.', 'A deposit by BLIK or card.')],
         [l('Упаковка', 'Pakowanie', 'Пакування', 'Packing'), l('Бригада пакует по комнатам.', 'Ekipa pakuje pokój po pokoju.', 'Бригада пакує по кімнатах.', 'The crew packs room by room.')],
         [l('Дорога', 'Droga', 'Дорога', 'On the road'), l('Мебель закреплена и укрыта.', 'Meble przypięte i owinięte.', 'Меблі закріплені й укриті.', 'Furniture strapped down and wrapped.')],

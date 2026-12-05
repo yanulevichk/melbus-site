@@ -24,10 +24,9 @@ const l = (ru: string, pl: string, uk: string, en: string): L => ({ ru, pl, uk, 
 export const PACKAGES = [
   {
     id: 'taxi', lvl: 1, icon: 'wheel',
-    name: l('Грузотакси', 'Taxi bagażowe', 'Вантажне таксі', 'Van and driver'),
+    name: l('Бус с водителем', 'Bus z kierowcą', 'Бус із водієм', 'Van with a driver'),
     note: l('Грузите вы — везём мы', 'Ty ładujesz — my wieziemy', 'Вантажите ви — веземо ми', 'You load, we drive'),
     items: [
-      l('Бус с водителем', 'Bus z kierowcą', 'Бус із водієм', 'A van with a driver'),
       l('Ремни для крепления груза', 'Pasy do mocowania ładunku', 'Ремені для кріплення вантажу', 'Straps to secure the load'),
       l('Платите только за время', 'Płacisz tylko za czas', 'Платите лише за час', 'You pay only for the time'),
     ],
