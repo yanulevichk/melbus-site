@@ -50,8 +50,8 @@ export const ui = {
   notFound: {
     title: { ru: 'Страница не найдена', pl: 'Nie znaleziono strony', uk: 'Сторінку не знайдено', en: 'Page not found' },
     eyebrow: { ru: 'Ошибка 404', pl: 'Błąd 404', uk: 'Помилка 404', en: 'Error 404' },
-    h1: { ru: 'Такого адреса<br />нет.', pl: 'Taki adres<br />nie istnieje.', uk: 'Такої адреси<br />немає.', en: 'This address<br />doesn’t exist.' },
-    lead: { ru: 'Но мы доставим вас туда, куда нужно.', pl: 'Ale dowieziemy Cię tam, gdzie trzeba.', uk: 'Але ми доставимо вас туди, куди треба.', en: 'But we’ll get you where you need to be.' },
+    h1: { ru: 'Страница<br />не найдена', pl: 'Nie ma<br />takiej strony', uk: 'Сторінку<br />не знайдено', en: 'Page<br />not found' },
+    lead: { ru: 'Вернитесь на главную.', pl: 'Wróć na stronę główną.', uk: 'Поверніться на головну.', en: 'Go back to the home page.' },
     home: { ru: 'На главную', pl: 'Na stronę główną', uk: 'На головну', en: 'Back to homepage' },
   },
 } satisfies Record<string, L | Record<string, L>>;

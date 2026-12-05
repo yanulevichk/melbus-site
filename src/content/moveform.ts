@@ -8,7 +8,7 @@ const l = (ru: string, pl: string, uk: string, en: string): L => ({ ru, pl, uk, 
 
 export const mf = {
   // первый экран
-  h1: l('Что у вас дома?', 'Co masz w domu?', 'Що у вас удома?', 'What’s in your home?'),
+  h1: l('Рассчитайте свой переезд', 'Policz swoją przeprowadzkę', 'Розрахуйте свій переїзд', 'Price your move'),
   lead: l('Отметьте вещи или снимите видео — и получите цену, которая не изменится в день переезда.', 'Zaznacz rzeczy albo nagraj wideo — i poznaj cenę, która nie zmieni się w dniu przeprowadzki.', 'Позначте речі або зніміть відео — і отримайте ціну, яка не зміниться в день переїзду.', 'Pick your things or record a video — and get a price that won’t change on moving day.'),
   note: l('Все цены с VAT.', 'Wszystkie ceny z VAT.', 'Усі ціни з VAT.', 'All prices include VAT.'),
   cardList: l('Отметить вещи', 'Zaznacz rzeczy', 'Позначити речі', 'Pick your things'),
@@ -26,7 +26,7 @@ export const mf = {
   sSend: l('Готово', 'Gotowe', 'Готово', 'Done'),
   stepsAria: l('Шаги', 'Kroki', 'Кроки', 'Steps'),
   // 1 — что делаем
-  hLevel: l('Что делаем мы', 'Co robimy my', 'Що робимо ми', 'What we do'),
+  hLevel: l('Выберите пакет', 'Wybierz pakiet', 'Оберіть пакет', 'Choose a package'),
   subLevel: l('Чем больше делаем мы — тем меньше забот у вас.', 'Im więcej robimy my — tym mniej masz na głowie.', 'Що більше робимо ми — то менше клопоту у вас.', 'The more we do, the less you have to worry about.'),
   perHour: l('{n} zł в час', '{n} zł za godzinę', '{n} zł за годину', '{n} zł per hour'),
   forList: l('≈ {n} zł за ваш список', '≈ {n} zł za Twoją listę', '≈ {n} zł за ваш список', '≈ {n} zł for your list'),
