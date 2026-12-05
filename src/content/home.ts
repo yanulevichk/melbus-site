@@ -33,6 +33,20 @@ export const home = {
     h2: l('Что перевозим и по какой цене', 'Co przewozimy i w jakiej cenie', 'Що перевозимо і за якою ціною', 'What we move and at what price'),
     lead: l('Вы заранее знаете, сколько заплатите. Без доплат на месте.', 'Z góry wiesz, ile zapłacisz. Bez dopłat na miejscu.', 'Ви заздалегідь знаєте, скільки заплатите. Без доплат на місці.', 'You know in advance what you’ll pay. No extra fees on the day.'),
     from: l('от', 'od', 'від', 'from'),
+    // 05.12.2026 (владелец: «карточки непонятные») — прайс-лист: что везём · пример · цена; строка открывает расчёт
+    rows: [
+      { k: 'studio', t: l('Квартира-студия', 'Kawalerka', 'Квартира-студія', 'Studio flat'), d: l('до 30 м²', 'do 30 m²', 'до 30 м²', 'up to 30 m²') },
+      { k: 'two', t: l('Квартира, 2 комнаты', 'Mieszkanie, 2 pokoje', 'Квартира, 2 кімнати', 'Flat, 2 rooms'), d: l('40–55 м²', '40–55 m²', '40–55 м²', '40–55 m²') },
+      { k: 'three', t: l('Квартира, 3 комнаты', 'Mieszkanie, 3 pokoje', 'Квартира, 3 кімнати', 'Flat, 3 rooms'), d: l('60–80 м²', '60–80 m²', '60–80 м²', '60–80 m²') },
+      { k: 'house', t: l('Дом', 'Dom', 'Будинок', 'House'), d: l('до 150 м², с гаражом и подвалом', 'do 150 m², z garażem i piwnicą', 'до 150 м², з гаражем і підвалом', 'up to 150 m², with garage and cellar') },
+      { k: 'item', t: l('Одна вещь', 'Jedna rzecz', 'Одна річ', 'A single item'), d: l('диван, шкаф, стиральная машина', 'sofa, szafa, pralka', 'диван, шафа, пральна машина', 'a sofa, wardrobe or washing machine') },
+      { k: 'van', t: l('Бус с водителем', 'Bus z kierowcą', 'Бус із водієм', 'Van with a driver'), d: l('грузите сами, минимум 2 часа', 'ładujesz sam, minimum 2 godziny', 'вантажите самі, мінімум 2 години', 'you load, 2 hours minimum') },
+      { k: 'office', t: l('Офис', 'Biuro', 'Офіс', 'Office'), d: l('ночью и в выходные', 'w nocy i w weekendy', 'уночі та у вихідні', 'nights and weekends') },
+      { k: 'eu', t: l('По Польше и в страны ЕС', 'Po Polsce i do krajów UE', 'Польщею та до країн ЄС', 'Across Poland and the EU'), d: l('Краков, Гданьск, Берлин', 'Kraków, Gdańsk, Berlin', 'Краків, Гданськ, Берлін', 'Kraków, Gdańsk, Berlin') },
+    ],
+    perHour: l('{n} zł/час', '{n} zł/godz.', '{n} zł/год', '{n} zł/hour'),
+    byVideoShort: l('по видео', 'z wideo', 'за відео', 'from a video'),
+    listNote: l('Цены — пример для пакета «Перевозка» по Варшаве: вещи уже упакованы, мы выносим, везём и заносим. Упаковку, разборку и сборку мебели можно добавить.', 'Ceny to przykład dla pakietu „Transport” w Warszawie: rzeczy są spakowane, wynosimy, wieziemy i wnosimy. Pakowanie, demontaż i montaż mebli można dodać.', 'Ціни — приклад для пакета «Перевезення» по Варшаві: речі вже спаковані, ми виносимо, веземо й заносимо. Пакування, розбирання й збирання меблів можна додати.', 'Prices are an example for the “Transport” package within Warsaw: your things are packed, we carry out, drive and carry in. Packing and furniture assembly can be added.'),
     byVideoFull: l('Цена — по видео', 'Cena — z wideo', 'Ціна — за відео', 'Priced from a video'),
     inclT: l('В фиксированную цену входит', 'W stałej cenie', 'У фіксовану ціну входить', 'The fixed price includes'),
     incl: [

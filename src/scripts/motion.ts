@@ -460,7 +460,8 @@ function initPage() {
     /* числа */
     document.querySelectorAll<HTMLElement>('[data-count-to]').forEach((el) => {
       const to = Number(el.dataset.countTo);
-      const fmt = new Intl.NumberFormat(document.documentElement.lang || 'ru');
+      const lang = document.documentElement.lang || 'ru';
+      const fmt = new Intl.NumberFormat(lang.startsWith('pl') ? 'ru' : lang);   // как moneyLocale: «1 190» и по-польски
       if (rm) { el.textContent = fmt.format(to); return; }
       const o = { v: 0 };
       gsap.to(o, { v: to, duration: 1.8, ease: 'expo.out', onUpdate: () => (el.textContent = fmt.format(Math.round(o.v))),

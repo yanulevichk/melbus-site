@@ -36,7 +36,8 @@ export const ui = {
     privacy: { ru: 'Политика конфиденциальности', pl: 'Polityka prywatności', uk: 'Політика конфіденційності', en: 'Privacy policy' },
     cookies: { ru: 'Cookies', pl: 'Cookies', uk: 'Cookies', en: 'Cookies' },
     complaints: { ru: 'Рекламации', pl: 'Reklamacje', uk: 'Рекламації', en: 'Complaints' },
-    ai: { ru: 'Часть видео на сайте — визуализация, созданная ИИ.', pl: 'Część filmów na stronie to wizualizacje stworzone przez AI.', uk: 'Частина відео на сайті — візуалізація, створена ШІ.', en: 'Some videos on this site are AI-generated visualisations.' },
+    // 05.12.2026: плашки «Визуализация» на картинках убраны (владелец); одно пояснение — здесь, в подвале (прозрачность ИИ, EU AI Act ст. 50)
+    ai: { ru: 'Часть фото и видео на сайте создана с помощью ИИ.', pl: 'Część zdjęć i filmów na stronie powstała z pomocą AI.', uk: 'Частину фото й відео на сайті створено за допомогою ШІ.', en: 'Some photos and videos on this site were created with AI.' },
   },
   aiLabel: { ru: 'Визуализация', pl: 'Wizualizacja', uk: 'Візуалізація', en: 'Visualisation' },
   cursorOpen: { ru: 'Открыть', pl: 'Otwórz', uk: 'Відкрити', en: 'Open' },
