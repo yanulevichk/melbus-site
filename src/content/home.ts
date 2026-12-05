@@ -33,7 +33,7 @@ export const home = {
     h2: l('Что перевозим и по какой цене', 'Co przewozimy i w jakiej cenie', 'Що перевозимо і за якою ціною', 'What we move and at what price'),
     lead: l('Вы заранее знаете, сколько заплатите. Без доплат на месте.', 'Z góry wiesz, ile zapłacisz. Bez dopłat na miejscu.', 'Ви заздалегідь знаєте, скільки заплатите. Без доплат на місці.', 'You know in advance what you’ll pay. No extra fees on the day.'),
     from: l('от', 'od', 'від', 'from'),
-    byVideo: l('Цена по видео', 'Cena z wideo', 'Ціна за відео', 'Priced from a video'),
+    byVideoFull: l('Цена — по видео', 'Cena — z wideo', 'Ціна — за відео', 'Priced from a video'),
     inclT: l('В фиксированную цену входит', 'W stałej cenie', 'У фіксовану ціну входить', 'The fixed price includes'),
     incl: [
       l('Бус и бригада в фирменной форме', 'Bus i ekipa w firmowych uniformach', 'Бус і бригада у фірмовій формі', 'A van and a uniformed crew'),
