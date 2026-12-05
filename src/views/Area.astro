@@ -64,8 +64,8 @@ const calc = place ? `${href(L, 'pricing')}?from=${encodeURIComponent(place)}` :
   .ar__grid { display: grid; gap: 48px; }
   @media (min-width: 1024px) { .ar__grid { grid-template-columns: 5fr 7fr; gap: 8%; align-items: start; } }
   .ar__head { display: grid; gap: 24px; align-content: start; }
-  .ar__h2 { font-family: var(--font-display); font-weight: 200; font-size: var(--fs-l); letter-spacing: -0.045em; line-height: 1.02; max-width: 16ch; }
-  .ar__h3 { font-family: var(--font-display); font-weight: 200; font-size: var(--fs-m); letter-spacing: -0.03em; }
+  .ar__h2 { font-family: var(--font-display); font-weight: var(--w-display); font-size: var(--fs-l); letter-spacing: var(--ls-display); line-height: 1.02; max-width: 16ch; }
+  .ar__h3 { font-family: var(--font-display); font-weight: var(--w-display); font-size: var(--fs-m); letter-spacing: var(--ls-display); }
   .ar__intro { font-size: clamp(1.05rem, 1rem + .3vw, 1.2rem); line-height: 1.6; color: var(--muted); max-width: 46ch; }
   .ar__list { margin: 0; border-top: 1px solid var(--hair); }
   .ar__list > div { display: grid; gap: 8px; padding: 26px 0; border-bottom: 1px solid var(--hair); }
@@ -79,7 +79,7 @@ const calc = place ? `${href(L, 'pricing')}?from=${encodeURIComponent(place)}` :
   .ar__how li { display: grid; grid-template-columns: 3rem 1fr; column-gap: 16px; row-gap: 4px; padding: 24px 0; border-bottom: 1px solid var(--hair); }
   .ar__how strong { font-weight: 500; }
   .ar__how p { grid-column: 2; color: var(--muted); }
-  .ar__n { grid-row: 1 / 3; font-family: var(--font-display); font-weight: 200; font-size: 2.2rem; line-height: 1; letter-spacing: -0.05em; color: var(--deep); }
+  .ar__n { grid-row: 1 / 3; font-family: var(--font-display); font-weight: var(--w-display); font-size: 2.2rem; line-height: 1; letter-spacing: var(--ls-display); color: var(--deep); }
   @media (min-width: 900px) {
     .ar__how { grid-template-columns: repeat(3, 1fr); border-bottom: 0; }
     .ar__how li { grid-template-columns: 1fr; padding: 28px 32px 8px 0; border-bottom: 0; }

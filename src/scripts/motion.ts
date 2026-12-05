@@ -19,7 +19,6 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import { mountVanta } from './vanta-bg';
-import { heroFilm } from './hero-film';
 import { cursor, alivePage, hScroll } from './alive';
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
@@ -478,7 +477,6 @@ function initPage() {
 
     /* фильм первого экрана — первым: его закрепление сдвигает всё, что ниже */
     document.querySelectorAll<HTMLElement>('[data-film]').forEach((sec) => filmHero(sec, desktop, reduceNow, local));
-    document.querySelectorAll<HTMLElement>('[data-hf]').forEach((sec) => heroFilm(sec, local));   // первый экран «Кино» (HeroFilm.astro)
 
     /* сцены */
     document.querySelectorAll<HTMLElement>('[data-scene]').forEach((el) => {

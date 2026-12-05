@@ -147,6 +147,9 @@ export function initMoveForm() {
     }
   } catch { /* битая ссылка — открываем обычный пример */ }
   const TEAM = qs.get('team') === '1';
+  // 05.12.2026 (владелец): по часам — только «Грузотакси»; когда работает бригада, клиенту — только фиксированная цена.
+  // Переключатель «фиксированная / по часам» в «Перевозке» остаётся только у менеджера (?team=1) — для исключений.
+  if (!TEAM) S.pay = 'fixed';
   const countOf = (id) => S.list.filter((e) => e.id === id).reduce((a, e) => a + e.n, 0);
   const totalItems = () => S.list.reduce((a, e) => a + e.n, 0);
   function summary(e, withWork = true) {
@@ -491,7 +494,7 @@ export function initMoveForm() {
     swi('kitchen', S.kitchen, S.level === 2); swi('ahead', S.ahead, S.level === 2); swi('unpack', S.unpack);
     // «Перевозка»: как платить и разборка всей мебели (в «Под ключ» сборка уже входит)
     const l2 = S.level === 2 && !video;
-    $('pay').hidden = !l2;
+    $('pay').hidden = !(l2 && TEAM);
     root.querySelectorAll('[data-act="pay"]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === S.pay)));
     $('payNote').textContent = S.pay === 'hourly' ? tr(T.payNoteH, { rate: HOURLY2.base, min: HOURLY2.min }) : T.payNoteF;
     $('asmAllBox').hidden = S.level !== 2;

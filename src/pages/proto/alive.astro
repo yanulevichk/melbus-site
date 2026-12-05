@@ -59,7 +59,7 @@ const n = (i: number) => String(i + 1).padStart(2, '0');
 
       {i === 1 && (
         <div class="container ad-s">
-          <h3 class="lx-h2 ad-split" id="ad-split" data-split data-tapeline>Переезд, который не дорожает</h3>
+          <h3 class="lx-h2 ad-split" id="ad-split" data-split data-tapeline>Переезды по Варшаве, Польше и ЕС</h3>
           <button type="button" class="ad-replay" data-replay="split" data-target="#ad-split">Повторить</button>
         </div>
       )}
@@ -150,7 +150,7 @@ const n = (i: number) => String(i + 1).padStart(2, '0');
   .ad-hero { padding: calc(var(--header-h) + clamp(56px, 9vw, 120px)) 0 clamp(64px, 9vw, 120px); }
   .ad-hero__in { display: grid; gap: 22px; }
   .ad-hero__k { color: var(--tape); font-size: .82rem; letter-spacing: .14em; text-transform: uppercase; }
-  .ad-hero__h { font-family: var(--font-display); font-weight: 200; font-size: var(--fs-xl); letter-spacing: -0.05em; line-height: .98; }
+  .ad-hero__h { font-family: var(--font-display); font-weight: var(--w-display); font-size: var(--fs-xl); letter-spacing: var(--ls-display); line-height: 1; }
   .ad-hero__p { max-width: 52ch; color: var(--dark-muted, #A9B3BE); font-size: 1.1rem; line-height: 1.6; }
   .ad-toc { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 0 32px; border-top: 1px solid #26303B; }
   @media (min-width: 768px) { .ad-toc { grid-template-columns: 1fr 1fr; } }
@@ -159,7 +159,7 @@ const n = (i: number) => String(i + 1).padStart(2, '0');
   .ad-toc b { font-weight: 600; color: var(--tape); font-variant-numeric: tabular-nums; }
 
   .ad-h { display: grid; grid-template-columns: auto 1fr; gap: 0 clamp(20px, 4vw, 56px); padding-top: clamp(80px, 11vw, 160px); padding-bottom: clamp(28px, 4vw, 48px); scroll-margin-top: var(--header-h); }
-  .ad-h__n { font-family: var(--font-display); font-weight: 200; font-size: clamp(3.4rem, 2rem + 6vw, 8rem); line-height: .85; letter-spacing: -0.06em; color: var(--tape); -webkit-text-stroke: 0; }
+  .ad-h__n { font-family: var(--font-display); font-weight: var(--w-display); font-size: clamp(3.4rem, 2rem + 6vw, 8rem); line-height: .85; letter-spacing: var(--ls-display); color: var(--tape); -webkit-text-stroke: 0; }
   .ad-h__body { display: grid; gap: 14px; align-content: start; max-width: 70ch; }
   .ad-h__t { font-family: var(--font-display); font-weight: 300; font-size: clamp(1.6rem, 1.1rem + 2vw, 2.8rem); letter-spacing: -0.04em; line-height: 1.05; }
   .ad-h__d { font-size: 1.08rem; line-height: 1.6; }
@@ -208,5 +208,5 @@ const n = (i: number) => String(i + 1).padStart(2, '0');
   .ad-seg button[aria-pressed="true"] { color: var(--ink); }
   .ad-seg button[aria-pressed="true"]::after { transform: scaleX(1); }
 
-  .ad-end { display: grid; justify-items: start; gap: 20px; padding-block: clamp(80px, 10vw, 140px); font-family: var(--font-display); font-weight: 200; font-size: var(--fs-l); letter-spacing: -0.04em; }
+  .ad-end { display: grid; justify-items: start; gap: 20px; padding-block: clamp(80px, 10vw, 140px); font-family: var(--font-display); font-weight: var(--w-display); font-size: var(--fs-l); letter-spacing: var(--ls-display); }
 </style>

@@ -1,0 +1,75 @@
+---
+/**
+ * «Маркировка коробок» — блок страницы «Как мы работаем» (05.12.2026, перенесён с главной по совету дизайнера).
+ * Картинка — визуализация ИИ (brand/ai/2026-12-05/boxes.jpg → public/img/boxes.webp), наклейки — настоящая вёрстка
+ * с цветами комнат из src/content/boxes.ts (те же цвета, что на печатных наклейках /proto/labels/).
+ */
+import type { Locale } from '../i18n/routes';
+import { ui } from '../i18n/ui';
+import { boxes as B, ROOM_COLORS } from '../content/boxes';
+interface Props { locale: Locale }
+const { locale: L } = Astro.props;
+// мини-QR для наклеек (декоративный узор)
+const qr = (seed: number) => {
+  let r = seed; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  const cells: [number, number][] = [];
+  for (let x = 0; x < 15; x++) for (let y = 0; y < 15; y++) {
+    const f = (x < 5 && y < 5) || (x > 9 && y < 5) || (x < 5 && y > 9);
+    if (!f && rnd() > 0.5) cells.push([x, y]);
+  }
+  return cells;
+};
+---
+<section class="section bxl" id="boxes">
+  <div class="container bxl__grid">
+    <div class="bxl__text">
+      <p class="bxl__eyebrow">{B.eyebrow[L]}</p>
+      <h2 class="lx-h2 bxl__h2" data-split>{B.h2[L]}</h2>
+      <p class="lx-lead">{B.lead[L]}</p>
+      <dl class="bxl__keys">
+        {B.keys.map(([k, v]) => <div><dt>{k[L]}</dt><dd>{v[L]}</dd></div>)}
+      </dl>
+    </div>
+    <figure class="bxl__img">
+      <img src="/img/boxes.webp" alt={B.alt[L]} width="1600" height="1062" loading="lazy" decoding="async" />
+      <span class="bxl__ai">{ui.aiLabel[L]}</span>
+    </figure>
+  </div>
+  <div class="container">
+    <ul class="bxl__rooms" aria-label={B.roomsAria[L]}>
+      {ROOM_COLORS.map(([room, color, n], i) => (
+        <li class="bxl__sticker">
+          <i class="bxl__bar" style={`--c:${color}`}></i>
+          <span class="bxl__room">{room[L]}</span>
+          <span class="bxl__n">{n}</span>
+          <svg class="bxl__qr" viewBox="0 0 15 15" aria-hidden="true">
+            <path d="M0 0h5v5H0zM10 0h5v5h-5zM0 10h5v5H0z" fill="none" stroke="currentColor" stroke-width="1" transform="translate(.5 .5) scale(.933)" />
+            {qr(11 + i * 17).map(([x, y]) => <rect x={x} y={y} width="1" height="1" />)}
+          </svg>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .bxl { background: #FFFFFF; }
+  .bxl__grid { display: grid; gap: 40px; align-items: center; }
+  @media (min-width: 1024px) { .bxl__grid { grid-template-columns: 5fr 6fr; gap: 6%; } }
+  .bxl__text { display: grid; gap: 22px; justify-items: start; }
+  .bxl__eyebrow { color: var(--deep, #077E79); font-weight: 600; font-size: .95rem; }
+  .bxl__h2 { max-width: 18ch; font-size: clamp(1.8rem, 1rem + 2.2vw, 3.2rem); }
+  .bxl__keys { display: grid; grid-template-columns: repeat(3, auto); gap: 8px 32px; margin: 4px 0 0; }
+  .bxl__keys div { display: grid; gap: 2px; }
+  .bxl__keys dt { font-weight: 600; }
+  .bxl__keys dd { margin: 0; color: var(--muted); }
+  .bxl__img { position: relative; margin: 0; border-radius: 6px; overflow: hidden; background: var(--paper, #F4F6F8); }
+  .bxl__img img { display: block; width: 100%; height: auto; }
+  .bxl__ai { position: absolute; right: 12px; top: 12px; font-size: .72rem; padding: 4px 8px; border-radius: 2px; background: rgba(16,22,29,.55); color: #fff; }
+  .bxl__rooms { list-style: none; padding: 0; margin: clamp(32px, 4vw, 56px) 0 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+  .bxl__sticker { display: grid; grid-template-columns: 14px 1fr auto; grid-template-rows: auto auto; column-gap: 14px; padding: 14px 14px 14px 0; background: #fff; border: 1px solid var(--hair, #D3D9DF); border-radius: 6px; overflow: hidden; }
+  .bxl__bar { grid-row: 1 / 3; background: var(--c); }
+  .bxl__room { font-weight: 600; }
+  .bxl__n { grid-column: 2; font-family: var(--font-display); font-weight: 500; font-size: 2rem; line-height: 1.05; }
+  .bxl__qr { grid-column: 3; grid-row: 1 / 3; width: 44px; height: 44px; align-self: center; color: #10161D; fill: #10161D; }
+</style>

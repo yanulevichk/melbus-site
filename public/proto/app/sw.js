@@ -1,6 +1,6 @@
 /* Прототип «MELBUS Бригада»: офлайн-оболочка. Кэшируем только свои файлы (и иконки/логотип), чтобы приложение
    открывалось без сети. Обновление — сменить VERSION. */
-const VERSION = 'brigada-proto-v2';   // v2 (28.11.2026): общий «живой» слой /proto/os/
+const VERSION = 'brigada-proto-v3';   // v3 (05.12.2026): яркие цвета комнат; v2 — общий «живой» слой /proto/os/
 const FILES = [
   '/proto/app/', '/proto/app/index.html', '/proto/app/app.css', '/proto/app/app.js', '/proto/app/manifest.webmanifest', '/proto/os/os.css', '/proto/os/os.js',
   '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/brand/melbus-dark.svg', '/brand/melbus-light.svg', '/brand/mark-dark.svg',
