@@ -31,7 +31,6 @@ const ICON: Record<string, string> = { taxi: 'wheel', move: 'boxes', full: 'keys
           <p class="lx-pk__note">{p.note[L]}</p>
           <h3 class="lx-pk__name">{p.name[L]}</h3>
           <p class="lx-pk__price">{p.lvl === 1 ? pkgText.perHour[L].replace('{n}', fmt.format(HOURLY)) : `${p.lvl === 2 ? pkgText.from[L] + ' ' : ''}${fmt.format(GRID[EX][p.lvl === 2 ? 0 : 2])} zł`}</p>
-          {p.lvl === 2 && <p class="lx-pk__diff">{pkgText.orHourly[L]}</p>}
           <ul>{p.items.map((it, k) => <li style={`--k:${k}`}><i aria-hidden="true"></i>{it[L]}</li>)}</ul>
           <a class="lux-link" href={`${pricing}${formQuery(EX, p.lvl)}`}>{pkgText.calc[L]}</a>
         </article>
@@ -46,8 +45,8 @@ const ICON: Record<string, string> = { taxi: 'wheel', move: 'boxes', full: 'keys
   .lx-pk__col { position: relative; isolation: isolate; display: grid; gap: 18px; align-content: start; padding: 36px 0 44px; border-bottom: 1px solid var(--hair);
     transition: opacity .5s var(--ease-lux), transform .6s var(--ease-lux); }
   .lx-pk__note { color: var(--muted); font-size: .95rem; padding-right: 84px; }
-  .lx-pk__name { font-family: var(--font-display); font-weight: 200; font-size: var(--fs-l); letter-spacing: -0.045em; }
-  .lx-pk__price { font-family: var(--font-display); font-weight: 200; font-size: clamp(2rem, 1.4rem + 1.6vw, 2.8rem); letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; transition: transform .6s var(--ease-lux); }
+  .lx-pk__name { font-family: var(--font-display); font-weight: var(--w-display); font-size: var(--fs-l); letter-spacing: var(--ls-display); }
+  .lx-pk__price { font-family: var(--font-display); font-weight: var(--w-display); font-size: clamp(2rem, 1.4rem + 1.6vw, 2.8rem); letter-spacing: var(--ls-display); line-height: 1; font-variant-numeric: tabular-nums; transition: transform .6s var(--ease-lux); }
   .lx-pk__diff { margin-top: -8px; color: var(--deep); font-weight: 600; font-size: .92rem; }
   .lx-pk__badge { justify-self: start; padding: 3px 10px; font-size: .75rem; font-weight: 600; background: var(--tape); color: var(--graphite); border-radius: 2px; }
   .lx-pk__calc { margin-top: clamp(28px, 4vw, 48px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }

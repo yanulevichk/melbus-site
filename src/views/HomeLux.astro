@@ -1,153 +1,98 @@
 ---
 /**
- * ГЛАВНАЯ (люкс). Все тексты — в src/content/home.ts, каждая фраза сразу на 4 языках.
- * Движение: фильм первого экрана, «лента скотча» на кадрах, горизонтальные шаги.
+ * ГЛАВНАЯ. Все тексты — в src/content/home.ts, каждая фраза сразу на 4 языках.
+ *
+ * 05.12.2026 — переделано по отзыву веб-дизайнера (docs/feedback/2026-12-05_designer.md):
+ *  1. первый экран — сразу «что и где» + главные плюсы, фон — видео с бусом по кругу (без фильма под прокрутку);
+ *  2. ОДНО место про цены — виды переездов с ценой «от» + что входит + грузотакси по часам;
+ *  3. гарантия — выше; 4. шаги с новыми картинками; 5. аккуратность; 6. цифры и где работаем (ЕС отдельно); 7. вопросы; 8. финал.
+ * Убраны: полоса фактов, «обещание», табло цены, «Можно и по часам», «Три пакета», «Белые коробки» (→ «Как мы работаем»), «отзывов пока нет».
+ * Движение — по минимуму: заголовки строками (data-split), лента шагов, лёгкий подъём первого экрана.
+ * Прежняя главная (фильм 602 кадра, табло, пакеты) — в истории git; фильм живёт на /proto/hero/.
  */
 import Faq from '../components/Faq.astro';
 import { href, type Locale } from '../i18n/routes';
 import { ui } from '../i18n/ui';
 import { brand } from '../config/brand';
 import { faqFor } from '../data/faq';
-import { boardOptions, DEMO, PACKAGES, GRID, HOURLY, moneyLocale, formQuery } from '../data/pricing';
-import { pkgText } from '../content/prices';
-import NoHours from '../components/NoHours.astro';
-import HeroFilm from '../components/HeroFilm.astro';
-import PriceLabel from '../components/PriceLabel.astro';
-import Packages from '../components/Packages.astro';
+import { services } from '../data/services';
+import { DEMO, HOURLY, KIND_FROM, moneyLocale } from '../data/pricing';
 import Steps from '../components/Steps.astro';
 import { home as H } from '../content/home';
 import { areaText } from '../content/areas';
 const { locale } = Astro.props as { locale: Locale };
 const L = locale;
 const pricing = href(locale, 'pricing');
-/** первый экран: 'dark' — «Кино», 'light' — «Свет» (владельцу нравятся оба; по умолчанию «Кино») */
-const HERO_TONE: 'dark' | 'light' = 'dark';   // 18.11.2026: одна страница «Цены и расчёт» (форма)
 const ai = ui.aiLabel[L];
 const fmt = new Intl.NumberFormat(moneyLocale(L));
-const EX = 1; // пример пакетов на главной — 2 комнаты
-// мини-QR для наклеек (декоративный узор)
-const qr = (seed: number) => {
-  let r = seed; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
-  const cells: [number, number][] = [];
-  for (let x = 0; x < 15; x++) for (let y = 0; y < 15; y++) {
-    const f = (x < 5 && y < 5) || (x > 9 && y < 5) || (x < 5 && y > 9);
-    if (!f && rnd() > 0.5) cells.push([x, y]);
-  }
-  return cells;
-};
+const kinds = services.filter((s) => s.group === 'move').map((s) => ({ s, from: KIND_FROM[s.id] ?? null }));
+const check = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 ---
 
-<!-- 1. ПЕРВЫЙ ЭКРАН (18.11.2026): «Кино» — слово MELBUS → фильм под прокрутку → заголовок. tone='light' — вариант «Свет» -->
-<HeroFilm locale={locale} tone={HERO_TONE} />
-
-<!-- 1б. КОРОТКО О ГЛАВНОМ -->
-<section class="lx-band dark">
-  <div class="container">
-    <ul class="lx-band__facts">
-      {H.band.map(([t, d]) => <li><strong>{t[L]}</strong><span>{d[L]}</span></li>)}
+<!-- 1. ПЕРВЫЙ ЭКРАН: что делаем и где + главные плюсы; фон — видео по кругу (визуализация ИИ) -->
+<section class="hx" aria-labelledby="hx-h1">
+  <div class="hx__media">
+    <video class="hx__video" muted loop playsinline autoplay preload="metadata" poster="/img/hero/hero.webp" aria-label={H.hero.alt[L]} width="1920" height="1080">
+      <source src="/video/hero-m.mp4" type="video/mp4" media="(max-width: 767px)" />
+      <source src="/video/hero.mp4" type="video/mp4" />
+    </video>
+    <span class="lx-ai">{ai}</span>
+  </div>
+  <div class="container hx__body">
+    <p class="hx__kicker">{H.hero.kicker[L]}</p>
+    <h1 id="hx-h1" class="hx__h1">{H.hero.h1[L]}</h1>
+    <p class="hx__lead">{H.hero.lead[L]}</p>
+    <ul class="hx__usp">
+      {H.hero.usp.map((u) => <li><i set:html={check} />{u[L]}</li>)}
     </ul>
-  </div>
-</section>
-
-<!-- 2. ОБЕЩАНИЕ -->
-<section class="lx-sec lx-statement">
-  <div class="container lx-statement__grid">
-    <div class="lx-statement__body">
-      <p class="lx-statement__text">{H.statement[L]}</p>
-      <a class="lux-link" href={href(locale, 'how')}>{H.statementLink[L]}</a>
-    </div>
-    <figure class="lx-statement__media" data-tape>
-      <div class="tape__media lx-vid" data-video="1">
-        <video muted loop playsinline preload="none" poster="/img/site/phone.webp" width="900" height="900" aria-label={H.phoneAlt[L]}>
-          <source data-src="/video/phone.mp4" type="video/mp4" />
-        </video>
-        <span class="lx-ai">{ai}</span>
-      </div>
-      <figcaption>{H.phoneCaption[L]}</figcaption>
-    </figure>
-  </div>
-</section>
-
-<!-- 3. ЦЕНА -->
-<section class="lx-sec lx-price">
-  <div class="container lx-price__grid">
-    <div class="lx-price__head">
-      <h2 class="lx-h2" data-split data-tapeline>{H.price.h2[L]}</h2>
-      <p class="lx-lead">{H.price.lead[L]}</p>
-    </div>
-    <div class="lx-price__calc">
-      <div class="lx-seg" role="group" aria-label={H.price.seg[L]} data-board-for="board-lux">
-        {boardOptions.map((o, i) => <button type="button" class="lx-seg__b" data-value={o.value} data-status={o.status[L]} data-href={`${pricing}${formQuery(o.size, 2)}`} aria-pressed={i === 1 ? 'true' : 'false'}>{o.label[L]}</button>)}
-      </div>
-      <PriceLabel locale={L} id="board-lux" value={boardOptions[1].value} status={boardOptions[1].status[L]} />
-      {DEMO && <p class="lx-note">{H.price.demo[L]}</p>}
-      <a href={`${pricing}${formQuery(1, 2)}`} class="btn btn--primary" data-board-cta>{H.price.next[L]}</a>
+    <div class="hx__cta">
+      <a href={pricing} class="btn btn--primary">{ui.cta.price[L]}</a>
+      <a href={pricing + '?mode=video'} class="lux-link">{ui.cta.video[L]}</a>
     </div>
   </div>
 </section>
 
-<!-- 3б. МОЖНО И ПО ЧАСАМ (бывш. «Мы не продаём часы») -->
-<NoHours locale={locale} />
-
-<!-- 4. ШАГИ (это последовательность — номера по делу) -->
-<Steps locale={L} />
-
-<!-- 5. СТАНДАРТЫ -->
-<section class="lx-sec lx-std">
-  <div class="container lx-std__grid">
-    <div class="lx-std__media" data-tape>
-      <div class="tape__media lx-std__img lx-vid" data-slot="D1" data-video="1">
-        <video muted loop playsinline preload="none" poster="/img/site/gloves.webp" width="720" height="900" aria-label={H.std.alt[L]}>
-          <source data-src="/video/gloves.mp4" type="video/mp4" />
-        </video>
-        <span class="lx-ai">{ai}</span>
-      </div>
-    </div>
-    <div class="lx-std__text">
-      <h2 class="lx-h2" data-split data-tapeline>{H.std.h2[L]}</h2>
-      <p class="lx-lead">{H.std.lead[L]}</p>
-      <dl class="lx-list">
-        {H.std.items.map(([t, d]) => <div><dt>{t[L]}</dt><dd>{d[L]}</dd></div>)}
-      </dl>
-    </div>
-  </div>
-</section>
-
-<!-- 6. КОРОБКИ -->
-<section class="lx-sec lx-boxes">
+<!-- 2. ЧТО ПЕРЕВОЗИМ И СКОЛЬКО СТОИТ — единственное место про цены на главной -->
+<section class="lx-sec kx">
   <div class="container">
     <div class="lx-head">
-      <h2 class="lx-h2" data-split data-tapeline>{H.boxes.h2[L]}</h2>
-      <p class="lx-lead">{H.boxes.lead[L]}</p>
+      <h2 class="lx-h2" data-split>{H.kinds.h2[L]}</h2>
+      <p class="lx-lead">{H.kinds.lead[L]}</p>
     </div>
-    <figure class="lx-boxes__img" data-tape>
-      <div class="tape__media">
-        <picture>
-          <source media="(max-width: 767px)" srcset={`/scenes/box/poster-m-${L}.webp`} />
-          <img src={`/scenes/box/poster-d-${L}.webp`} alt={H.boxes.alt[L]} width="1600" height="688" loading="lazy" decoding="async" />
-        </picture>
-      </div>
-    </figure>
-    <ul class="lx-rooms" aria-label={H.boxes.roomsAria[L]}>
-      {H.boxes.rooms.map(([room, color, n], i) => (
-        <li class="lx-sticker">
-          <i class="lx-sticker__bar" style={`--c:${color}`}></i>
-          <span class="lx-sticker__room">{room[L]}</span>
-          <span class="lx-sticker__n">{n}</span>
-          <svg class="lx-sticker__qr" viewBox="0 0 15 15" aria-hidden="true">
-            <path d="M0 0h5v5H0zM10 0h5v5h-5zM0 10h5v5H0z" fill="none" stroke="currentColor" stroke-width="1" transform="translate(.5 .5) scale(.933)" />
-            {qr(11 + i * 17).map(([x, y]) => <rect x={x} y={y} width="1" height="1" />)}
-          </svg>
+    <ul class="kx__cards">
+      {kinds.map(({ s, from }) => (
+        <li class="kx__card">
+          <a href={href(locale, `service:${s.id}`)}>
+            <span class="kx__img"><img src={s.img} alt="" width="800" height="600" loading="lazy" decoding="async" /></span>
+            <span class="kx__txt">
+              <strong class="kx__t">{s.title[L]}</strong>
+              <span class="kx__short">{s.short[L]}</span>
+              <span class="kx__price">{from ? <>{H.kinds.from[L]} <b>{fmt.format(from)} zł</b></> : H.kinds.byVideo[L]}</span>
+            </span>
+          </a>
         </li>
       ))}
     </ul>
+    <div class="kx__foot">
+      <div class="kx__incl">
+        <h3>{H.kinds.inclT[L]}</h3>
+        <ul>{H.kinds.incl.map((x) => <li><i set:html={check} />{x[L]}</li>)}</ul>
+        <p class="kx__extras">{H.kinds.extras[L]}</p>
+      </div>
+      <div class="kx__hourly">
+        <h3>{H.kinds.hourlyT[L]}</h3>
+        <p>{H.kinds.hourlyD[L].replace('{n}', fmt.format(HOURLY))}</p>
+        <a class="lux-link" href={`${pricing}?lvl=1`}>{H.kinds.hourlyLink[L]}</a>
+      </div>
+    </div>
+    <div class="kx__cta">
+      <a href={pricing} class="btn btn--primary">{H.kinds.next[L]}</a>
+      {DEMO && <p class="lx-note">{H.kinds.demo[L]}</p>}
+    </div>
   </div>
 </section>
 
-<!-- 7. ПАКЕТЫ (18.11.2026): Грузотакси по часам · Перевозка · Под ключ. Цифры — та же формула, что в форме (src/data/pricing.ts) -->
-<Packages locale={L} />
-
-<!-- 8. ГАРАНТИЯ -->
+<!-- 3. ГАРАНТИЯ (дизайнер: «супер-блок», показать раньше) -->
 <section class="lx-sec lx-guar dark grain">
   <div class="container">
     <h2 class="lx-xl" set:html={H.guarantee.h2[L]} />
@@ -160,7 +105,32 @@ const qr = (seed: number) => {
   </div>
 </section>
 
-<!-- 9. ЦИФРЫ -->
+<!-- 4. ШАГИ -->
+<Steps locale={L} />
+
+<!-- 5. АККУРАТНОСТЬ -->
+<section class="lx-sec lx-std">
+  <div class="container lx-std__grid">
+    <div class="lx-std__media">
+      <div class="lx-std__img lx-vid" data-video="1">
+        <video muted loop playsinline preload="none" poster="/img/site/gloves.webp" width="720" height="900" aria-label={H.std.alt[L]}>
+          <source data-src="/video/gloves.mp4" type="video/mp4" />
+        </video>
+        <span class="lx-ai">{ai}</span>
+      </div>
+    </div>
+    <div class="lx-std__text">
+      <h2 class="lx-h2" data-split>{H.std.h2[L]}</h2>
+      <p class="lx-lead">{H.std.lead[L]}</p>
+      <dl class="lx-list">
+        {H.std.items.map(([t, d]) => <div><dt><i set:html={check} />{t[L]}</dt><dd>{d[L]}</dd></div>)}
+      </dl>
+      <a class="lux-link" href={`${href(locale, 'how')}#boxes`}>{H.std.link[L]}</a>
+    </div>
+  </div>
+</section>
+
+<!-- 6. ЦИФРЫ -->
 <section class="lx-facts">
   <div class="container lx-facts__row">
     {H.facts.map(([n, l], i) => (
@@ -169,16 +139,20 @@ const qr = (seed: number) => {
   </div>
 </section>
 
-<!-- 10. ГДЕ РАБОТАЕМ -->
+<!-- 7. ГДЕ РАБОТАЕМ (+ Польша и ЕС отдельной строкой — дизайнер: «выделить») -->
 <section class="lx-sec lx-area">
   <div class="container lx-area__grid">
     <div>
-      <h2 class="lx-h2" data-split data-tapeline>{H.area.h2[L]}</h2>
+      <h2 class="lx-h2" data-split>{H.area.h2[L]}</h2>
       <p class="lx-lead">{H.area.lead[L]}</p>
       <a class="lux-link" href={href(locale, 'areas')}>{areaText.all[L]}</a>
+      <a class="lx-eu" href={href(locale, 'service:mezhdugorodnie')}>
+        <strong>{H.area.euT[L]}</strong>
+        <span>{H.area.euD[L]}</span>
+      </a>
     </div>
     <svg class="lx-map" viewBox="0 0 400 400" role="img" aria-label={H.area.mapAria[L]}>
-      <path data-draw class="lx-map__outer" d="M200 20 a180 180 0 1 1 -0.01 0" />
+      <circle cx="200" cy="200" r="180" class="lx-map__outer" />
       <circle cx="200" cy="200" r="110" class="lx-map__ring" />
       <circle cx="200" cy="200" r="46" class="lx-map__city" />
       <text x="200" y="12" class="lx-map__km">{H.area.km[L]}</text>
@@ -189,232 +163,156 @@ const qr = (seed: number) => {
   </div>
 </section>
 
-<!-- 11. ОТЗЫВЫ (честно) -->
-<section class="lx-reviews">
-  <div class="container">
-    <p class="lx-reviews__t">{H.reviews[L]}</p>
-  </div>
-</section>
-
-<!-- 12. ВОПРОСЫ -->
+<!-- 8. ВОПРОСЫ -->
 <section class="lx-sec lx-faq">
   <div class="container lx-faq__grid">
-    <h2 class="lx-h2" data-split data-tapeline>{H.faqH2[L]}</h2>
+    <h2 class="lx-h2" data-split>{H.faqH2[L]}</h2>
     <Faq items={faqFor(locale)} reveal={false} />
   </div>
 </section>
 
-<!-- 13. ФИНАЛ -->
-<section class="lx-sec lx-cta dark grain">
-  <figure class="lx-cta__film" data-tape>
-    <div class="tape__media lx-vid" data-video="1">
-      <video muted loop playsinline preload="none" poster="/img/site/van-side.webp" width="1280" height="720" aria-label={H.vanAlt[L]}>
-        <source data-src="/video/van.mp4" type="video/mp4" />
-      </video>
-      <span class="lx-ai">{ai}</span>
-    </div>
-  </figure>
-  <div class="container">
-    <h2 class="lx-mega">{H.endTitle[L]}</h2>
-    <div class="lx-cta__row">
+<!-- 9. ФИНАЛ: текст слева на графите, кадр справа (текст не ложится на логотип буса) -->
+<section class="lx-cta dark">
+  <div class="container lx-cta__grid">
+    <div class="lx-cta__body">
+      <h2 class="lx-cta__h">{H.endTitle[L]}</h2>
       <p class="lx-lead">{H.finalLead[L]}</p>
       <div class="lx-cta__btns">
-        <a href={pricing} class="btn btn--primary">{ui.cta.quote[L]}</a>
+        <a href={pricing} class="btn btn--primary">{ui.cta.price[L]}</a>
+        <a href={pricing + '?mode=video'} class="lux-link">{ui.cta.video[L]}</a>
         <a href={`https://wa.me/${brand.contact.whatsapp}`} class="lux-link" target="_blank" rel="noopener">{ui.cta.writeWhatsapp[L]}</a>
       </div>
     </div>
+    <figure class="lx-cta__img">
+      <img src="/img/hero/final.webp" alt={H.finalAlt[L]} width="1920" height="1086" loading="lazy" decoding="async" />
+      <span class="lx-ai">{ai}</span>
+    </figure>
   </div>
 </section>
 
-<!-- окно «Смотреть ролик» (видео грузится только по нажатию) -->
-<dialog class="lx-modal" data-film-modal aria-label={H.modalAria[L]}>
-  <button type="button" class="lx-modal__x" data-film-close aria-label={ui.cta.close[L]}>×</button>
-  <video data-src="/video/film-1280.mp4" controls playsinline preload="none" poster="/scenes/film/poster-d.webp" width="1280" height="720"></video>
-</dialog>
-
-<script>
-  // табло цены: кнопка «Дальше» открывает форму с тем же примером, что выбран на табло (цифры совпадают)
-  document.addEventListener('astro:page-load', () => {
-    const cta = document.querySelector<HTMLAnchorElement>('[data-board-cta]');
-    document.querySelectorAll<HTMLElement>('[data-board-for] [data-href]').forEach((b) => b.addEventListener('click', () => { if (cta) cta.href = b.dataset.href!; }));
-  });
-</script>
-
 <style>
-  /* ---------- общий ритм ---------- */
-  .lx-xl { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 200; letter-spacing: -0.045em; line-height: .98; }
-  .lx-mega { font-family: var(--font-display); font-size: var(--fs-mega); font-weight: 200; letter-spacing: -0.05em; line-height: .92; max-width: 11ch; }
-  .lx-steps__note { margin-top: 32px; }
-
-  /* ---------- первый экран: фильм ---------- */
-  .lx-film { position: relative; background: var(--graphite); color: #fff; }
-  .lx-film__stage { position: relative; height: 100svh; min-height: 580px; overflow: hidden; isolation: isolate; }
-  .lx-film__poster, .lx-film__poster img, .lx-film__canvas, .lx-film__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .lx-film__canvas { opacity: 0; transition: opacity .5s var(--ease-lux); }
-  .lx-film:global(.is-live) .lx-film__canvas { opacity: 1; }
-  .lx-film__video { display: none; opacity: 0; transition: opacity .8s var(--ease-lux); }
-  .lx-film__shade { position: absolute; inset: 0; z-index: 1; pointer-events: none;
-    background: linear-gradient(180deg, rgba(16,22,29,.62) 0%, rgba(16,22,29,0) 20%, rgba(16,22,29,0) 46%, rgba(16,22,29,.82) 100%),
-                linear-gradient(90deg, rgba(16,22,29,.5) 0%, rgba(16,22,29,0) 58%); }
-
-  .lx-film__intro { position: absolute; left: 0; right: 0; bottom: clamp(88px, 13vh, 150px); z-index: 2; display: grid; justify-items: start; }
-  .lx-film__kicker { color: rgba(255,255,255,.72); font-size: 1rem; margin-bottom: clamp(16px, 2.4vw, 28px); }
-  .lx-film__title { font-family: var(--font-display); font-size: clamp(2.2rem, max(min(11vw, 3rem), .9rem + 6.1vw), 8.2rem); font-weight: 200; letter-spacing: -0.055em; line-height: .9; color: #fff; }
-  html.js .lx-film__title { visibility: hidden; }
-  .lx-film__line { display: block; width: min(420px, 60%); height: 2px; margin: clamp(24px, 3vw, 40px) 0 clamp(20px, 2.6vw, 32px); background: var(--tape); transform-origin: 0 50%; }
-  html.js .lx-film__line { transform: scaleX(0); }
-  .lx-film__lead { font-size: clamp(1.05rem, 1rem + .35vw, 1.3rem); line-height: 1.6; color: rgba(255,255,255,.84); max-width: 38ch; }
-  .lx-film__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: clamp(24px, 3vw, 40px); }
-  .lx-film__cta .lux-link { color: #fff; }
-  html.js [data-intro-fade] { opacity: 0; }
-  .lx-film__hint { display: none; }
-
-  /* подписи по ходу фильма */
-  .lx-film__caps { position: absolute; left: 0; right: 0; bottom: clamp(88px, 13vh, 150px); z-index: 2; display: grid; pointer-events: none; }
-  .lx-film__cap { grid-area: 1 / 1; display: grid; gap: 14px; justify-items: start; opacity: 0; transform: translateY(22px); transition: opacity .55s var(--ease-lux), transform .8s var(--ease-lux); }
-  .lx-film__cap::before { content: ""; width: 64px; height: 2px; background: var(--tape); transform: scaleX(0); transform-origin: 0 50%; transition: transform .8s var(--ease-lux) .05s; }
-  .lx-film__cap.is-on { opacity: 1; transform: none; }
-  .lx-film__cap.is-on::before { transform: scaleX(1); }
-  .lx-film__cap strong { font-family: var(--font-display); font-weight: 200; font-size: clamp(2rem, 1rem + 3.2vw, 4.6rem); letter-spacing: -0.05em; line-height: .95; max-width: 14ch; }
-  .lx-film__cap span { font-size: clamp(1rem, .95rem + .3vw, 1.2rem); line-height: 1.55; color: rgba(255,255,255,.84); max-width: 34ch; }
-
-  /* финал фильма: призыв */
-  .lx-film__end { position: absolute; left: 0; right: 0; bottom: clamp(88px, 13vh, 150px); z-index: 2; display: grid; justify-items: start; opacity: 0; visibility: hidden; transform: translateY(22px); transition: opacity .6s var(--ease-lux), transform .8s var(--ease-lux), visibility 0s .6s; }
-  .lx-film__end:global(.is-on) { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
-  .lx-film__endt { font-family: var(--font-display); font-weight: 200; font-size: clamp(2.6rem, 1rem + 5vw, 6.4rem); letter-spacing: -0.055em; line-height: .92; max-width: 11ch; }
-
-  .lx-film__foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 var(--gutter) calc(14px + var(--bar-h, 0px)); }
-  .lx-film__watch { display: inline-flex; align-items: center; gap: 12px; min-height: 48px; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-weight: 500; cursor: pointer; }
-  .lx-film__watch i { position: relative; width: 36px; height: 36px; border: 1px solid rgba(255,255,255,.5); border-radius: 50%; transition: border-color .3s, background .3s; }
-  .lx-film__watch i::after { content: ""; position: absolute; left: 14px; top: 11px; border-left: 10px solid #fff; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
-  .lx-film__watch:hover i { border-color: var(--tape); background: rgba(20,220,213,.12); }
-  .lx-film__ai { font-size: .75rem; letter-spacing: .02em; color: rgba(255,255,255,.62); }
-  .lx-film__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; z-index: 3; background: rgba(255,255,255,.12); }
-  .lx-film__bar i { display: block; height: 100%; background: var(--tape); transform-origin: 0 50%; transform: scaleX(0); }
-
-  @media (min-width: 1024px) {
-    .lx-film__hint { display: inline-flex; align-items: center; gap: 12px; margin-top: clamp(28px, 4vh, 48px); font-size: .9rem; color: rgba(255,255,255,.66); }
-    .lx-film__hint i { position: relative; width: 1px; height: 36px; background: rgba(255,255,255,.25); overflow: hidden; }
-    .lx-film__hint i::after { content: ""; position: absolute; left: 0; top: -40%; width: 1px; height: 40%; background: var(--tape); animation: lxhint 2.2s var(--ease-lux) infinite; }
-    .lx-film__foot { padding-bottom: 18px; }
-  }
-  @keyframes lxhint { to { top: 100%; } }
-  @media (max-width: 1023px) {
-    .lx-film__canvas { display: none; }
-    .lx-film__video { display: block; }
-    .lx-film:global(.is-playing) .lx-film__video { opacity: 1; }
-    .lx-film__intro { bottom: calc(var(--bar-h, 0px) + 72px); }
-    .lx-film__lead { font-size: 1rem; }
-    .lx-film__caps { top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 20px); bottom: auto; }
-    .lx-film__cap { gap: 8px; }
-    .lx-film__cap::before { width: 40px; }
-    .lx-film__cap strong { font-size: 1.55rem; }
-    .lx-film__cap span { display: none; }
-    .lx-film__end { display: none; }
-  }
-  @media (prefers-reduced-motion: reduce) { .lx-film__video { display: none !important; } .lx-film__hint i::after { animation: none; } }
-
-  /* короткая полоса фактов под фильмом */
-  .lx-band { background: var(--graphite); color: #fff; }
-  .lx-band__facts { list-style: none; margin: 0; padding: 0; display: grid; }
-  .lx-band__facts li { display: grid; gap: 2px; padding: 22px 0; border-bottom: 1px solid #26303B; }
-  .lx-band__facts strong { font-weight: 500; color: var(--dark-ink); }
-  .lx-band__facts span { color: var(--dark-muted); font-size: .95rem; }
-  @media (min-width: 900px) {
-    .lx-band__facts { grid-template-columns: repeat(3, 1fr); }
-    .lx-band__facts li { border-bottom: 0; padding: 32px 24px 32px 0; }
-    .lx-band__facts li + li { padding-left: 24px; border-left: 1px solid #26303B; }
-  }
-
-  /* окно с роликом */
-  .lx-modal { width: min(1280px, 94vw); max-width: none; padding: 0; border: 0; background: #000; color: #fff; overflow: visible; }
-  .lx-modal::backdrop { background: rgba(10,14,19,.86); backdrop-filter: blur(6px); }
-  .lx-modal video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
-  .lx-modal__x { position: absolute; right: 0; top: -52px; width: 44px; height: 44px; border: 1px solid rgba(255,255,255,.4); border-radius: 50%; background: none; color: #fff; font-size: 1.6rem; line-height: 1; cursor: pointer; }
-  .lx-modal__x:hover { border-color: var(--tape); }
-
-  /* ---------- обещание ---------- */
-  .lx-statement__grid { display: grid; gap: clamp(48px, 6vw, 96px); align-items: center; }
-  .lx-statement__body { display: grid; gap: clamp(32px, 4vw, 56px); justify-items: start; }
-  @media (min-width: 1024px) { .lx-statement__grid { grid-template-columns: 7fr 5fr; } }
-  .lx-statement__media { margin: 0; display: grid; gap: 14px; }
-  .lx-statement__media figcaption { color: var(--muted); font-size: .95rem; max-width: 36ch; }
+  .lx-xl { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--w-display); letter-spacing: var(--ls-display); line-height: 1.02; }
+  .lx-ai { position: absolute; right: 12px; top: 12px; z-index: 2; font-size: .72rem; padding: 4px 8px; border-radius: 2px; background: rgba(16,22,29,.55); color: #fff; }
   .lx-vid { position: relative; overflow: hidden; background: var(--graphite); }
   .lx-vid video { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .lx-statement .lx-vid { aspect-ratio: 1; }
-  .lx-cta { position: relative; overflow: hidden; padding-top: 0; }
-  .lx-cta__film { margin: 0 0 clamp(56px, 7vw, 112px); }
-  .lx-cta__film .lx-vid { aspect-ratio: 4 / 3; }
-  @media (min-width: 768px) { .lx-cta__film .lx-vid { aspect-ratio: 21 / 9; } }
-  .lx-cta__film .lx-vid::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(16,22,29,0) 55%, var(--graphite) 100%); }
-  .lx-statement__text { font-family: var(--font-display); font-weight: 200; font-size: var(--fs-l); letter-spacing: -0.04em; line-height: 1.12; max-width: 28ch; text-wrap: pretty; }
 
-  /* ---------- цена ---------- */
-  .lx-price { background: #FFFFFF; }
-  .lx-price__grid { display: grid; gap: 56px; }
-  @media (min-width: 1024px) { .lx-price__grid { grid-template-columns: 5fr 7fr; gap: 64px; } }
-  .lx-price__head { display: grid; gap: 28px; align-content: start; }
-  .lx-price__calc { display: grid; gap: 28px; justify-items: start; }
-  .lx-seg { display: flex; flex-wrap: wrap; gap: 4px 28px; border-bottom: 1px solid var(--hair); width: 100%; }
-  .lx-seg__b { position: relative; padding: 14px 0 16px; border: 0; background: none; cursor: pointer; font-size: 1.05rem; color: var(--muted); transition: color .3s; }
-  .lx-seg__b::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--graphite); transform: scaleX(0); transform-origin: 0 50%; transition: transform .5s var(--ease-lux); }
-  .lx-seg__b:hover { color: var(--ink); }
-  .lx-seg__b[aria-pressed="true"] { color: var(--ink); }
-  .lx-seg__b[aria-pressed="true"]::after { transform: scaleX(1); }
+  /* ---------- 1. первый экран ---------- */
+  .hx { position: relative; background: var(--graphite); color: #fff; overflow: hidden; isolation: isolate; }
+  .hx__media { position: absolute; inset: 0; z-index: -1; }
+  .hx__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 100% 50%; }
+  /* затемнение слева и снизу — текст стоит на спокойном участке */
+  .hx__media::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, rgba(11,16,21,.82) 0%, rgba(11,16,21,.6) 32%, rgba(11,16,21,.12) 52%, rgba(11,16,21,0) 62%),
+                linear-gradient(0deg, rgba(11,16,21,.55) 0%, rgba(11,16,21,0) 32%),
+                linear-gradient(180deg, rgba(11,16,21,.55) 0%, rgba(11,16,21,0) 18%); }
+  .hx .lx-ai { top: calc(var(--header-h) + 12px); }
+  .hx__body > * { max-width: min(600px, 100%); }
+  .hx__body { min-height: 100svh; display: grid; align-content: end; justify-items: start; gap: 0; padding-top: calc(var(--header-h) + 48px); padding-bottom: clamp(48px, 8vh, 96px); }
+  .hx__kicker { font-size: .95rem; color: var(--tape); font-weight: 500; margin-bottom: 18px; }
+  .hx__body > .hx__h1 { max-width: min(720px, 100%); }
+  .hx__h1 { font-family: var(--font-display); font-weight: 500; font-size: clamp(2rem, 1rem + 3vw, 4.1rem); letter-spacing: -0.025em; line-height: 1.04; text-wrap: balance; overflow-wrap: normal; hyphens: manual; }
+  .hx__lead { margin-top: 22px; font-size: clamp(1.05rem, 1rem + .3vw, 1.25rem); line-height: 1.55; color: rgba(255,255,255,.88); max-width: 40ch; }
+  .hx__usp { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 12px 32px; }
+  @media (min-width: 640px) { .hx__usp { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .hx__usp li { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+  .hx__usp i, .kx__incl i, .lx-list dt i { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--tape); color: var(--graphite); }
+  .hx__usp i :global(svg), .kx__incl i :global(svg), .lx-list dt i :global(svg) { width: 14px; height: 14px; }
+  .hx__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 36px; }
+  .hx__cta .lux-link { color: #fff; }
+  /* лёгкий подъём при загрузке — одно движение на экран */
+  .hx__body > * { animation: hx-in .9s var(--ease-lux, cubic-bezier(.2,.7,.1,1)) both; }
+  .hx__body > :nth-child(2) { animation-delay: .06s; } .hx__body > :nth-child(3) { animation-delay: .12s; }
+  .hx__body > :nth-child(4) { animation-delay: .18s; } .hx__body > :nth-child(5) { animation-delay: .24s; }
+  @keyframes hx-in { from { opacity: 0; transform: translateY(16px); } }
+  @media (prefers-reduced-motion: reduce) { .hx__body > * { animation: none; } }
+  /* телефон: видео сверху, текст ниже на графите */
+  @media (max-width: 767px) {
+    .hx__media { position: relative; inset: auto; z-index: 0; aspect-ratio: 4 / 3; margin-top: var(--header-h); }
+    .hx__video { object-position: 100% 50%; }
+    .hx__media::after { background: linear-gradient(0deg, var(--graphite) 0%, rgba(16,22,29,0) 34%); }
+    .hx .lx-ai { top: 10px; }
+    .hx__body { min-height: 0; padding-top: 4px; padding-bottom: 40px; }
+    .hx__usp { margin-top: 22px; }
+    .hx__usp li { font-size: .95rem; }
+    .hx__cta { margin-top: 28px; }
+  }
 
-  /* ---------- стандарты ---------- */
-  .lx-std__grid { display: grid; gap: 56px; }
-  @media (min-width: 1024px) { .lx-std__grid { grid-template-columns: 5fr 6fr; gap: 8%; align-items: start; } .lx-std__media { position: sticky; top: calc(var(--header-h) + 32px); } }
-  .lx-std__img { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: var(--graphite); }
-  .lx-std__img img, .lx-std__img video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .lx-ai { position: absolute; right: 12px; top: 12px; z-index: 2; font-size: .72rem; padding: 4px 8px; border-radius: 2px; background: rgba(16,22,29,.55); color: #fff; backdrop-filter: blur(6px); }
-  .lx-ph { aspect-ratio: 4 / 5; display: grid; align-content: end; padding: 24px; background: linear-gradient(170deg, #1C2630 0%, #10161D 80%); color: var(--dark-muted); font-size: .9rem; }
-  .lx-std__text { display: grid; gap: 28px; align-content: start; }
-  .lx-list { margin: clamp(16px, 3vw, 40px) 0 0; border-top: 1px solid var(--hair); }
-  .lx-list > div { display: grid; gap: 6px; padding: 26px 0; border-bottom: 1px solid var(--hair); }
-  @media (min-width: 640px) { .lx-list > div { grid-template-columns: 15ch 1fr; gap: 32px; } }
-  .lx-list dt { font-weight: 500; }
-  .lx-list dd { margin: 0; color: var(--muted); max-width: 46ch; }
+  /* ---------- 2. виды переездов и цены ---------- */
+  .kx { background: #FFFFFF; }
+  .kx__cards { list-style: none; margin: clamp(40px, 5vw, 64px) 0 0; padding: 0; display: grid; gap: 12px; }
+  .kx__card a { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: center; color: inherit; text-decoration: none; padding: 10px; border: 1px solid var(--hair); border-radius: 6px; background: #fff; transition: border-color .25s; }
+  .kx__card a:hover { border-color: var(--graphite); }
+  .kx__img { display: block; aspect-ratio: 1; overflow: hidden; border-radius: 4px; background: var(--paper); }
+  .kx__img img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .6s var(--ease-lux, ease); }
+  .kx__card a:hover .kx__img img { transform: scale(1.04); }
+  .kx__txt { display: grid; gap: 4px; }
+  .kx__t { font-weight: 600; font-size: 1.08rem; line-height: 1.25; }
+  .kx__short { color: var(--muted); font-size: .92rem; }
+  .kx__price { margin-top: 6px; color: var(--muted); font-size: .95rem; }
+  .kx__price b { color: var(--ink); font-family: var(--font-display); font-weight: 500; font-size: 1.25rem; letter-spacing: -0.01em; }
+  @media (min-width: 768px) {
+    .kx__cards { grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .kx__card a { grid-template-columns: 1fr; align-items: start; padding: 0 0 20px; overflow: hidden; height: 100%; align-content: start; }
+    .kx__img { aspect-ratio: 4 / 3; border-radius: 0; }
+    .kx__txt { padding: 0 18px; }
+  }
+  @media (min-width: 1200px) { .kx__cards { grid-template-columns: repeat(5, 1fr); } }
+  .kx__foot { display: grid; gap: 24px; margin-top: clamp(32px, 4vw, 48px); }
+  @media (min-width: 900px) { .kx__foot { grid-template-columns: 7fr 5fr; gap: 24px; } }
+  .kx__incl, .kx__hourly { padding: clamp(22px, 3vw, 32px); border-radius: 6px; }
+  .kx__incl { background: var(--paper); }
+  .kx__hourly { border: 1px solid var(--hair); display: grid; gap: 10px; align-content: start; justify-items: start; }
+  .kx__foot h3 { font-family: var(--font); font-weight: 600; font-size: 1.1rem; letter-spacing: 0; }
+  .kx__incl ul { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px 24px; }
+  @media (min-width: 640px) { .kx__incl ul { grid-template-columns: 1fr 1fr; } }
+  .kx__incl li { display: flex; align-items: center; gap: 10px; }
+  .kx__extras { margin-top: 16px; color: var(--muted); font-size: .95rem; }
+  .kx__hourly p { color: var(--muted); }
+  .kx__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: clamp(28px, 4vw, 44px); }
 
-  /* ---------- коробки ---------- */
-  .lx-boxes { background: #FFFFFF; }
-  .lx-boxes__img { margin: 0 calc(var(--gutter) * -1); }
-  .lx-boxes__img img { width: 100%; height: auto; display: block; background: linear-gradient(#fff, #EEF1F4); }
-  @media (min-width: 768px) { .lx-boxes__img { margin: 0; } }
-  .lx-rooms { list-style: none; padding: 0; margin: clamp(40px, 5vw, 72px) 0 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
-  .lx-sticker { position: relative; display: grid; grid-template-columns: 8px 1fr auto; grid-template-rows: auto auto; column-gap: 16px; padding: 16px 16px 16px 0; background: var(--paper); border: 1px solid var(--hair); }
-  .lx-sticker__bar { grid-row: 1 / 3; background: var(--c); }
-  .lx-sticker__room { font-weight: 500; }
-  .lx-sticker__n { grid-column: 2; font-family: var(--font-display); font-weight: 200; font-size: 2.2rem; letter-spacing: -0.05em; line-height: 1; }
-  .lx-sticker__qr { grid-column: 3; grid-row: 1 / 3; width: 46px; height: 46px; align-self: center; color: var(--graphite); fill: var(--graphite); }
-
-
-  /* ---------- гарантия ---------- */
+  /* ---------- 3. гарантия ---------- */
   .lx-guar { background: radial-gradient(70% 90% at 85% 0%, #14262C 0%, var(--dark) 60%); }
-  .lx-guar .container { display: grid; gap: clamp(48px, 6vw, 88px); justify-items: start; }
-  .lx-guar__cols { display: grid; gap: 0; width: 100%; border-top: 1px solid #26303B; }
+  .lx-guar .container { display: grid; gap: clamp(40px, 5vw, 72px); justify-items: start; }
+  .lx-guar__cols { display: grid; width: 100%; border-top: 1px solid #26303B; }
   .lx-guar__cols > div { display: grid; gap: 10px; padding: 28px 0; border-bottom: 1px solid #26303B; }
-  .lx-guar__cols h3 { font-family: var(--font); font-weight: 500; font-size: 1.15rem; letter-spacing: 0; }
+  .lx-guar__cols h3 { font-family: var(--font); font-weight: 600; font-size: 1.15rem; letter-spacing: 0; }
   .lx-guar__cols p { color: var(--dark-muted); max-width: 40ch; }
   @media (min-width: 900px) {
-    .lx-guar__cols { grid-template-columns: repeat(3, 1fr); border-bottom: 0; }
+    .lx-guar__cols { grid-template-columns: repeat(3, 1fr); }
     .lx-guar__cols > div { border-bottom: 0; padding-right: 32px; }
     .lx-guar__cols > div + div { padding-left: 32px; border-left: 1px solid #26303B; }
   }
 
-  /* ---------- цифры ---------- */
-  .lx-facts { padding-block: clamp(64px, 8vw, 120px); border-bottom: 1px solid var(--hair); }
-  .lx-facts__row { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 24px; }
-  @media (min-width: 900px) { .lx-facts__row { grid-template-columns: repeat(4, 1fr); } }
-  .lx-fact { display: grid; gap: 10px; }
-  .lx-fact strong { font-family: var(--font-display); font-weight: 200; white-space: nowrap; font-size: clamp(2.1rem, 1rem + 3.4vw, 4.6rem); letter-spacing: -0.06em; line-height: .9; font-variant-numeric: tabular-nums; }
-  .lx-fact span { color: var(--muted); }
+  /* ---------- 5. аккуратность ---------- */
+  .lx-std { background: var(--paper); }
+  .lx-std__grid { display: grid; gap: 48px; }
+  @media (min-width: 1024px) { .lx-std__grid { grid-template-columns: 5fr 6fr; gap: 7%; align-items: center; } }
+  .lx-std__img { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 6px; }
+  .lx-std__img video { position: absolute; inset: 0; }
+  .lx-std__text { display: grid; gap: 24px; align-content: start; justify-items: start; }
+  .lx-list { margin: 8px 0 0; width: 100%; border-top: 1px solid var(--hair); }
+  .lx-list > div { display: grid; gap: 6px; padding: 20px 0; border-bottom: 1px solid var(--hair); }
+  @media (min-width: 640px) { .lx-list > div { grid-template-columns: 17ch 1fr; gap: 28px; } }
+  .lx-list dt { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .lx-list dd { margin: 0; color: var(--muted); max-width: 46ch; }
 
-  /* ---------- карта ---------- */
-  .lx-area__grid { display: grid; gap: 56px; align-items: center; }
+  /* ---------- 6. цифры ---------- */
+  .lx-facts { padding-block: clamp(56px, 7vw, 100px); border-bottom: 1px solid var(--hair); background: #FFFFFF; }
+  .lx-facts__row { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 24px; }
+  @media (min-width: 900px) { .lx-facts__row { grid-template-columns: repeat(4, 1fr); } }
+  .lx-fact { display: grid; gap: 10px; align-content: start; }
+  .lx-fact strong { font-family: var(--font-display); font-weight: var(--w-display); white-space: nowrap; font-size: clamp(2rem, 1rem + 2.6vw, 3.6rem); letter-spacing: -0.02em; line-height: 1; }
+  .lx-fact span { color: var(--muted); max-width: 22ch; }
+
+  /* ---------- 7. где работаем ---------- */
+  .lx-area__grid { display: grid; gap: 48px; align-items: center; }
   @media (min-width: 960px) { .lx-area__grid { grid-template-columns: 6fr 5fr; } }
-  .lx-area__grid > div { display: grid; gap: 28px; justify-items: start; }
-  .lx-map { width: 100%; max-width: 480px; justify-self: center; overflow: visible; }
+  .lx-area__grid > div { display: grid; gap: 24px; justify-items: start; }
+  .lx-eu { display: grid; gap: 6px; margin-top: 8px; padding: 20px 22px; width: 100%; max-width: 520px; border-radius: 6px; border-left: 3px solid var(--tape); background: var(--paper); color: inherit; text-decoration: none; transition: background .25s; }
+  .lx-eu:hover { background: #EBEFF3; }
+  .lx-eu strong { font-weight: 600; font-size: 1.1rem; }
+  .lx-eu span { color: var(--muted); }
+  .lx-map { width: 100%; max-width: 460px; justify-self: center; overflow: visible; }
   .lx-map__outer { fill: none; stroke: var(--steel); stroke-width: 1; vector-effect: non-scaling-stroke; }
   .lx-map__ring { fill: none; stroke: var(--hair); stroke-width: 1; stroke-dasharray: 2 6; }
   .lx-map__city { fill: color-mix(in oklab, var(--tape) 10%, transparent); stroke: var(--deep); stroke-width: 1; }
@@ -424,17 +322,21 @@ const qr = (seed: number) => {
   .lx-map__pt text { font-size: 12px; fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
   .lx-map__pt.is-big text { font-weight: 600; }
 
-  /* ---------- отзывы ---------- */
-  .lx-reviews { padding-block: clamp(56px, 7vw, 104px); border-block: 1px solid var(--hair); background: #FFFFFF; }
-  .lx-reviews__t { font-family: var(--font-display); font-weight: 200; font-size: var(--fs-m); letter-spacing: -0.03em; line-height: 1.3; max-width: 40ch; }
-
-  /* ---------- вопросы ---------- */
+  /* ---------- 8. вопросы ---------- */
+  .lx-faq { background: #FFFFFF; }
   .lx-faq__grid { display: grid; gap: 40px; }
   @media (min-width: 1024px) { .lx-faq__grid { grid-template-columns: 4fr 7fr; gap: 8%; align-items: start; } }
 
-  /* ---------- финал ---------- */
-  .lx-cta .container { display: grid; gap: clamp(40px, 6vw, 80px); }
-  .lx-cta__row { display: grid; gap: 32px; border-top: 1px solid #26303B; padding-top: 32px; }
-  .lx-cta__btns { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
-  @media (min-width: 900px) { .lx-cta__row { grid-template-columns: 1fr auto; align-items: center; } }
+  /* ---------- 9. финал ---------- */
+  .lx-cta { background: var(--graphite); color: #fff; padding-block: clamp(72px, 10vw, 140px); }
+  .lx-cta__grid { display: grid; gap: 40px; align-items: center; }
+  @media (min-width: 1024px) { .lx-cta__grid { grid-template-columns: 5fr 7fr; gap: 6%; } }
+  .lx-cta__body { display: grid; justify-items: start; gap: 22px; }
+  .lx-cta__h { font-family: var(--font-display); font-weight: 500; font-size: clamp(2rem, 1.1rem + 2.6vw, 3.6rem); letter-spacing: -0.025em; line-height: 1.06; max-width: 14ch; }
+  .lx-cta .lx-lead { color: rgba(255,255,255,.86); max-width: 44ch; }
+  .lx-cta__btns { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 8px; }
+  .lx-cta__btns .lux-link { color: #fff; }
+  .lx-cta__img { position: relative; margin: 0; border-radius: 6px; overflow: hidden; aspect-ratio: 16 / 10; background: #0B1015; }
+  .lx-cta__img img { width: 100%; height: 100%; object-fit: cover; object-position: 55% 50%; display: block; }
+  @media (max-width: 1023px) { .lx-cta__img { order: -1; } }
 </style>

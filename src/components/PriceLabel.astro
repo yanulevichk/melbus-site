@@ -60,11 +60,11 @@ for (let x = 0; x < 15; x++) for (let y = 0; y < 15; y++) {
   .plab__status { margin: 0; color: var(--muted, #5B6672); font-size: .95rem; }
   .plab__row { display: flex; align-items: flex-end; gap: .02em; }
   .plab__from { font-size: 1rem; color: var(--muted, #5B6672); margin-right: .5em; padding-bottom: calc(var(--cell) * .17); }
-  .plab__cur { font-family: var(--font-display); font-weight: 200; font-size: calc(var(--cell) * .36); margin-left: .3em; padding-bottom: calc(var(--cell) * .15); }
+  .plab__cur { font-family: var(--font-display); font-weight: var(--w-display); font-size: calc(var(--cell) * .36); margin-left: .3em; padding-bottom: calc(var(--cell) * .15); }
   .plab__reel { position: relative; width: calc(var(--cell) * .64); height: var(--cell); overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
   .plab__reel--k { margin-right: calc(var(--cell) * .18); }
   .plab__strip { display: block; will-change: transform; }
-  .plab__strip i { display: grid; place-items: center; height: var(--cell); font-style: normal; font-family: var(--font-display); font-weight: 200; font-size: calc(var(--cell) * .9); letter-spacing: -0.06em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .plab__strip i { display: grid; place-items: center; height: var(--cell); font-style: normal; font-family: var(--font-display); font-weight: var(--w-display); font-size: calc(var(--cell) * .9); letter-spacing: var(--ls-display); line-height: 1; font-variant-numeric: tabular-nums; }
   .plab__foot { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding-top: 12px; border-top: 1px dashed var(--hair, #DCE1E7); }
   .plab__qr { width: 40px; height: 40px; fill: currentColor; }
   .plab__fixed { font-size: .86rem; line-height: 1.35; }

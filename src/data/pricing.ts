@@ -13,7 +13,7 @@
  * Все суммы brutto (с VAT 23 %). PRICE_STATUS: 'proposal' → 'approved' (после «да» владельца).
  */
 import type { L } from '../i18n/text';
-import { presetTotal, HOURLY, HOURLY2 } from './move';
+import { presetTotal, presetState, calc, ITEM, HOURLY, HOURLY2 } from './move';
 
 export const PRICE_STATUS = 'proposal' as 'demo' | 'proposal' | 'approved';
 export const DEMO = PRICE_STATUS !== 'approved';
@@ -71,6 +71,19 @@ export const SIZES = [
  */
 export const GRID: number[][] = SIZES.map((s) => [presetTotal(s.preset, 2), presetTotal(s.preset, 2, { asmAll: true }), presetTotal(s.preset, 3)]);
 export { HOURLY, HOURLY2 };
+
+/**
+ * «от …» для видов переезда на главной (05.12.2026, отзыв дизайнера: одно место про цены — по видам переезда).
+ * Та же формула и тот же пример адресов, что в форме: квартира = студия, дом = дом, мебель = один диван — пакет «Перевозка».
+ * null — «Цена по видео» (офис, по Польше и ЕС: слишком разные объёмы и маршруты).
+ */
+export const KIND_FROM: Record<string, number | null> = {
+  'pereezd-kvartiry': GRID[0][0],
+  'pereezd-doma': GRID[3][0],
+  'pereezd-ofisa': null,
+  'perevozka-mebeli': calc({ ...presetState('empty', 2), boxes: 0, list: [{ id: 'sofa', n: 1, sel: { ...ITEM.sofa.def } }] }).total,
+  mezhdugorodnie: null,
+};
 
 /** ссылка на форму с тем же примером, что и цифра на сайте: ?size= (номер в SIZES) &lvl= (1–3) */
 export const formQuery = (size: number, lvl: number) => `?size=${size}&lvl=${lvl}`;
