@@ -129,3 +129,5 @@ html.js [data-reveal] { opacity: 0; transform: translateY(28px); }
 [data-tapeline].is-taped::after, html:not(.js) [data-tapeline]::after { transform: scaleX(1); }
 [data-img] { display: block; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .cur { display: none; } [data-tapeline]::after { transform: none; transition: none; } }
+/* 05.12.2026 (отзыв дизайнера: «бирюзовая полоска без объяснения — просто странная черта, лишняя анимация») — полоса под заголовками выключена; вернуть — удалить строку ниже */
+[data-tapeline]::after { display: none !important; }
