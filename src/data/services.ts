@@ -22,7 +22,7 @@ export interface Service {
 }
 
 const V = {
-  film: { video: '/video/film-1280.mp4', poster: '/scenes/film/poster-d.webp' },
+  film: { video: '/video/hero.mp4', poster: '/img/hero/hero.webp' },   // 05.12.2026: вместо фильма — чёткое видео с бусом
   pack: { video: '/video/pack.mp4', poster: '/img/site/pack.webp' },
   van: { video: '/video/van.mp4', poster: '/img/site/van-side.webp' },
   gloves: { video: '/video/gloves.mp4', poster: '/img/site/gloves.webp' },
