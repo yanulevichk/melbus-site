@@ -19,7 +19,7 @@ export const brand = {
     telegram: 'melbus',
     email: 'kontakt@melbus.pl',
   },
-  area: 'Warszawa + 150 km',
+  area: 'Warszawa + 100 km',
   hours: '7 / 7',
   facts: {
     years: 5, // «5+ лет в логистике»

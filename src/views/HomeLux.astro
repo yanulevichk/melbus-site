@@ -152,11 +152,11 @@ const check = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 
     </div>
     <svg class="lx-map" viewBox="0 0 400 400" role="img" aria-label={H.area.mapAria[L]}>
       <circle cx="200" cy="200" r="180" class="lx-map__outer" />
-      <circle cx="200" cy="200" r="110" class="lx-map__ring" />
+      <circle cx="200" cy="200" r="90" class="lx-map__ring" />
       <circle cx="200" cy="200" r="46" class="lx-map__city" />
       <text x="200" y="12" class="lx-map__km">{H.area.km[L]}</text>
       {H.area.places.map(([x, y, n, big]) => (
-        <g class={big ? 'lx-map__pt is-big' : 'lx-map__pt'}><circle cx={x} cy={y} r={big ? 4.5 : 2.6} /><text x={x + (big ? 9 : 6)} y={y + 4}>{n[L]}</text></g>
+        <g class={big ? 'lx-map__pt is-big' : 'lx-map__pt'}><circle cx={x} cy={y} r={big ? 4.5 : 2.6} />{x > 320 ? <text x={x - 6} y={y + 4} text-anchor="end">{n[L]}</text> : <text x={x + (big ? 9 : 6)} y={y + 4}>{n[L]}</text>}</g>
       ))}
     </svg>
   </div>
