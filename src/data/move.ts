@@ -192,6 +192,23 @@ export interface State {
   asmAll?: boolean;               // «Перевозка»: разобрать и собрать всю мебель (в «Под ключ» входит всегда)
   pay?: 'fixed' | 'hourly';       // «Перевозка»: фиксированная цена (по умолчанию) или по часам
 }
+/**
+ * 05.12.2026 (владелец): стандартная зона — хотя бы один адрес в Варшаве или до ZONE_KM км от её центра (по прямой),
+ * второй — любой город Польши или ЕС. Иначе (напр. Гданьск → Бельгия) — переезд на индивидуальных условиях: форма не
+ * показывает цену, а предлагает оставить телефон; в Telegram — пометка. Адрес не из подсказок → не проверяем (true).
+ */
+export const WARSAW = { lat: 52.2297, lon: 21.0122 };
+export const ZONE_KM = 100;
+export function airKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+export const inZone = (place: string) => { const p = PLACE[place]; return !p || airKm(p, WARSAW) <= ZONE_KM; };
+export function routeOk(S: Pick<State, 'from' | 'to'>) {
+  if (!PLACE[S.from.place] || !PLACE[S.to.place]) return true;
+  return inZone(S.from.place) || inZone(S.to.place);
+}
 export function route(S: Pick<State, 'from' | 'to'>) {   // только от адреса до адреса: где наша база — не забота клиента
   const A = PLACE[S.from.place], B = PLACE[S.to.place];
   if (!A || !B) return null;

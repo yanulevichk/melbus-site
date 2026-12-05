@@ -10,7 +10,7 @@ import { services, servicesText as T } from '../data/services';
 import { ui } from '../i18n/ui';
 const { locale } = Astro.props as { locale: Locale };
 ---
-<PageHero eyebrow={T.eyebrow[locale]} title={T.title[locale]} lead={T.lead[locale]} />
+<PageHero eyebrow={T.eyebrow[locale]} title={T.title[locale]} />   {/* 05.12.2026 (владелец): текст под заголовком убран */}
 <section class="section section--tight">
   <div class="container">
     <div class="svc">

@@ -3,7 +3,7 @@
  * Форма «Что у вас дома» в браузере: вещи и размеры, адреса, коробки, допы, дата, табло с барабанами, бус с коробками,
  * отправка заявки (/api/quote, видео — /api/upload/*). Надписи приходят из MoveForm.astro (JSON, нужный язык).
  */
-import { LEVELS, ROOMS, P, ITEMS, ITEM, EXTRAS, PRESETS, PLACE, KM_FREE, KM_RATE, HOURLY, HOURLY2, EXAMPLE, BOX_MAT, CAP, calc, route, specOf, asmOn, money } from '../data/move';
+import { LEVELS, ROOMS, P, ITEMS, ITEM, EXTRAS, PRESETS, PLACE, KM_FREE, KM_RATE, HOURLY, HOURLY2, EXAMPLE, BOX_MAT, CAP, calc, route, routeOk, specOf, asmOn, money } from '../data/move';
 
 const ICO = {
   list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>',
@@ -408,6 +408,19 @@ export function initMoveForm() {
   function renderBoard() {
     const video = S.mode === 'video' && S.level !== 1;
     const r = calc(S);
+    const off = !routeOk(S);
+    root.querySelector('.board__price').hidden = off;   // вне зоны — без цифры «— zł»
+    const why = $('lines').closest('details'); if (why) why.hidden = off;   // и без пустого «Из чего цена»
+    root.querySelector('[data-act="go-send"]').textContent = off ? T.offZoneCta : T.cta;
+    if (off) {   // 05.12.2026: маршрут вне зоны — цену не показываем, просим телефон
+      $('bK').textContent = T.offZoneK;
+      drums($('bP'), null); $('bPtext').textContent = '';
+      $('bFix').textContent = T.offZoneD;
+      $('van').hidden = true; $('facts').innerHTML = ''; $('lines').innerHTML = '';
+      $('bNote').textContent = '';
+      drums($('barP'), null); $('barM').textContent = T.offZoneBar;
+      return r;
+    }
     if (video) {
       const xs = calc({ ...S, list: [], boxes: 0, kitchen: false, dateK: 0, from: { ...S.from, floor: 0, lift: true, door: 0, house: 0 }, to: { ...S.to, floor: 0, lift: true, door: 0, house: 0 } });
       const extra = xs.lines.filter((x) => ['mount', 'junk'].includes(x.k));
@@ -479,6 +492,7 @@ export function initMoveForm() {
       <p class="route__main">${tr(T.routeMain, { km: Math.round(rt.ab), t: tdur(rt.min) })}</p>
       <p class="route__sub">${rt.extraKm ? tr(T.routeExtra, { free: KM_FREE, x: Math.round(rt.extraKm), rate: dec(KM_RATE), sum: fmt(Math.round(rt.extraKm * KM_RATE / 10) * 10) }) : tr(T.routeIn, { free: KM_FREE })}</p>`
       : `<p class="route__sub">${T.routeNone}</p>`;
+    if (!routeOk(S)) $('route').insertAdjacentHTML('beforeend', `<div class="route__off" role="status"><b>${T.offZoneT}</b><span>${T.offZoneD}</span></div>`);
     const l1 = S.level === 1, video = S.mode === 'video';
     $('mode2').hidden = l1;
     $('itemsHours').hidden = !l1;

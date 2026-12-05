@@ -14,8 +14,8 @@ const l = (ru: string, pl: string, uk: string, en: string): L => ({ ru, pl, uk, 
 export const home = {
   /** 1. Первый экран: заголовок «что и где» + главные плюсы, фон — видео с бусом по кругу */
   hero: {
-    kicker: l('Переезд с бригадой — или просто бус с водителем', 'Przeprowadzka z ekipą — albo sam bus z kierowcą', 'Переїзд із бригадою — або просто бус із водієм', 'A move with a crew — or just a van with a driver'),
-    h1: l('Переезды по Варшаве, Польше и ЕС', 'Przeprowadzki w Warszawie, w Polsce i w UE', 'Переїзди Варшавою, Польщею та ЄС', 'Moving in Warsaw, across Poland and the EU'),
+    // 05.12.2026 (владелец): без географии в заголовке — правило маршрута проверяет форма (routeOk в move.ts)
+    h1: l('Переезд с бригадой — или просто бус с водителем', 'Przeprowadzka z ekipą — albo sam bus z kierowcą', 'Переїзд із бригадою — або просто бус із водієм', 'A move with a crew — or just a van with a driver'),
     lead: l('Отметьте вещи в форме за пару минут или пришлите видео — цена будет фиксированной.', 'Zaznacz rzeczy w formularzu w kilka minut albo wyślij wideo — cena będzie stała.', 'Позначте речі у формі за кілька хвилин або надішліть відео — ціна буде фіксованою.', 'Tick off your things in the form in a couple of minutes or send a video — the price will be fixed.'),
     usp: [
       l('Цена по видео за 2 часа', 'Cena z wideo w 2 godziny', 'Ціна за відео за 2 години', 'Price from a video in 2 hours'),
@@ -101,7 +101,7 @@ export const home = {
   ] as [L, L][],
   area: {
     h2: l('Варшава и 100 км вокруг', 'Warszawa i okolice do 100 km', 'Варшава і 100 км довкола', 'Within 100 km of Warsaw'),
-    lead: l('Мокотув, Воля, Урсынов, Прага, Белоленка и все районы города, Пясечно, Прушков, Легионово, Марки и другие города до 100 км от Варшавы. Один адрес переезда — в этой зоне, второй может быть в любом городе Польши или ЕС.', 'Mokotów, Wola, Ursynów, Praga, Białołęka i wszystkie dzielnice miasta, Piaseczno, Pruszków, Legionowo, Marki i inne miejscowości do 100 km od Warszawy. Jeden adres przeprowadzki jest w tej strefie, drugi może być w dowolnym mieście w Polsce lub UE.', 'Мокотув, Воля, Урсинів, Прага, Бялоленка й усі райони міста, Пясечно, Прушків, Легіоново, Марки та інші міста до 100 км від Варшави. Одна адреса переїзду — у цій зоні, друга може бути в будь-якому місті Польщі чи ЄС.', 'Mokotów, Wola, Ursynów, Praga, Białołęka and every district of the city, plus Piaseczno, Pruszków, Legionowo, Marki and other towns up to 100 km from Warsaw. One address of the move is in this zone; the other can be any city in Poland or the EU.'),
+    lead: l('Мокотув, Воля, Урсынов, Прага, Белоленка и все районы города, Пясечно, Прушков, Легионово, Марки и другие города до 100 км от Варшавы.', 'Mokotów, Wola, Ursynów, Praga, Białołęka i wszystkie dzielnice miasta, Piaseczno, Pruszków, Legionowo, Marki i inne miejscowości do 100 km od Warszawy.', 'Мокотув, Воля, Урсинів, Прага, Бялоленка й усі райони міста, Пясечно, Прушків, Легіоново, Марки та інші міста до 100 км від Варшави.', 'Mokotów, Wola, Ursynów, Praga, Białołęka and every district of the city, plus Piaseczno, Pruszków, Legionowo, Marki and other towns up to 100 km from Warsaw.'),
     euT: l('По Польше и в страны ЕС', 'Po Polsce i do krajów UE', 'Польщею та до країн ЄС', 'Across Poland and the EU'),
     euD: l('Краков, Гданьск, Берлин и дальше. Цену назовём по видео — так же, как в Варшаве.', 'Kraków, Gdańsk, Berlin i dalej. Cenę podamy na podstawie wideo — tak samo jak w Warszawie.', 'Краків, Гданськ, Берлін і далі. Ціну назвемо за відео — так само, як у Варшаві.', 'Kraków, Gdańsk, Berlin and beyond. We price it from a video, just like in Warsaw.'),
     mapAria: l('Карта: Варшава в центре, радиус 100 км, ближайшие города', 'Mapa: Warszawa w centrum, promień 100 km, najbliższe miasta', 'Мапа: Варшава в центрі, радіус 100 км, найближчі міста', 'Map: Warsaw in the centre, a 100 km radius, nearby towns'),
