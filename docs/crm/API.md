@@ -75,7 +75,7 @@ payments[…], incidents[…]`.
 | `stage_skip` / `stage_reopen` | `{stage}` | только бригадир |
 | `box_pack` | `{code:'MB-XXXXX', room, contents?, fragile?, first_night?}` | коробка упакована; номер в комнате присваивается сам; новая наклейка заводится сама |
 | `box_load` / `box_unload` / `box_place` / `box_unpack` | `{code, van?}` | статус только вперёд; чужая/неупакованная → `box_other_job` / `box_not_packed` |
-| `item_step` | `{item: id вещи, step: индекс этапа}` | этап вещи |
+| `item_step` | `{item: id вещи, step: сколько этапов пройдено}` | этап вещи: `step` = число пройденных этапов (0 — ничего, `stepNames.length` — всё) |
 | `change_propose` | `{cid: uuid, extra?: id из meta.extras, qty, title?, price?(гроши, для своей работы)}` | доп. работа (цена каталога — сервер сам) |
 | `change_sign` | `{cid, approve: bool, signature: uuid фото kind=signature (при approve), name?}` | подпись клиента ДО начала работы |
 | `change_done` | `{cid}` | доп. работа сделана |
@@ -109,7 +109,7 @@ QR на наклейке: `https://<сайт>/b/<code>` (страница `publi
 | Метод | Путь | |
 |---|---|---|
 | GET | `crm/dash` | `{ today, jobs:[сегодня, с прогрессом шагов и коробок], leads:{status:n}, offers_open, incidents:[не решённые], no_crew:[заказы 7 дней без бригады], month:{sold,n,paid} }` |
-| GET | `crm/leads?status=&open=1&q=` | `{ leads:[{id,status,source,estimate,wish_date,route,note,lost_reason,created_at,client_id,name,phone,lang,offers,offer_status}] }` |
+| GET | `crm/leads?status=&open=1&q=` | `{ leads:[{id,status,source,has_video,level,estimate,wish_date,route,note,lost_reason,created_at,client_id,name,phone,lang,offers,offer_status}] }` |
 | POST | `crm/leads` | `{ name, phone, source:'phone|whatsapp|instagram|facebook|referral|other', wish_date?, route?, note?, lang? }` → `{id}` |
 | GET | `crm/leads/<id>` | `{ lead: {…, move (форма), lines[] (расчёт по строкам), offers[], jobs[], events[{type,text,at_server}]} }` |
 | PATCH | `crm/leads/<id>` | `{ status?, lost_reason?, note?, wish_date?, owner_id?, move?, client?:{name,phone,email,lang} }` |

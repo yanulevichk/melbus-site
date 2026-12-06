@@ -220,7 +220,7 @@ export function eventText(type: string, payload: string | null) {
     case 'box_unload': return `Коробка ${p.code} выгружена`;
     case 'box_place': return `Коробка ${p.code} в комнате`;
     case 'box_unpack': return `Коробка ${p.code} распакована`;
-    case 'item_step': return `Вещь: этап ${Number(p.step) + 1}`;
+    case 'item_step': return `Вещь: пройдено этапов — ${p.step}`;
     case 'change_propose': return `Предложена доп. работа: ${p.title || p.extra || ''}`;
     case 'change_sign': return bool(p.approve) ? 'Клиент подписал доп. работу' : 'Клиент отказался от доп. работы';
     case 'change_done': return 'Доп. работа сделана';
@@ -228,6 +228,9 @@ export function eventText(type: string, payload: string | null) {
     case 'payment': return `Оплата ${(Number(p.amount) / 100).toFixed(2)} zł · ${p.method}`;
     case 'handover': return `Приёмка подписана${p.rating ? ` · оценка ${p.rating}` : ''}`;
     case 'note': return `Заметка: ${p.text || ''}`;
+    case 'lead_created': return `Новая заявка${p.source ? ` (${({ site: 'сайт', phone: 'телефон', whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', referral: 'рекомендация', other: 'другое' } as Record<string, string>)[String(p.source)] || p.source})` : ''}`;
+    case 'lead_status': return `Статус заявки: ${({ new: 'новая', contacted: 'связались', video: 'ждём видео', offer_sent: 'оферта отправлена', won: 'выиграна', lost: 'потеряна' } as Record<string, string>)[String(p.status)] || p.status}${p.reason ? ` — ${p.reason}` : ''}`;
+    case 'offer_sent': return `Оферта отправлена${p.total ? ` · ${new Intl.NumberFormat('ru').format(Number(p.total))} zł` : ''}`;
     case 'job_created': return 'Заказ создан';
     case 'job_updated': return 'Заказ изменён в Пульте';
     case 'crew_set': return 'Назначена бригада';

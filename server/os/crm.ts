@@ -13,6 +13,7 @@ import { createJob, clientFor, loadJob, type JobIn } from './jobs';
 import { eventText } from './sync';
 
 type Row = Record<string, unknown>;
+export const VAT = 0.23;
 type Q = URLSearchParams;
 const all = async <T = Row>(st: D1PreparedStatement) => (await st.all<T>()).results;
 
@@ -57,6 +58,7 @@ export async function leads(env: Env, q: Q) {
   if (q.get('open') === '1') where.push("l.status NOT IN ('won','lost')");
   if (s) { where.push('(c.name LIKE ? OR c.phone LIKE ? OR l.id LIKE ? OR l.route LIKE ?)'); args.push(`%${s}%`, `%${s}%`, `%${s}%`, `%${s}%`); }
   return all(env.DB!.prepare(`SELECT l.id, l.status, l.source, l.estimate, l.wish_date, l.route, l.note, l.lost_reason, l.created_at, l.updated_at, l.owner_id,
+      l.videos_json IS NOT NULL AS has_video, json_extract(l.move_json, '$.level') AS level,
       c.id AS client_id, c.name, c.phone, c.lang, (SELECT COUNT(*) FROM offers o WHERE o.lead_id = l.id) AS offers,
       (SELECT o.status FROM offers o WHERE o.lead_id = l.id ORDER BY o.created_at DESC LIMIT 1) AS offer_status
     FROM leads l JOIN clients c ON c.id = l.client_id ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY l.created_at DESC LIMIT 300`).bind(...args));
@@ -176,8 +178,10 @@ export function planFact(j: NonNullable<Awaited<ReturnType<typeof loadJob>>>, co
   const labour = Math.round(hours * crew.reduce((s, c) => s + (cost.get(String(c.staff_id)) || 4000), 0));
   const boxes = (j.boxes as Row[]).length;
   const material = boxes * BOX_MAT * 100;
+  // MELBUS — плательщик VAT: прибыль считаем от выручки без VAT (услуги переезда — 23 %)
+  const net = Math.round(j.total / (1 + VAT));
   return { plan_hours: j.plan_hours, fact_hours: Math.round(hours * 100) / 100, people: crew.length, labour, material, boxes,
-    revenue: j.total, profit: j.total - labour - material };
+    revenue: j.total, revenue_net: net, profit: net - labour - material };
 }
 
 export async function jobGet(env: Env, id: string) {
@@ -190,8 +194,17 @@ export async function jobGet(env: Env, id: string) {
     db.prepare('SELECT id, cost_hour FROM staff'),
   ]);
   const cost = new Map((st.results as Row[]).map((s) => [String(s.id), Number(s.cost_hour)]));
+  const itemName = new Map(j!.items.map((i) => [String(i.id), i]));
   return { ...j!, pf: planFact(j!, cost),
-    events: (ev.results as Row[]).map((e) => ({ ...e, text: eventText(String(e.type), e.payload as string) })) };
+    events: (ev.results as Row[]).map((e) => {
+      let text = eventText(String(e.type), e.payload as string);
+      if (e.type === 'item_step') {
+        const p = json<{ item?: string; step?: number }>(e.payload as string, {});
+        const it = itemName.get(String(p.item));
+        if (it) text = `${it.name}: ${Number(p.step) > 0 ? it.stepNames[Number(p.step) - 1] || `этап ${p.step}` : 'этапы сброшены'}`;
+      }
+      return { ...e, text };
+    }) };
 }
 
 export async function jobCreate(env: Env, me: Staff, b: Row) {
@@ -207,6 +220,7 @@ export async function jobPatch(env: Env, me: Staff, id: string, b: Row) {
   if (b.status !== undefined) {
     if (!['booked', 'confirmed', 'in_progress', 'done', 'closed', 'cancelled'].includes(String(b.status))) fail(400, 'status');
     set('status', b.status);
+    if (b.status === 'done' || b.status === 'closed') { sets.push('done_at = COALESCE(done_at, ?)'); args.push(nowIso()); }
   }
   if (b.price !== undefined) set('price', int(b.price, 0, 100_000_00, 0));
   if (b.deposit !== undefined) set('deposit', int(b.deposit, 0, 100_000_00, 0));
@@ -428,7 +442,7 @@ export async function reports(env: Env, q: Q) {
   }
   const sum = (k: string) => rows.reduce((s, r) => s + Number((r as Row)[k] || 0), 0);
   // нормы: факт этапов вещей пока не хватает — показываем, где план по часам расходится с фактом больше чем на 20 %
-  return { from, to, jobs: rows, totals: { revenue: sum('revenue'), labour: sum('labour'), material: sum('material'), profit: sum('profit'),
+  return { from, to, jobs: rows, totals: { revenue: sum('revenue'), revenue_net: sum('revenue_net'), labour: sum('labour'), material: sum('material'), profit: sum('profit'),
       plan_hours: sum('plan_hours'), fact_hours: sum('fact_hours'), n: rows.length, avg: rows.length ? Math.round(sum('revenue') / rows.length) : 0 },
     leads: ld.results, payments: pay.results };
 }
