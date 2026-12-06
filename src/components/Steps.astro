@@ -22,7 +22,7 @@ const { locale: L } = Astro.props;
         {H.steps.items.map(([img, t, d], i) => (
           <li class="lx-step" data-hs-item>
             <div class="lx-step__media" data-slot={`V${i + 2}`}>
-              <img src={`/img/steps/${img}.webp`} alt="" width="900" height="1125" loading={i < 3 ? 'eager' : 'lazy'} decoding="async" data-hs-img />
+              <img src={`/img/steps/${img}.webp`} alt="" width="900" height="1125" loading="lazy" decoding="async" data-hs-img />
               <span class="lx-step__n">{i + 1}</span>
             </div>
             <h3 class="lx-step__t">{t[L]}</h3>

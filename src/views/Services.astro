@@ -44,6 +44,5 @@ const { locale } = Astro.props as { locale: Locale };
   .svc__s { color: rgba(255,255,255,.78); }
   .svc__txt::after { content: ""; display: block; width: 0; height: 2px; margin-top: 10px; background: var(--tape, #14DCD5); transition: width .5s var(--ease-lux, ease); }
   .svc__card:hover .svc__txt::after, .svc__card:focus-visible .svc__txt::after { width: 64px; }
-  .svc__ai { margin-top: 14px; font-size: .85rem; color: var(--muted); }
   @media (prefers-reduced-motion: reduce) { .svc__media img, .svc__txt::after { transition: none; } }
 </style>

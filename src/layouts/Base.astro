@@ -74,8 +74,8 @@ const site = { '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${b
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
-  {pageKey === 'home' && <link rel="preload" as="image" href="/scenes/hero/poster-m.webp" media="(max-aspect-ratio: 3/4), (max-width: 700px)" fetchpriority="high" />}
-  {pageKey === 'home' && <link rel="preload" as="image" href="/scenes/hero/poster-d.webp" media="(min-aspect-ratio: 3/4) and (min-width: 701px)" fetchpriority="high" />}
+  {/* 06.12.2026: первый экран — видео с бусом; постер видео грузим первым (раньше тут были кадры старого фильма — лишние 140 КБ) */}
+  {pageKey === 'home' && <link rel="preload" as="image" href="/img/hero/hero.webp" fetchpriority="high" />}
   <script type="application/ld+json" set:html={JSON.stringify([org, site, ...schema])} />
   <script is:inline>(function(){var d=document.documentElement;d.classList.add('js');try{if(!sessionStorage.getItem('mb-tape'))d.classList.add('tape');}catch(e){}})();</script>
   <ClientRouter />

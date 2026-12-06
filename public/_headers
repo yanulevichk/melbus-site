@@ -1,0 +1,12 @@
+# 06.12.2026: кэш в браузере. Файлы сборки (/_astro/*) с хешем в имени не меняются — храним год;
+# картинки, ролики и шрифты — 30 дней (после замены файла с тем же именем браузер подхватит его в течение месяца).
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+/img/*
+  Cache-Control: public, max-age=2592000
+/video/*
+  Cache-Control: public, max-age=2592000
+/brand/*
+  Cache-Control: public, max-age=2592000
+/scenes/*
+  Cache-Control: public, max-age=2592000
