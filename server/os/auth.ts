@@ -10,7 +10,7 @@ import { fail, nowIso, rid, phoneNorm, str, type Lang } from './db';
 import { sameSecret } from '../sign';
 
 export type Role = 'owner' | 'manager' | 'lead' | 'mover' | 'packer' | 'driver';
-export interface Staff { id: string; name: string; phone: string; role: Role; lang: Lang; active: number; cost_hour: number }
+export interface Staff { id: string; name: string; phone: string; role: Role; lang: Lang; active: number; cost_hour: number; monitoring_ok: string | null }
 export const OFFICE: Role[] = ['owner', 'manager'];
 export const CREW: Role[] = ['lead', 'mover', 'packer', 'driver'];
 
@@ -73,7 +73,7 @@ export async function whoami(env: Env, req: Request): Promise<Staff | null> {
   const token = readCookie(req);
   if (!token) return null;
   return env.DB!.prepare(
-    `SELECT s.id, s.name, s.phone, s.role, s.lang, s.active, s.cost_hour FROM sessions x JOIN staff s ON s.id = x.staff_id
+    `SELECT s.id, s.name, s.phone, s.role, s.lang, s.active, s.cost_hour, s.monitoring_ok FROM sessions x JOIN staff s ON s.id = x.staff_id
      WHERE x.id = ? AND x.expires_at > ? AND s.active = 1`,
   ).bind(await sha256(token), nowIso()).first<Staff>();
 }

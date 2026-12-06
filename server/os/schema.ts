@@ -264,7 +264,9 @@ CREATE INDEX IF NOT EXISTS events_lead ON events(lead_id, at_server);
 `;
 
 /** Изменения после версии 2: [версия, SQL]. Пример: [3, "ALTER TABLE jobs ADD COLUMN km REAL"] */
-export const MIGRATIONS: [number, string][] = [];
+export const MIGRATIONS: [number, string][] = [
+  [3, 'ALTER TABLE photos ADD COLUMN incident_id TEXT'],  // 06.12.2026: фото повреждения привязано к происшествию
+];
 
 /** разбить SQL на отдельные команды (без комментариев) */
 export const statements = (sql: string) =>

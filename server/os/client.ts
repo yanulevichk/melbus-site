@@ -91,9 +91,10 @@ export async function photoPut(env: Env, me: Staff, id: string, q: URLSearchPara
   await env.MEDIA!.put(key, buf, { httpMetadata: { contentType: type }, customMetadata: { sha256: hash, by: me.id } });
   const kind = KINDS.includes(String(q.get('kind'))) ? String(q.get('kind')) : 'other';
   const boxCode = (q.get('box') || '').toUpperCase();
-  await env.DB!.prepare(`INSERT OR IGNORE INTO photos(id, job_id, stage, kind, box_code, item_id, r2_key, bytes, sha256, taken_by, taken_at, lat, lng, acc, visible_to_client)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .bind(id, job, int(q.get('stage'), 1, 10, 0) || null, kind, BOX_RE.test(boxCode) ? boxCode : null, str(q.get('item'), 40) || null, key, buf.byteLength, hash, me.id,
+  const inc = (q.get('incident') || '').toLowerCase();
+  await env.DB!.prepare(`INSERT OR IGNORE INTO photos(id, job_id, stage, kind, box_code, item_id, incident_id, r2_key, bytes, sha256, taken_by, taken_at, lat, lng, acc, visible_to_client)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .bind(id, job, int(q.get('stage'), 1, 10, 0) || null, kind, BOX_RE.test(boxCode) ? boxCode : null, str(q.get('item'), 40) || null, UUID_RE.test(inc) ? inc : null, key, buf.byteLength, hash, me.id,
       isoOr(q.get('at'), nowIso()), num(q.get('lat'), -90, 90), num(q.get('lng'), -180, 180), num(q.get('acc'), 0, 100000),
       kind === 'signature' || kind === 'receipt' || kind === 'odometer' || kind === 'damage' ? 0 : 1).run();
   return { sha256: hash };

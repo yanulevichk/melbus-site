@@ -20,7 +20,7 @@
 
 | Метод | Путь | Тело → ответ |
 |---|---|---|
-| GET | `me` | → `{ me: {id,name,phone,role,lang,…} \| null, setup: bool, today: "2026-12-06", storage: bool }` (`setup: true` — сотрудников нет, нужен первый вход владельца) |
+| GET | `me` | → `{ me: {id,name,phone,role,lang,monitoring_ok,…} \| null, setup: bool, today: "2026-12-06", storage: bool }` (`setup: true` — сотрудников нет, нужен первый вход владельца) |
 | POST | `auth/setup` | `{ key: TEAM_KEY, name, phone, password }` → cookie. Только когда сотрудников нет. Пароль ≥ 8 знаков |
 | POST | `auth/login` | `{ phone, secret }` → cookie. Бригада: PIN 4–6 цифр, Пульт: пароль |
 | POST | `auth/logout` | → cookie сброшена |
@@ -44,10 +44,10 @@
 
 | Метод | Путь | Ответ |
 |---|---|---|
-| GET | `app/jobs?days=7` | `{ today, jobs:[{id,status,level,date,window,client,addr_from,floor_from,lift_from,addr_to,…,st_all,st_done,crew,my_role}], time:[{kind,at}] }` — свои заказы со вчера до +7 дней (владелец/менеджер — все); `time` — отметки времени со вчера |
+| GET | `app/jobs?days=7` | `{ today, jobs:[{id,status,level,date,window,client,addr_from,floor_from,lift_from,addr_to,…,st_all,st_done,crew,my_role,my_plate}], time:[{kind,at}] }` — свои заказы со вчера до +7 дней (владелец/менеджер — все); `time` — отметки времени со вчера |
 | GET | `app/job/<id>?lang=pl` | `{ job }` — полная карточка (ниже) |
 | POST | `app/sync` | `{ events:[…] }` → `{ results:[{id, ok, dup?, error?}] }` |
-| PUT | `app/photo/<uuid>?job=&stage=&kind=&box=&item=&at=&lat=&lng=&acc=` | тело — картинка (`image/webp`/`jpeg`, ≤ 3 МБ) → `{ sha256 }` или `{ dup:true }`; превью: тот же uuid `?job=…&thumb=1` (после основного) |
+| PUT | `app/photo/<uuid>?job=&stage=&kind=&box=&item=&incident=&at=&lat=&lng=&acc=` | тело — картинка (`image/webp`/`jpeg`, ≤ 3 МБ) → `{ sha256 }` или `{ dup:true }`; превью: тот же uuid `?job=…&thumb=1` (после основного) |
 | GET | `app/hours?from=YYYY-MM-DD` | `{ days:[{date,hours}], total }` — мои часы |
 
 **Карточка заказа `job`:** `id, status, level, pay, date, window, price, deposit, extras_total, total, paid, due, plan_hours, crew_size,

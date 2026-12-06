@@ -47,7 +47,8 @@ on('GET', 'app/jobs', async ({ env, me, q }) => {
       (SELECT COUNT(*) FROM stages x WHERE x.job_id = j.id) AS st_all,
       (SELECT COUNT(*) FROM stages x WHERE x.job_id = j.id AND x.status IN ('done','skipped')) AS st_done,
       (SELECT GROUP_CONCAT(s.name, ', ') FROM assignments x JOIN staff s ON s.id = x.staff_id WHERE x.job_id = j.id) AS crew,
-      (SELECT x.role FROM assignments x WHERE x.job_id = j.id AND x.staff_id = ?1) AS my_role
+      (SELECT x.role FROM assignments x WHERE x.job_id = j.id AND x.staff_id = ?1) AS my_role,
+      (SELECT v.plate FROM assignments x JOIN vans v ON v.id = x.van_id WHERE x.job_id = j.id AND x.staff_id = ?1) AS my_plate
     FROM jobs j JOIN clients c ON c.id = j.client_id
     LEFT JOIN job_addresses a ON a.job_id = j.id AND a.kind = 'from' LEFT JOIN job_addresses b ON b.job_id = j.id AND b.kind = 'to'
     WHERE j.date BETWEEN ?2 AND ?3 AND j.status != 'cancelled'

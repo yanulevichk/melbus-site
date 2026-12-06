@@ -134,7 +134,7 @@ export async function loadJob(env: Env, id: string, L: Lang = 'ru') {
         LEFT JOIN vans v ON v.id = a.van_id WHERE a.job_id = ? ORDER BY CASE a.role WHEN 'lead' THEN 0 WHEN 'driver' THEN 1 ELSE 2 END, s.name`).bind(id),
     db.prepare('SELECT stage, status, started_at, ended_at, checklist_json FROM stages WHERE job_id = ? ORDER BY stage').bind(id),
     db.prepare('SELECT code, room, num, contents, fragile, first_night, status, van_id, packed_at, loaded_at, unloaded_at, placed_at FROM boxes WHERE job_id = ? ORDER BY room, num').bind(id),
-    db.prepare('SELECT id, stage, kind, box_code, item_id, has_thumb, taken_at, taken_by, lat, lng, visible_to_client FROM photos WHERE job_id = ? ORDER BY taken_at').bind(id),
+    db.prepare('SELECT id, stage, kind, box_code, item_id, incident_id, has_thumb, taken_at, taken_by, lat, lng, visible_to_client FROM photos WHERE job_id = ? ORDER BY taken_at').bind(id),
     db.prepare('SELECT * FROM payments WHERE job_id = ? ORDER BY paid_at').bind(id),
     db.prepare('SELECT * FROM incidents WHERE job_id = ? ORDER BY reported_at').bind(id),
   ]);
