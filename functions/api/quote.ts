@@ -6,6 +6,7 @@ import { json, rand, KEY_RE, type Env } from '../../server/env';
 import { check, quoteMessage, teamOfferUrl, type QuotePayload } from '../../server/message';
 import { sendTelegram } from '../../server/telegram';
 import { videoLink } from '../../server/sign';
+import { leadFromSite } from '../../server/os/bridge';
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   let p: QuotePayload;
@@ -19,11 +20,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   p.videos = (Array.isArray(p.videos) ? p.videos : []).filter((v) => v && typeof v.key === 'string' && KEY_RE.test(v.key));
   const origin = new URL(request.url).origin;
   const links = await Promise.all(p.videos.map((v) => videoLink(env, origin, v.key)));
+  // MELBUS OS: заявка сразу в Пульт (если база подключена). Ошибка базы не мешает отправке в Telegram.
+  let saved = false;
+  try { await leadFromSite(env, id, p, links); saved = !!env.DB; } catch (e) { console.error('lead db', e); }
   try {
-    await sendTelegram(env, quoteMessage(id, p, links, teamOfferUrl(origin, id, p)));
+    await sendTelegram(env, quoteMessage(id, p, links, teamOfferUrl(origin, id, p)) + (saved ? `\n<a href="${origin}/team/#/lead/${id}">Открыть в Пульте</a>` : ''));
   } catch (e) {
     console.error('quote send failed', e);
-    return json({ ok: false, error: 'send' }, 502);
+    if (!saved) return json({ ok: false, error: 'send' }, 502); // заявка сохранена в базе — клиенту всё равно «принято»
   }
   return json({ ok: true, id });
 };

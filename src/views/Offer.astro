@@ -50,7 +50,7 @@ const wa = `https://wa.me/${brand.contact.whatsapp}`;
           <p class="of__err" role="alert" data-of-err hidden></p>
           <button type="button" class="btn btn--primary" data-of-accept>{T.accept[L]}</button>
         </div>
-        <div class="of__done" data-of-done hidden><strong data-of-done-h></strong><p data-of-done-t></p></div>
+        <div class="of__done" data-of-done hidden><strong data-of-done-h></strong><p data-of-done-t></p><a class="btn btn--primary of__cab" data-of-cab hidden></a><p class="of__cab-hint" data-of-cab-hint hidden></p></div>
         <a class="lux-link" href={wa} target="_blank" rel="noopener">{T.ask[L]}</a>
       </aside>
     </div>
@@ -86,6 +86,12 @@ const wa = `https://wa.me/${brand.contact.whatsapp}`;
     const floorTxt = (n: number, lift: boolean) => `${n === 0 ? t.ground : fill(t.floor, { n: String(n) })}, ${lift ? t.lift : t.noLift}`;
 
     const done = (h: string, p: string) => { $('[data-of-act]').hidden = true; $('[data-of-done]').hidden = false; $('[data-of-done-h]').textContent = h; $('[data-of-done-t]').textContent = p; };
+    // 06.12.2026: кабинет клиента MELBUS OS (если система подключена — сервер присылает ссылку track)
+    const cabinet = (url?: string) => {
+      if (!url) return;
+      const a = $<HTMLAnchorElement>('[data-of-cab]'); a.href = url; a.textContent = t.cabinet; a.hidden = false;
+      const h = $('[data-of-cab-hint]'); h.textContent = t.cabinetHint; h.hidden = false;
+    };
 
     function render(o: O) {
       $('[data-of-title]').textContent = `${fill(t.title, { id: o.id })}${o.name ? ' · ' + fill(t.forName, { name: o.name }) : ''}`;
@@ -116,7 +122,7 @@ const wa = `https://wa.me/${brand.contact.whatsapp}`;
 
     if (!id || !s) { msg(t.notFound); return; }
     fetch(`/api/offer/get?id=${encodeURIComponent(id)}&s=${encodeURIComponent(s)}`)
-      .then((r) => r.json()).then((d) => (d.ok ? render(d.offer) : msg(t.notFound))).catch(() => msg(t.notFound));
+      .then((r) => r.json()).then((d) => { if (d.ok) { render(d.offer); cabinet(d.track); } else msg(t.notFound); }).catch(() => msg(t.notFound));
 
     const btn = $<HTMLButtonElement>('[data-of-accept]');
     const err = $('[data-of-err]');
@@ -129,6 +135,7 @@ const wa = `https://wa.me/${brand.contact.whatsapp}`;
         if (r.status === 410) return done(t.expiredH, t.expired);
         if (!r.ok || !d.ok) throw new Error();
         done(t.acceptedH, t.accepted);
+        cabinet(d.track);
         $('[data-of-valid]').hidden = true;
       } catch {
         err.textContent = t.err; err.hidden = false;
@@ -174,4 +181,6 @@ const wa = `https://wa.me/${brand.contact.whatsapp}`;
   .of__err { padding: 10px 14px; background: #FDECEC; color: #8A1C1C; border-radius: 3px; font-weight: 500; }
   .of__done { display: grid; gap: 6px; padding: 18px; background: rgba(20,220,213,.1); border-left: 2px solid var(--tape); }
   .of__done strong { font-family: var(--font-display); font-weight: 300; font-size: 1.4rem; letter-spacing: -0.03em; }
+  .of__cab { justify-self: start; margin-top: 8px; }
+  .of__cab-hint { color: var(--muted); font-size: .9rem; }
 </style>

@@ -49,6 +49,8 @@ export const offerText = {
   accept: l('Принять оферту', 'Akceptuję ofertę', 'Прийняти оферту', 'Accept the offer'),
   accepting: l('Отправляем…', 'Wysyłamy…', 'Надсилаємо…', 'Sending…'),
   acceptedH: l('Оферта принята', 'Oferta zaakceptowana', 'Оферту прийнято', 'Offer accepted'),
+  cabinet: l('Мой переезд: статус, бригада и коробки', 'Moja przeprowadzka: status, ekipa i kartony', 'Мій переїзд: статус, бригада й коробки', 'My move: status, crew and boxes'),
+  cabinetHint: l('Сохраните ссылку — здесь вы увидите, когда бригада выехала, и что лежит в каждой коробке.', 'Zapisz ten link — zobaczysz tu, kiedy ekipa wyjedzie i co jest w każdym kartonie.', 'Збережіть посилання — тут ви побачите, коли бригада виїхала, і що лежить у кожній коробці.', 'Save this link — here you’ll see when the crew is on the way and what’s inside every box.'),
   accepted: l('Спасибо! Мы напишем вам, как оплатить задаток, и подтвердим детали.', 'Dziękujemy! Napiszemy do Ciebie w sprawie zadatku i potwierdzenia szczegółów.', 'Дякуємо! Ми напишемо вам, як оплатити завдаток, і підтвердимо деталі.', 'Thank you! We’ll message you about paying the deposit and confirm the details.'),
   expiredH: l('Срок оферты истёк', 'Oferta wygasła', 'Строк оферти минув', 'This offer has expired'),
   expired: l('Напишите нам — пересчитаем на новую дату.', 'Napisz do nas — przeliczymy na nowy termin.', 'Напишіть нам — перерахуємо на нову дату.', 'Message us and we’ll recalculate the price for a new date.'),

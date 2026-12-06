@@ -1,0 +1,449 @@
+/**
+ * MELBUS OS — Пульт (CRM) для владельца и менеджера: сегодня, заявки, оферты, заказы, расписание, сотрудники, бусы,
+ * наклейки коробок, отчёты (план / факт, себестоимость, прибыль, часы сотрудников). Все суммы — в грошах.
+ */
+import type { Env } from '../env';
+import { BOX_MAT } from '../../src/data/move';
+import { cleanMove, moveLines, type MovePayload } from '../move';
+import {
+  fail, rid, str, int, bool, num, dateOr, lang, phoneNorm, json, nowIso, warsawDate, logEvent, BOX_ABC, ID_RE,
+} from './db';
+import { hashSecret, secretOk, newPin, dropSessions, isCrew, type Staff, type Role } from './auth';
+import { createJob, clientFor, loadJob, type JobIn } from './jobs';
+import { eventText } from './sync';
+
+type Row = Record<string, unknown>;
+export const VAT = 0.23;
+type Q = URLSearchParams;
+const all = async <T = Row>(st: D1PreparedStatement) => (await st.all<T>()).results;
+
+/* ---------- сегодня ---------- */
+export async function dash(env: Env) {
+  const db = env.DB!;
+  const today = warsawDate(), week = warsawDate(7), m0 = `${today.slice(0, 7)}-01`;
+  const [jobs, leads, offers, inc, nocrew, money] = await db.batch([
+    db.prepare(`SELECT j.id, j.status, j.level, j.window, j.price, j.extras_total, c.name AS client, a.address AS addr_from, b.address AS addr_to,
+        (SELECT COUNT(*) FROM stages s WHERE s.job_id = j.id) AS st_all,
+        (SELECT COUNT(*) FROM stages s WHERE s.job_id = j.id AND s.status IN ('done','skipped')) AS st_done,
+        (SELECT stage FROM stages s WHERE s.job_id = j.id AND s.status = 'active' ORDER BY stage DESC LIMIT 1) AS st_active,
+        (SELECT COUNT(*) FROM boxes x WHERE x.job_id = j.id) AS boxes,
+        (SELECT COUNT(*) FROM boxes x WHERE x.job_id = j.id AND x.status IN ('loaded','unloaded','placed','unpacked')) AS boxes_loaded,
+        (SELECT GROUP_CONCAT(s.name, ', ') FROM assignments x JOIN staff s ON s.id = x.staff_id WHERE x.job_id = j.id) AS crew
+      FROM jobs j JOIN clients c ON c.id = j.client_id
+      LEFT JOIN job_addresses a ON a.job_id = j.id AND a.kind = 'from' LEFT JOIN job_addresses b ON b.job_id = j.id AND b.kind = 'to'
+      WHERE j.date = ? AND j.status != 'cancelled' ORDER BY j.window`).bind(today),
+    db.prepare("SELECT status, COUNT(*) AS n FROM leads GROUP BY status"),
+    db.prepare("SELECT COUNT(*) AS n FROM offers WHERE status IN ('sent','viewed') AND valid_until > ?").bind(nowIso()),
+    db.prepare(`SELECT i.*, j.date FROM incidents i JOIN jobs j ON j.id = i.job_id WHERE i.resolved_at IS NULL ORDER BY i.reported_at DESC LIMIT 20`),
+    db.prepare(`SELECT j.id, j.date, j.window, c.name AS client FROM jobs j JOIN clients c ON c.id = j.client_id
+      WHERE j.date BETWEEN ? AND ? AND j.status IN ('booked','confirmed') AND NOT EXISTS (SELECT 1 FROM assignments x WHERE x.job_id = j.id) ORDER BY j.date`).bind(today, week),
+    db.prepare(`SELECT COALESCE(SUM(price + extras_total), 0) AS sold, COUNT(*) AS n FROM jobs WHERE date >= ? AND date <= ? AND status IN ('done','closed')`).bind(m0, today),
+  ]);
+  const paid = await db.prepare(`SELECT COALESCE(SUM(CASE WHEN kind = 'refund' THEN -amount ELSE amount END), 0) AS s FROM payments WHERE status = 'paid' AND paid_at >= ?`).bind(`${m0}T00:00:00`).first<{ s: number }>();
+  return {
+    today, jobs: jobs.results, leads: Object.fromEntries((leads.results as Row[]).map((r) => [r.status, r.n])),
+    offers_open: (offers.results[0] as Row)?.n || 0, incidents: inc.results, no_crew: nocrew.results,
+    month: { ...(money.results[0] as Row), paid: paid?.s || 0 },
+  };
+}
+
+/* ---------- заявки ---------- */
+const LEAD_STATUS = ['new', 'contacted', 'video', 'offer_sent', 'won', 'lost'];
+const SOURCES = ['site', 'phone', 'whatsapp', 'instagram', 'facebook', 'referral', 'other'];
+
+export async function leads(env: Env, q: Q) {
+  const st = q.get('status'), s = str(q.get('q'), 60);
+  const where: string[] = [], args: unknown[] = [];
+  if (st && LEAD_STATUS.includes(st)) { where.push('l.status = ?'); args.push(st); }
+  if (q.get('open') === '1') where.push("l.status NOT IN ('won','lost')");
+  if (s) { where.push('(c.name LIKE ? OR c.phone LIKE ? OR l.id LIKE ? OR l.route LIKE ?)'); args.push(`%${s}%`, `%${s}%`, `%${s}%`, `%${s}%`); }
+  return all(env.DB!.prepare(`SELECT l.id, l.status, l.source, l.estimate, l.wish_date, l.route, l.note, l.lost_reason, l.created_at, l.updated_at, l.owner_id,
+      l.videos_json IS NOT NULL AS has_video, json_extract(l.move_json, '$.level') AS level,
+      c.id AS client_id, c.name, c.phone, c.lang, (SELECT COUNT(*) FROM offers o WHERE o.lead_id = l.id) AS offers,
+      (SELECT o.status FROM offers o WHERE o.lead_id = l.id ORDER BY o.created_at DESC LIMIT 1) AS offer_status
+    FROM leads l JOIN clients c ON c.id = l.client_id ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY l.created_at DESC LIMIT 300`).bind(...args));
+}
+
+/** новая заявка (звонок, WhatsApp, Instagram …) — в ленту; с сайта — leadFromSite() */
+export async function leadCreate(env: Env, me: Staff, b: Row) {
+  const phone = phoneNorm(b.phone);
+  if (!phone && !str(b.name, 80)) fail(400, 'phone');
+  const cid = await clientFor(env, { name: b.name, phone, lang: b.lang });
+  const d = new Date();
+  const id = `M-${String(d.getUTCFullYear()).slice(2)}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}-${rid(4, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789')}`;
+  const source = SOURCES.includes(String(b.source)) ? String(b.source) : 'phone';
+  await env.DB!.batch([
+    env.DB!.prepare('INSERT INTO leads(id, client_id, source, wish_date, route, note, owner_id) VALUES(?,?,?,?,?,?,?)')
+      .bind(id, cid, source, dateOr(b.wish_date), str(b.route, 200) || null, str(b.note, 2000) || null, me.id),
+    logEvent(env, { lead: id, type: 'lead_created', actor: me.id, payload: { source } }),
+  ]);
+  return id;
+}
+
+export async function leadGet(env: Env, id: string) {
+  const db = env.DB!;
+  const l = await db.prepare(`SELECT l.*, c.name, c.phone, c.email, c.lang FROM leads l JOIN clients c ON c.id = l.client_id WHERE l.id = ?`).bind(id).first<Row>();
+  if (!l) fail(404, 'not_found');
+  const [offers, ev, jobs] = await db.batch([
+    db.prepare('SELECT id, status, level, pay, total, deposit, date, window, valid_until, url, job_id, viewed_at, accepted_at, created_at FROM offers WHERE lead_id = ? ORDER BY created_at DESC').bind(id),
+    db.prepare('SELECT type, actor, at_server, payload FROM events WHERE lead_id = ? ORDER BY at_server DESC LIMIT 100').bind(id),
+    db.prepare('SELECT id, status, date FROM jobs WHERE lead_id = ?').bind(id),
+  ]);
+  const move = json<MovePayload | null>(l!.move_json as string, null);
+  let lines: string[] = [];
+  if (move) { try { lines = moveLines(cleanMove(move)).lines.map((s) => s.replace(/<[^>]+>/g, '')); } catch { lines = []; } }
+  return { ...l, move, lines, offers: offers.results, jobs: jobs.results,
+    events: (ev.results as Row[]).map((e) => ({ ...e, text: eventText(String(e.type), e.payload as string) })) };
+}
+
+export async function leadPatch(env: Env, me: Staff, id: string, b: Row) {
+  const sets: string[] = [], args: unknown[] = [];
+  if (b.status !== undefined) { if (!LEAD_STATUS.includes(String(b.status))) fail(400, 'status'); sets.push('status = ?'); args.push(b.status); }
+  if (b.lost_reason !== undefined) { sets.push('lost_reason = ?'); args.push(str(b.lost_reason, 300) || null); }
+  if (b.note !== undefined) { sets.push('note = ?'); args.push(str(b.note, 2000) || null); }
+  if (b.wish_date !== undefined) { sets.push('wish_date = ?'); args.push(dateOr(b.wish_date)); }
+  if (b.owner_id !== undefined) { sets.push('owner_id = ?'); args.push(str(b.owner_id, 40) || null); }
+  if (b.move !== undefined && typeof b.move === 'object') { sets.push('move_json = ?'); args.push(JSON.stringify(b.move)); }
+  if (!sets.length) return;
+  const st = [env.DB!.prepare(`UPDATE leads SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`).bind(...args, nowIso(), id)];
+  if (b.status !== undefined) st.push(logEvent(env, { lead: id, type: 'lead_status', actor: me.id, payload: { status: b.status, reason: b.lost_reason || null } }));
+  if (b.client && typeof b.client === 'object') {
+    const c = b.client as Row;
+    st.push(env.DB!.prepare('UPDATE clients SET name = COALESCE(?, name), phone = COALESCE(?, phone), email = COALESCE(?, email), lang = COALESCE(?, lang) WHERE id = (SELECT client_id FROM leads WHERE id = ?)')
+      .bind(str(c.name, 80) || null, phoneNorm(c.phone) || null, str(c.email, 120) || null, c.lang ? lang(c.lang) : null, id));
+  }
+  const r = await env.DB!.batch(st);
+  if (!r[0].meta.changes) fail(404, 'not_found');
+}
+
+/** заказ прямо из заявки (клиент согласился по телефону, без ссылки-оферты) */
+export async function leadToJob(env: Env, me: Staff, id: string, b: Row) {
+  const l = await env.DB!.prepare('SELECT client_id, move_json, wish_date FROM leads WHERE id = ?').bind(id).first<Row>();
+  if (!l) fail(404, 'not_found');
+  const move = json<MovePayload>(l!.move_json as string, {});
+  return createJob(env, { ...(b as JobIn), client_id: String(l!.client_id), lead_id: id, move: (b.move as MovePayload) || move, date: b.date ?? l!.wish_date }, me.id);
+}
+
+export async function offers(env: Env, q: Q) {
+  const st = q.get('status');
+  return all(env.DB!.prepare(`SELECT o.id, o.lead_id, o.status, o.level, o.pay, o.total, o.deposit, o.date, o.window, o.valid_until, o.url, o.job_id,
+      o.viewed_at, o.accepted_at, o.created_at, json_extract(o.data_json, '$.name') AS name, json_extract(o.data_json, '$.phone') AS phone
+    FROM offers o ${st ? 'WHERE o.status = ?' : ''} ORDER BY o.created_at DESC LIMIT 300`).bind(...(st ? [st] : [])));
+}
+
+/* ---------- заказы ---------- */
+export async function jobs(env: Env, q: Q) {
+  const from = dateOr(q.get('from')), to = dateOr(q.get('to')), st = q.get('status'), s = str(q.get('q'), 60);
+  const where: string[] = [], args: unknown[] = [];
+  if (from) { where.push('j.date >= ?'); args.push(from); }
+  if (to) { where.push('j.date <= ?'); args.push(to); }
+  if (st) { where.push('j.status = ?'); args.push(st); }
+  if (q.get('nodate') === '1') where.push('j.date IS NULL');
+  if (s) { where.push('(j.id LIKE ? OR c.name LIKE ? OR c.phone LIKE ? OR a.address LIKE ? OR b.address LIKE ?)'); args.push(...Array(5).fill(`%${s}%`)); }
+  return all(env.DB!.prepare(`SELECT j.id, j.status, j.level, j.pay, j.date, j.window, j.price, j.extras_total, j.deposit, j.plan_hours, j.crew_size, j.vans_needed,
+      c.name AS client, c.phone, a.address AS addr_from, a.floor AS floor_from, b.address AS addr_to, b.floor AS floor_to,
+      (SELECT GROUP_CONCAT(x.staff_id || ':' || x.role || ':' || COALESCE(x.van_id, ''), ',') FROM assignments x WHERE x.job_id = j.id) AS crew,
+      (SELECT COALESCE(SUM(CASE WHEN p.kind = 'refund' THEN -p.amount ELSE p.amount END), 0) FROM payments p WHERE p.job_id = j.id AND p.status = 'paid') AS paid,
+      (SELECT COUNT(*) FROM stages s WHERE s.job_id = j.id) AS st_all,
+      (SELECT COUNT(*) FROM stages s WHERE s.job_id = j.id AND s.status IN ('done','skipped')) AS st_done
+    FROM jobs j JOIN clients c ON c.id = j.client_id
+    LEFT JOIN job_addresses a ON a.job_id = j.id AND a.kind = 'from' LEFT JOIN job_addresses b ON b.job_id = j.id AND b.kind = 'to'
+    ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY j.date IS NULL, j.date, j.window LIMIT 500`).bind(...args));
+}
+
+/** рабочее время по отметкам: начало дня → конец дня минус перерывы (по сотруднику и дню) */
+export function workedMs(entries: { staff_id: string; kind: string; at: string }[]) {
+  const out = new Map<string, number>();
+  const open = new Map<string, { start: number; brk: number; brkStart: number | null }>();
+  for (const e of [...entries].sort((a, b) => a.at.localeCompare(b.at))) {
+    const t = Date.parse(e.at), o = open.get(e.staff_id);
+    if (e.kind === 'day_start') open.set(e.staff_id, { start: t, brk: 0, brkStart: null });
+    else if (!o) continue;
+    else if (e.kind === 'break_start') o.brkStart = t;
+    else if (e.kind === 'break_end' && o.brkStart) { o.brk += t - o.brkStart; o.brkStart = null; }
+    else if (e.kind === 'day_end') {
+      const ms = Math.max(0, t - o.start - o.brk - (o.brkStart ? t - o.brkStart : 0));
+      out.set(e.staff_id, (out.get(e.staff_id) || 0) + Math.min(ms, 16 * 3.6e6));
+      open.delete(e.staff_id);
+    }
+  }
+  return out;
+}
+
+/** план / факт по заказу: время от первого шага до последнего × люди, себестоимость, прибыль */
+export function planFact(j: NonNullable<Awaited<ReturnType<typeof loadJob>>>, cost: Map<string, number>) {
+  const t = j.stages.flatMap((s) => [s.started_at, s.ended_at]).filter(Boolean).map((x) => Date.parse(String(x)));
+  const hours = t.length >= 2 ? (Math.max(...t) - Math.min(...t)) / 3.6e6 : 0;
+  const crew = j.crew as Row[];
+  const labour = Math.round(hours * crew.reduce((s, c) => s + (cost.get(String(c.staff_id)) || 4000), 0));
+  const boxes = (j.boxes as Row[]).length;
+  const material = boxes * BOX_MAT * 100;
+  // MELBUS — плательщик VAT: прибыль считаем от выручки без VAT (услуги переезда — 23 %)
+  const net = Math.round(j.total / (1 + VAT));
+  return { plan_hours: j.plan_hours, fact_hours: Math.round(hours * 100) / 100, people: crew.length, labour, material, boxes,
+    revenue: j.total, revenue_net: net, profit: net - labour - material };
+}
+
+export async function jobGet(env: Env, id: string) {
+  const j = await loadJob(env, id, 'ru');
+  if (!j) fail(404, 'not_found');
+  const db = env.DB!;
+  const [ev, st] = await db.batch([
+    db.prepare(`SELECT e.id, e.type, e.actor, s.name AS actor_name, e.at_client, e.at_server, e.payload, e.error, e.lat, e.lng FROM events e
+      LEFT JOIN staff s ON s.id = e.actor WHERE e.job_id = ? ORDER BY COALESCE(e.at_client, e.at_server) DESC LIMIT 400`).bind(id),
+    db.prepare('SELECT id, cost_hour FROM staff'),
+  ]);
+  const cost = new Map((st.results as Row[]).map((s) => [String(s.id), Number(s.cost_hour)]));
+  const itemName = new Map(j!.items.map((i) => [String(i.id), i]));
+  return { ...j!, pf: planFact(j!, cost),
+    events: (ev.results as Row[]).map((e) => {
+      let text = eventText(String(e.type), e.payload as string);
+      if (e.type === 'item_step') {
+        const p = json<{ item?: string; step?: number }>(e.payload as string, {});
+        const it = itemName.get(String(p.item));
+        if (it) text = `${it.name}: ${Number(p.step) > 0 ? it.stepNames[Number(p.step) - 1] || `этап ${p.step}` : 'этапы сброшены'}`;
+      }
+      return { ...e, text };
+    }) };
+}
+
+export async function jobCreate(env: Env, me: Staff, b: Row) {
+  if (!b.client_id && !phoneNorm((b.client as Row | undefined)?.phone) && !str((b.client as Row | undefined)?.name, 80)) fail(400, 'client');
+  return createJob(env, b as JobIn, me.id);
+}
+
+export async function jobPatch(env: Env, me: Staff, id: string, b: Row) {
+  const sets: string[] = [], args: unknown[] = [];
+  const set = (col: string, v: unknown) => { sets.push(`${col} = ?`); args.push(v); };
+  if (b.date !== undefined) set('date', dateOr(b.date));
+  if (b.window !== undefined) set('window', str(b.window, 40) || null);
+  if (b.status !== undefined) {
+    if (!['booked', 'confirmed', 'in_progress', 'done', 'closed', 'cancelled'].includes(String(b.status))) fail(400, 'status');
+    set('status', b.status);
+    if (b.status === 'done' || b.status === 'closed') { sets.push('done_at = COALESCE(done_at, ?)'); args.push(nowIso()); }
+  }
+  if (b.price !== undefined) set('price', int(b.price, 0, 100_000_00, 0));
+  if (b.deposit !== undefined) set('deposit', int(b.deposit, 0, 100_000_00, 0));
+  if (b.notes !== undefined) set('notes', str(b.notes, 2000) || null);
+  if (b.crew_size !== undefined) set('crew_size', int(b.crew_size, 1, 20, 2));
+  if (b.vans_needed !== undefined) set('vans_needed', int(b.vans_needed, 1, 10, 1));
+  if (b.plan_hours !== undefined) set('plan_hours', num(b.plan_hours, 0, 200));
+  if (b.boxes_planned !== undefined) set('boxes_planned', int(b.boxes_planned, 0, 500, 0));
+  if (b.rooms !== undefined) set('rooms_json', JSON.stringify(Array.isArray(b.rooms) ? b.rooms.slice(0, 20) : []));
+  if (!sets.length) return;
+  const r = await env.DB!.batch([
+    env.DB!.prepare(`UPDATE jobs SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`).bind(...args, nowIso(), id),
+    logEvent(env, { job: id, type: 'job_updated', actor: me.id, payload: Object.fromEntries(Object.entries(b).filter(([k]) => k !== 'rooms')) }),
+  ]);
+  if (!r[0].meta.changes) fail(404, 'not_found');
+}
+
+export async function jobCrew(env: Env, me: Staff, id: string, b: Row) {
+  const list = Array.isArray(b.crew) ? (b.crew as Row[]).slice(0, 20) : fail(400, 'crew');
+  const db = env.DB!;
+  if (!(await db.prepare('SELECT 1 AS x FROM jobs WHERE id = ?').bind(id).first())) fail(404, 'not_found');
+  const st = [db.prepare('DELETE FROM assignments WHERE job_id = ?').bind(id)];
+  for (const c of list) {
+    const role = ['lead', 'mover', 'packer', 'driver'].includes(String(c.role)) ? String(c.role) : 'mover';
+    st.push(db.prepare('INSERT OR REPLACE INTO assignments(job_id, staff_id, role, van_id) VALUES(?,?,?,?)').bind(id, str(c.staff_id, 40), role, str(c.van_id, 40) || null));
+  }
+  st.push(logEvent(env, { job: id, type: 'crew_set', actor: me.id, payload: list }));
+  await db.batch(st);
+}
+
+export async function jobAddresses(env: Env, id: string, b: Row) {
+  const st: D1PreparedStatement[] = [];
+  for (const kind of ['from', 'to'] as const) {
+    const a = b[kind] as Row | undefined;
+    if (!a) continue;
+    st.push(env.DB!.prepare(`INSERT INTO job_addresses(job_id, kind, address, floor, lift, house, door, access_notes) VALUES(?,?,?,?,?,?,?,?)
+      ON CONFLICT(job_id, kind) DO UPDATE SET address = excluded.address, floor = excluded.floor, lift = excluded.lift, house = excluded.house, door = excluded.door, access_notes = excluded.access_notes`)
+      .bind(id, kind, str(a.address, 200), int(a.floor, 0, 40, 0), bool(a.lift) ? 1 : 0, int(a.house, 0, 2, 0), int(a.door, 0, 2, 0), str(a.access_notes, 500) || null));
+  }
+  if (st.length) await env.DB!.batch(st);
+}
+
+export async function jobPayment(env: Env, me: Staff, id: string, b: Row) {
+  const kind = ['deposit', 'final', 'extra', 'refund'].includes(String(b.kind)) ? String(b.kind) : fail(400, 'kind');
+  const method = ['blik', 'card', 'cash', 'transfer', 'p24', 'stripe'].includes(String(b.method)) ? String(b.method) : fail(400, 'method');
+  const amount = int(b.amount, 1, 100_000_00, 0) || fail(400, 'amount');
+  const pid = `p_${rid(10)}`;
+  await env.DB!.batch([
+    env.DB!.prepare("INSERT INTO payments(id, job_id, kind, method, amount, status, ref, paid_at, taken_by) VALUES(?,?,?,?,?,'paid',?,?,?)")
+      .bind(pid, id, kind, method, amount, str(b.ref, 80) || null, nowIso(), me.id),
+    ...(kind === 'deposit' ? [env.DB!.prepare("UPDATE jobs SET status = 'confirmed', updated_at = ? WHERE id = ? AND status = 'booked'").bind(nowIso(), id)] : []),
+    logEvent(env, { job: id, type: 'payment', actor: me.id, payload: { kind, method, amount } }),
+  ]);
+  return pid;
+}
+
+/** доп. работа из Пульта: клиент согласует по ссылке (/t/) или менеджер отмечает «согласовано по телефону» */
+export async function jobChange(env: Env, me: Staff, id: string, b: Row) {
+  const title = str(b.title, 120) || fail(400, 'title');
+  const price = int(b.price, 0, 5_000_000, -1);
+  if (price < 0) fail(400, 'price');
+  const qty = int(b.qty, 1, 50, 1), byPhone = bool(b.phone_ok);
+  const cid = crypto.randomUUID();
+  await env.DB!.batch([
+    env.DB!.prepare('INSERT INTO job_changes(id, job_id, title, qty, price, status, proposed_by, approved_at, approved_via) VALUES(?,?,?,?,?,?,?,?,?)')
+      .bind(cid, id, title, qty, price, byPhone ? 'approved' : 'proposed', me.id, byPhone ? nowIso() : null, byPhone ? 'phone' : null),
+    ...(byPhone ? [env.DB!.prepare('UPDATE jobs SET extras_total = extras_total + ? WHERE id = ?').bind(price * qty, id)] : []),
+  ]);
+  return cid;
+}
+
+export async function changePatch(env: Env, id: string, b: Row) {
+  const c = await env.DB!.prepare('SELECT job_id, status, price, qty, included FROM job_changes WHERE id = ?').bind(id).first<Row>();
+  if (!c) fail(404, 'not_found');
+  const st = String(b.status || c!.status);
+  if (!['proposed', 'approved', 'rejected', 'done'].includes(st)) fail(400, 'status');
+  const price = b.price !== undefined ? int(b.price, 0, 5_000_000, Number(c!.price)) : Number(c!.price);
+  const was = ['approved', 'done'].includes(String(c!.status)) && !c!.included ? Number(c!.price) * Number(c!.qty) : 0;
+  const now = ['approved', 'done'].includes(st) && !c!.included ? price * Number(c!.qty) : 0;
+  await env.DB!.batch([
+    env.DB!.prepare("UPDATE job_changes SET status = ?, price = ?, approved_at = CASE WHEN ? IN ('approved','done') THEN COALESCE(approved_at, ?) ELSE approved_at END, approved_via = CASE WHEN ? = 'approved' AND approved_via IS NULL THEN 'phone' ELSE approved_via END WHERE id = ?")
+      .bind(st, price, st, nowIso(), st, id),
+    env.DB!.prepare('UPDATE jobs SET extras_total = extras_total + ? WHERE id = ?').bind(now - was, c!.job_id),
+  ]);
+}
+
+export async function incidentPatch(env: Env, id: string, b: Row) {
+  await env.DB!.prepare('UPDATE incidents SET resolution = ?, resolved_at = ? WHERE id = ?').bind(str(b.resolution, 1000) || null, bool(b.resolved) ? nowIso() : null, id).run();
+}
+export async function photoPatch(env: Env, id: string, b: Row) {
+  await env.DB!.prepare('UPDATE photos SET visible_to_client = ? WHERE id = ?').bind(bool(b.visible_to_client) ? 1 : 0, id).run();
+}
+
+/* ---------- сотрудники и бусы ---------- */
+const ROLES: Role[] = ['owner', 'manager', 'lead', 'mover', 'packer', 'driver'];
+export async function staffList(env: Env, q: Q) {
+  const from = dateOr(q.get('from')) || `${warsawDate().slice(0, 7)}-01`, to = dateOr(q.get('to')) || warsawDate();
+  const db = env.DB!;
+  const [st, te, jobsN] = await db.batch([
+    db.prepare('SELECT id, name, phone, role, lang, cost_hour, monitoring_ok, active, created_at, secret_hash IS NOT NULL AS has_secret FROM staff ORDER BY active DESC, role, name'),
+    db.prepare('SELECT staff_id, kind, at FROM time_entries WHERE at >= ? AND at < ?').bind(`${from}T00:00:00`, `${to}T23:59:59.999`),
+    db.prepare(`SELECT a.staff_id, COUNT(*) AS n FROM assignments a JOIN jobs j ON j.id = a.job_id WHERE j.date BETWEEN ? AND ? AND j.status != 'cancelled' GROUP BY a.staff_id`).bind(from, to),
+  ]);
+  const ms = workedMs(te.results as never);
+  const jn = new Map((jobsN.results as Row[]).map((r) => [String(r.staff_id), Number(r.n)]));
+  return (st.results as Row[]).map((s) => ({ ...s, hours: Math.round(((ms.get(String(s.id)) || 0) / 3.6e6) * 10) / 10, jobs: jn.get(String(s.id)) || 0 }));
+}
+
+export async function staffCreate(env: Env, me: Staff, b: Row) {
+  const name = str(b.name, 60) || fail(400, 'name');
+  const phone = phoneNorm(b.phone) || fail(400, 'phone');
+  const role = (ROLES.includes(b.role as Role) ? b.role : 'mover') as Role;
+  if (role === 'owner' && me.role !== 'owner') fail(403, 'role');
+  const id = `s_${rid(8)}`;
+  let pin: string | null = null, hash: string | null = null;
+  const given = str(b.secret, 100);
+  if (given) { if (!secretOk(role, given)) fail(400, 'secret'); hash = await hashSecret(env, given); }
+  else if (isCrew(role)) { pin = newPin(); hash = await hashSecret(env, pin); }
+  try {
+    await env.DB!.prepare('INSERT INTO staff(id, name, phone, role, lang, secret_hash, cost_hour) VALUES(?,?,?,?,?,?,?)')
+      .bind(id, name, phone, role, lang(b.lang, 'ru'), hash, int(b.cost_hour, 0, 100000, 4000)).run();
+  } catch { fail(409, 'phone_taken'); }
+  return { id, pin };
+}
+
+export async function staffPatch(env: Env, me: Staff, id: string, b: Row) {
+  const s = await env.DB!.prepare('SELECT role FROM staff WHERE id = ?').bind(id).first<{ role: Role }>();
+  if (!s) fail(404, 'not_found');
+  if ((s!.role === 'owner' || b.role === 'owner') && me.role !== 'owner') fail(403, 'role');
+  const sets: string[] = [], args: unknown[] = [];
+  if (b.name !== undefined) { sets.push('name = ?'); args.push(str(b.name, 60) || fail(400, 'name')); }
+  if (b.phone !== undefined) { sets.push('phone = ?'); args.push(phoneNorm(b.phone) || fail(400, 'phone')); }
+  if (b.role !== undefined && ROLES.includes(b.role as Role)) { sets.push('role = ?'); args.push(b.role); }
+  if (b.lang !== undefined) { sets.push('lang = ?'); args.push(lang(b.lang, 'ru')); }
+  if (b.cost_hour !== undefined) { sets.push('cost_hour = ?'); args.push(int(b.cost_hour, 0, 100000, 4000)); }
+  if (b.active !== undefined) { if (id === me.id) fail(400, 'self'); sets.push('active = ?'); args.push(bool(b.active) ? 1 : 0); }
+  if (!sets.length) return;
+  const st = [env.DB!.prepare(`UPDATE staff SET ${sets.join(', ')} WHERE id = ?`).bind(...args, id)];
+  if (b.active !== undefined && !bool(b.active)) st.push(dropSessions(env, id));
+  try { await env.DB!.batch(st); } catch { fail(409, 'phone_taken'); }
+}
+
+/** новый PIN (бригада) или пароль (Пульт); все входы сотрудника закрываются */
+export async function staffSecret(env: Env, me: Staff, id: string, b: Row) {
+  const s = await env.DB!.prepare('SELECT role FROM staff WHERE id = ?').bind(id).first<{ role: Role }>();
+  if (!s) fail(404, 'not_found');
+  if (s!.role === 'owner' && me.id !== id) fail(403, 'role');
+  let secret = str(b.secret, 100);
+  if (!secret) { if (!isCrew(s!.role)) fail(400, 'secret'); secret = newPin(); }
+  if (!secretOk(s!.role, secret)) fail(400, 'secret');
+  await env.DB!.batch([
+    env.DB!.prepare('UPDATE staff SET secret_hash = ? WHERE id = ?').bind(await hashSecret(env, secret), id),
+    ...(id === me.id ? [] : [dropSessions(env, id)]),
+  ]);
+  return isCrew(s!.role) && !str(b.secret, 100) ? secret : null;
+}
+
+export const vans = (env: Env) => all(env.DB!.prepare('SELECT * FROM vans ORDER BY active DESC, name'));
+export async function vanSave(env: Env, id: string | null, b: Row) {
+  const name = str(b.name, 40) || fail(400, 'name'), plate = str(b.plate, 20).toUpperCase() || fail(400, 'plate');
+  try {
+    if (id) await env.DB!.prepare('UPDATE vans SET name = ?, plate = ?, model = ?, volume_m3 = ?, active = ?, notes = ? WHERE id = ?')
+      .bind(name, plate, str(b.model, 60) || 'Fiat Ducato L3H2', num(b.volume_m3, 1, 100) || 13, b.active === undefined ? 1 : bool(b.active) ? 1 : 0, str(b.notes, 500) || null, id).run();
+    else { id = `v_${rid(6)}`; await env.DB!.prepare('INSERT INTO vans(id, name, plate, model, volume_m3, notes) VALUES(?,?,?,?,?,?)')
+      .bind(id, name, plate, str(b.model, 60) || 'Fiat Ducato L3H2', num(b.volume_m3, 1, 100) || 13, str(b.notes, 500) || null).run(); }
+  } catch { fail(409, 'plate_taken'); }
+  return id;
+}
+
+/* ---------- наклейки и коробки ---------- */
+/** N новых уникальных кодов MB-XXXXX для печати наклеек (/team/#/labels) */
+export async function labels(env: Env, b: Row) {
+  const n = int(b.count, 1, 500, 10);
+  const codes = new Set<string>();
+  while (codes.size < n) codes.add(`MB-${rid(5, BOX_ABC)}`);
+  const list = [...codes];
+  await env.DB!.batch(list.map((c) => env.DB!.prepare("INSERT OR IGNORE INTO boxes(code, status, printed_at) VALUES(?, 'free', ?)").bind(c, nowIso())));
+  return list;
+}
+export async function boxes(env: Env, q: Q) {
+  const job = q.get('job');
+  if (job && ID_RE.test(job)) return all(env.DB!.prepare('SELECT * FROM boxes WHERE job_id = ? ORDER BY room, num').bind(job));
+  return all(env.DB!.prepare(`SELECT status, COUNT(*) AS n FROM boxes GROUP BY status`));
+}
+
+/* ---------- расписание (неделя × бусы/люди) ---------- */
+export async function schedule(env: Env, q: Q) {
+  const from = dateOr(q.get('from')) || warsawDate(), to = dateOr(q.get('to')) || warsawDate(6);
+  const db = env.DB!;
+  const [j, a, s, v] = await db.batch([
+    db.prepare(`SELECT j.id, j.status, j.level, j.date, j.window, j.crew_size, j.vans_needed, j.plan_hours, j.price, c.name AS client,
+        x.address AS addr_from, y.address AS addr_to FROM jobs j JOIN clients c ON c.id = j.client_id
+        LEFT JOIN job_addresses x ON x.job_id = j.id AND x.kind = 'from' LEFT JOIN job_addresses y ON y.job_id = j.id AND y.kind = 'to'
+        WHERE j.date BETWEEN ? AND ? AND j.status != 'cancelled' ORDER BY j.date, j.window`).bind(from, to),
+    db.prepare(`SELECT a.* FROM assignments a JOIN jobs j ON j.id = a.job_id WHERE j.date BETWEEN ? AND ?`).bind(from, to),
+    db.prepare("SELECT id, name, role, phone FROM staff WHERE active = 1 AND role IN ('lead','mover','packer','driver') ORDER BY role, name"),
+    db.prepare('SELECT id, name, plate FROM vans WHERE active = 1 ORDER BY name'),
+  ]);
+  return { from, to, jobs: j.results, assignments: a.results, staff: s.results, vans: v.results,
+    unscheduled: (await db.prepare("SELECT j.id, j.level, c.name AS client, j.created_at FROM jobs j JOIN clients c ON c.id = j.client_id WHERE j.date IS NULL AND j.status IN ('booked','confirmed') ORDER BY j.created_at").all()).results };
+}
+
+/* ---------- отчёты ---------- */
+export async function reports(env: Env, q: Q) {
+  const from = dateOr(q.get('from')) || `${warsawDate().slice(0, 7)}-01`, to = dateOr(q.get('to')) || warsawDate();
+  const db = env.DB!;
+  const [jr, st, ld, pay] = await db.batch([
+    db.prepare("SELECT id FROM jobs WHERE date BETWEEN ? AND ? AND status IN ('in_progress','done','closed') ORDER BY date").bind(from, to),
+    db.prepare('SELECT id, cost_hour FROM staff'),
+    db.prepare(`SELECT status, source, COUNT(*) AS n FROM leads WHERE created_at >= ? AND created_at <= ? GROUP BY status, source`).bind(`${from}T00:00:00`, `${to}T23:59:59.999`),
+    db.prepare(`SELECT method, COALESCE(SUM(CASE WHEN kind = 'refund' THEN -amount ELSE amount END), 0) AS s FROM payments WHERE status = 'paid' AND paid_at BETWEEN ? AND ? GROUP BY method`).bind(`${from}T00:00:00`, `${to}T23:59:59.999`),
+  ]);
+  const cost = new Map((st.results as Row[]).map((s) => [String(s.id), Number(s.cost_hour)]));
+  const rows: Row[] = [];
+  for (const r of jr.results as Row[]) {
+    const j = await loadJob(env, String(r.id), 'ru');
+    if (!j) continue;
+    rows.push({ id: j.id, date: j.date, level: j.level, client: j.client.name, ...planFact(j, cost), rating: j.rating });
+  }
+  const sum = (k: string) => rows.reduce((s, r) => s + Number((r as Row)[k] || 0), 0);
+  // нормы: факт этапов вещей пока не хватает — показываем, где план по часам расходится с фактом больше чем на 20 %
+  return { from, to, jobs: rows, totals: { revenue: sum('revenue'), revenue_net: sum('revenue_net'), labour: sum('labour'), material: sum('material'), profit: sum('profit'),
+      plan_hours: sum('plan_hours'), fact_hours: sum('fact_hours'), n: rows.length, avg: rows.length ? Math.round(sum('revenue') / rows.length) : 0 },
+    leads: ld.results, payments: pay.results };
+}
+

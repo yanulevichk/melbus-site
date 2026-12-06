@@ -674,6 +674,10 @@ export function initMoveForm() {
     f('name').value = qs.get('name') || ''; f('phone').value = qs.get('phone') || ''; f('date').value = qs.get('date') || S.date || '';
     const KEY = 'melbus-team-key';
     try { f('key').value = localStorage.getItem(KEY) || ''; } catch {}
+    // 06.12.2026: вошли в Пульт (MELBUS OS) — пароль команды не нужен, оферта попадёт в карточку заявки
+    fetch('/api/os/me', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => {
+      if (d && d.me && (d.me.role === 'owner' || d.me.role === 'manager')) { const lab = f('key').closest('label'); if (lab) lab.hidden = true; tf.dataset.os = '1'; }
+    }).catch(() => {});
     const sum = () => { const m = Math.round((Number(f('manual').value) || 0) / 10) * 10, base = calc(S).total || 0; $('teamSum').textContent = `Итог оферты: ${zl(Math.max(0, base + m))}${m ? ` (по форме ${zl(base)}, корректировка ${m > 0 ? '+' : '−'}${zl(Math.abs(m))})` : ''}`; };
     tf.addEventListener('input', sum); root.addEventListener('click', () => setTimeout(sum, 0)); sum();
     tf.addEventListener('submit', async (ev) => {
@@ -691,8 +695,10 @@ export function initMoveForm() {
         $('teamMsg').value = msg; $('teamOut').hidden = false;
         const d = (f('phone').value.match(/\d/g) || []).join('');
         $('teamWa').href = `https://wa.me/${d.length === 9 ? '48' + d : d}?text=${encodeURIComponent(msg)}`;
+        const back = $('teamBack');
+        if (back && tf.dataset.os) { back.href = `/team/#/lead/${encodeURIComponent(j.id)}`; back.hidden = false; }
       } catch (e3) {
-        terr.textContent = { bad_key: 'Неверный пароль команды.', not_configured: 'Оферты ещё не включены: нужно хранилище R2 в Cloudflare.', already_accepted: 'Эту оферту клиент уже принял — создайте новую без номера заявки.' }[e3.message] || 'Не получилось создать оферту. Попробуйте ещё раз.';
+        terr.textContent = { bad_key: 'Неверный пароль команды.', not_configured: 'Оферты ещё не включены: нужна база MELBUS OS (D1) или хранилище R2 в Cloudflare.', already_accepted: 'Эту оферту клиент уже принял — создайте новую без номера заявки.' }[e3.message] || 'Не получилось создать оферту. Попробуйте ещё раз.';
         terr.hidden = false;
       } finally { tbtn.disabled = false; tbtn.textContent = 'Создать оферту'; }
     });

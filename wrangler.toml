@@ -1,12 +1,25 @@
-# Cloudflare Pages: сайт (папка dist) + функции заявок (папка functions).
-# Секреты (токен бота, id чата) — НЕ здесь, а в панели Cloudflare: Settings → Variables and Secrets.
+# Cloudflare Pages: сайт (папка dist) + функции (папка functions: заявки, оферты, MELBUS OS).
+# Секреты (токен бота, id чата, пароль команды) — НЕ здесь, а в панели Cloudflare: Settings → Variables and Secrets.
 name = "melbus-site"
 pages_build_output_dir = "dist"
 compatibility_date = "2025-01-01"
 
-# хранилище видео от клиентов (R2). ПОКА ВЫКЛЮЧЕНО (15.11.2026): R2 в аккаунте ещё не включён, а привязка к несуществующему
-# бакету ломает сборку. Без хранилища заявка уходит, а в Telegram пишется «видео не загрузилось — попросите прислать в WhatsApp».
-# Включить: R2 в панели Cloudflare → бакет melbus-videos → раскомментировать 3 строки ниже.
+# ── ВКЛЮЧИТЬ ПОСЛЕ ДЕЙСТВИЙ ВЛАДЕЛЬЦА (docs/crm/ZAPUSK.md) ──
+# Привязка к несуществующей базе или бакету ломает сборку, поэтому строки закомментированы.
+# Когда владелец включит R2 и даст токену право D1 Edit, Claude создаёт базу и бакеты через API и раскомментирует:
+#
+# База MELBUS OS (заявки, заказы, бригада, коробки). Таблицы создаются сами при первом запросе.
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "melbus-os"
+# database_id = "<id после создания>"
+#
+# Фото с заказов (приложение бригады)
+# [[r2_buckets]]
+# binding = "MEDIA"
+# bucket_name = "melbus-media"
+#
+# Видео от клиентов (форма на сайте)
 # [[r2_buckets]]
 # binding = "VIDEOS"
 # bucket_name = "melbus-videos"
