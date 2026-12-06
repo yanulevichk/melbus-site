@@ -15,6 +15,10 @@ export interface Env {
   TEAM_KEY?: string;
   /** хранилище видео и оферт (R2), привязка в wrangler.toml */
   VIDEOS?: R2Bucket;
+  /** MELBUS OS: база (D1) — заявки, заказы, бригада, коробки, события. Привязка в wrangler.toml */
+  DB?: D1Database;
+  /** MELBUS OS: фото с заказов (R2). Привязка в wrangler.toml */
+  MEDIA?: R2Bucket;
 }
 
 export const json = (data: unknown, status = 200) =>

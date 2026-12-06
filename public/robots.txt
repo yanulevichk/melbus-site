@@ -2,6 +2,10 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /team/
+Disallow: /os/
+Disallow: /b/
+Disallow: /t/
+Disallow: /app/
 Disallow: /oferta/
 Disallow: /ru/oferta/
 Disallow: /uk/oferta/

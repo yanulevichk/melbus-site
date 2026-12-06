@@ -294,7 +294,7 @@ export function calc(S: State, lvl = S.level): Result {
   const lines: Line[] = [
     W('carry', carry + small + floors), W('road', travel, { km: RT.ab, min: RT.min, crew }), W('asm', asm), W(lvl === 3 ? 'pack' : 'packK', pack),
     W('unpack', unpack), W('mount', mount), W('junk', junk),
-    { k: 'bus', sum: busCost, x: { buses, extraKm } }, { k: 'mat', sum: mat, x: { boxes: B } },
+    { k: 'bus' as const, sum: busCost, x: { buses, extraKm } }, { k: 'mat' as const, sum: mat, x: { boxes: B } },
   ].filter((x) => x.sum > 0);
   if (dk) lines.push({ k: 'date', sum: raw * dk, x: { dk } });
   return { ...base, total: up90(raw * (1 + dk)), raw: raw * (1 + dk), lines };
