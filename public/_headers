@@ -10,3 +10,22 @@
   Cache-Control: public, max-age=2592000
 /scenes/*
   Cache-Control: public, max-age=2592000
+# MELBUS OS (06.12.2026): внутренние страницы не индексируются и не открываются внутри чужих сайтов
+/team/*
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Referrer-Policy: same-origin
+/app/*
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Referrer-Policy: same-origin
+/t/*
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Referrer-Policy: same-origin
+/b/*
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Referrer-Policy: same-origin
+/os/*
+  Cache-Control: public, max-age=86400
