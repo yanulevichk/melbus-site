@@ -27,6 +27,7 @@ const V = {
   van: { video: '/video/van.mp4', poster: '/img/site/van-side.webp' },
   gloves: { video: '/video/gloves.mp4', poster: '/img/site/gloves.webp' },
   tape: { video: '/video/tape.mp4', poster: '/img/site/tape.webp' },
+  load: { video: '/video/load.mp4', poster: '/img/site/load.webp' },   // 05.12.2026: бус у дома, грузчики с коробками (вместо «квартиры в коробке» из фильма)
 };
 
 /**
@@ -50,7 +51,7 @@ export const services: Service[] = [
     ],
   },
   {
-    id: 'pereezd-doma', group: 'move', icon: 'house', media: V.pack, img: '/img/services/dom.webp',
+    id: 'pereezd-doma', group: 'move', icon: 'house', media: V.load, img: '/img/services/dom.webp',
     slug: { ru: 'pereezd-doma', pl: 'przeprowadzka-domu', uk: 'pereyizd-budynku', en: 'house-moving' },
     title: { ru: 'Переезд дома', pl: 'Przeprowadzka domu', uk: 'Переїзд будинку', en: 'House move' },
     short: { ru: 'С гаражом, подвалом и садом', pl: 'Z garażem, piwnicą i ogrodem', uk: 'З гаражем, підвалом і садом', en: 'Garage, cellar and garden included' },
