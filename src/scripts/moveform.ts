@@ -107,12 +107,12 @@ export function initMoveForm() {
   if (hdr) new MutationObserver(syncTop).observe(hdr, { attributes: true, attributeFilter: ['class'] });
   syncTop();
 
-  // ===== состояние: пример — 2 комнаты, «Под ключ», Мокотув → Бемово =====
-  const S = { mode: 'list', level: 3, hours: 2,
-    // начальное состояние = пример, по которому считаются цены на главной и в меню (EXAMPLE) — цифры совпадают
-    from: { place: EXAMPLE.from, floor: EXAMPLE.floor, lift: true, door: 0, house: 0 }, to: { place: EXAMPLE.to, floor: EXAMPLE.floor, lift: true, door: 0, house: 0 },
-    pay: 'fixed', asmAll: false,
-    list: [], boxes: 0, extras: {}, unpack: false, ahead: false, kitchen: false, preset: 'two', room: 'pop', q: '', date: '', dateK: 0, dateLabel: '' };
+  // ===== состояние =====
+  // 07.12.2026 (владелец): форма открывается ПУСТОЙ — ни пакета, ни вещей, ни адресов, ни цены. Пример с главной
+  // (?size=…) по-прежнему заполняет вещи и адреса EXAMPLE, чтобы цифра совпала с прайс-листом.
+  const blank = () => ({ place: '', floor: 0, lift: false, door: 0, house: 0 });
+  const S = { mode: 'list', level: 0, hours: 2, from: blank(), to: blank(), pay: 'fixed', asmAll: false,
+    list: [], boxes: 0, extras: {}, unpack: false, ahead: false, kitchen: false, preset: '', room: 'pop', q: '', date: '', dateK: 0, dateLabel: '' };
   let uid = 0;
   const T0 = Date.now();
   function applyPreset(k) {
@@ -120,18 +120,21 @@ export function initMoveForm() {
     S.preset = k; S.boxes = p.boxes; S.extras = {};
     S.list = p.items.map(([id, n, sel]) => ({ u: ++uid, id, n, sel: { ...ITEM[id].def, ...(sel || {}) }, cond: 'ok' }));
   }
-  applyPreset('two');
   // ссылки с других страниц: ?size=0..4&pkg=0..2 (страница цен, главная), ?lvl=1..3, ?from= / ?to= (страницы районов), ?mode=video
   const qs = new URLSearchParams(location.search);
   const sizeK = ['studio', 'two', 'three', 'house', 'three'][Number(qs.get('size'))];
-  if (qs.has('size') && sizeK) applyPreset(sizeK);
+  if (qs.has('size') && sizeK) {
+    applyPreset(sizeK);
+    S.from = { place: EXAMPLE.from, floor: EXAMPLE.floor, lift: true, door: 0, house: 0 };
+    S.to = { place: EXAMPLE.to, floor: EXAMPLE.floor, lift: true, door: 0, house: 0 };
+  }
   const pkgQ = qs.get('pkg');                       // старые ссылки: 0 Перевозка, 1 Стандарт, 2 Под ключ
   if (pkgQ === '0' || pkgQ === '1') S.level = 2;
   if (pkgQ === '1') S.asmAll = true;
   const lvlQ = Number(qs.get('lvl'));
   if (lvlQ >= 1 && lvlQ <= 3) S.level = lvlQ;
   for (const k of ['from', 'to']) { const v = qs.get(k); if (v && PLACE[v]) S[k].place = v; }
-  if (S.from.place === S.to.place) S.to.place = S.from.place === 'Warszawa, Śródmieście' ? 'Warszawa, Mokotów' : 'Warszawa, Śródmieście';
+  if (S.from.place && S.from.place === S.to.place) S.to.place = S.from.place === 'Warszawa, Śródmieście' ? 'Warszawa, Mokotów' : 'Warszawa, Śródmieście';
   if (qs.get('mode') === 'video') S.mode = 'video';
   // ?s= — весь расчёт клиента (ссылка менеджеру из Telegram): уровень, оплата, адреса, вещи, коробки, допы
   try {
@@ -164,6 +167,7 @@ export function initMoveForm() {
 
   // ===== барабаны цены =====
   function drums(el, value) {
+    el.parentElement?.classList.toggle('is-empty', value == null);   // без цены — просто «—», без «zł»
     const str = value == null ? '—' : fmt(value);
     if (el.dataset.len !== String(str.length)) {
       el.innerHTML = [...str].map((ch) => (/\d/.test(ch)
@@ -251,7 +255,7 @@ export function initMoveForm() {
   }
 
   // ===== шаг 1: уровни =====
-  $('levels').innerHTML = LEVELS.map((x, i) => `<button type="button" class="lvl" role="radio" data-act="level" data-v="${x.id}">${ico(x.icon)}<span class="lvl__t">${I.levels[i].t}</span><span class="lvl__d">${I.levels[i].d}</span><span class="lvl__p" data-lp="${x.id}"></span></button>`).join('');
+  $('levels').innerHTML = LEVELS.map((x, i) => `<button type="button" class="lvl" role="radio" data-act="level" data-v="${x.id}">${ico(x.icon)}<span class="lvl__t">${I.levels[i].t}</span><span class="lvl__d">${I.levels[i].d}</span><span class="lvl__w">${T.lvlWhen[i]}</span><span class="lvl__p" data-lp="${x.id}"></span></button>`).join('');
 
   // ===== шаг 2: адреса =====
   const segQ = (k, act, label, opts) => `<div class="q"><span>${label}</span><div class="seg" role="radiogroup" aria-label="${label}">${opts.map((o, i) => `<button type="button" role="radio" data-act="${act}" data-k="${k}" data-v="${i}">${o}</button>`).join('')}</div></div>`;
@@ -263,7 +267,9 @@ export function initMoveForm() {
   root.querySelectorAll('[data-addr]').forEach((inp) => inp.addEventListener('input', () => { S[inp.dataset.addr].place = inp.value.trim(); render(); }));
 
   // ===== шаг 3: вещи =====
-  $('presets').insertAdjacentHTML('beforeend', Object.keys(PRESETS).map((k) => `<button type="button" class="chip" data-act="preset" data-v="${k}">${I.presets[k]}</button>`).join(''));
+  $('presets').insertAdjacentHTML('beforeend', Object.keys(PRESETS).filter((k) => k !== 'empty').map((k) => `<button type="button" class="chip" data-act="preset" data-v="${k}">${I.presets[k]}</button>`).join(''));
+  // коробки: «примерно как» — те же количества, что у заготовок
+  $('bQuick').insertAdjacentHTML('beforeend', ['studio', 'two', 'three', 'house'].map((k) => `<button type="button" class="chip" data-act="boxq" data-v="${PRESETS[k].boxes}">${I.presets[k]} · ${PRESETS[k].boxes}</button>`).join(''));
   function renderTabs() {
     $('tabs').hidden = !!S.q;
     $('tabs').innerHTML = ROOMS.map(([k], i) => {
@@ -406,11 +412,22 @@ export function initMoveForm() {
     return ['', ''];
   }
   function renderBoard() {
+    if (!S.level) {   // 07.12.2026: пустой старт — сначала пакет
+      root.querySelector('.board__price').hidden = false;
+      const why0 = $('lines').closest('details'); if (why0) why0.hidden = true;
+      $('bK').textContent = T.kPick; drums($('bP'), null); $('bPtext').textContent = '';
+      $('bFix').textContent = T.fixPick; $('van').hidden = true; $('facts').innerHTML = ''; $('lines').innerHTML = ''; $('bNote').textContent = '';
+      drums($('barP'), null); $('barM').textContent = T.barPick;
+      root.querySelectorAll('[data-act="go-send"], [data-act="to-board"]').forEach((x) => { x.hidden = true; });
+      return calc({ ...S, level: 2 });
+    }
+    root.querySelectorAll('[data-act="go-send"], [data-act="to-board"]').forEach((x) => { x.hidden = false; });
     const video = S.mode === 'video' && S.level !== 1;
     const r = calc(S);
     const off = !routeOk(S);
     root.querySelector('.board__price').hidden = off;   // вне зоны — без цифры «— zł»
-    const why = $('lines').closest('details'); if (why) why.hidden = off;   // и без пустого «Из чего цена»
+    const why = $('lines').closest('details'); if (why) why.hidden = off;
+    $('van').hidden = false;   // и без пустого «Из чего цена»
     root.querySelector('[data-act="go-send"]').textContent = off ? T.offZoneCta : T.cta;
     if (off) {   // 05.12.2026: маршрут вне зоны — цену не показываем, просим телефон
       $('bK').textContent = T.offZoneK;
@@ -505,7 +522,13 @@ export function initMoveForm() {
     root.querySelector('#s-extra').hidden = l1;
     $('subBoxes').textContent = S.level === 3 ? T.subBoxes3 : T.subBoxes2;
     const swi = (a, on, show = true) => { const b = root.querySelector(`[data-act="${a}"].sw`); b.hidden = !show; b.setAttribute('aria-checked', String(on)); };
-    swi('kitchen', S.kitchen, S.level === 2); swi('ahead', S.ahead, S.level === 2); swi('unpack', S.unpack);
+    // 07.12.2026: «Перевозка» — где взять коробки (свои / наши) и помощь с упаковкой отдельно; «Под ключ» — коробки входят
+    swi('kitchen', S.kitchen, S.level === 2); swi('unpack', S.unpack);
+    $('bWhere').hidden = S.level !== 2;
+    root.querySelectorAll('[data-act="aheadSet"]').forEach((b) => b.setAttribute('aria-checked', String((b.dataset.v === '1') === !!S.ahead)));
+    $('bHelpH').hidden = S.level !== 2;
+    $('boxWarn').hidden = !(S.level === 3 && !S.boxes && S.list.length);
+    root.querySelectorAll('[data-act="boxq"]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.v === S.boxes)));
     // «Перевозка»: как платить и разборка всей мебели (в «Под ключ» сборка уже входит)
     const l2 = S.level === 2 && !video;
     $('pay').hidden = !(l2 && TEAM);
@@ -524,6 +547,10 @@ export function initMoveForm() {
     $('boxVol').textContent = m3(S.boxes * 0.1);
     $('bx').innerHTML = MINI.repeat(Math.ceil(S.boxes / 5));
     root.querySelectorAll('[data-act="preset"]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === S.preset)));
+    // пакет ещё не выбран — остальные шаги скрыты (выбор пакета меняет всё, что спрашиваем дальше)
+    if (!S.level) root.querySelectorAll('section.step:not(#s-level)').forEach((x) => { x.hidden = true; });
+    else root.querySelector('#s-send').hidden = false;
+    for (const id of ['s-route', 's-items', 's-date']) if (S.level) root.querySelector('#' + id).hidden = false;
     root.querySelectorAll('.day').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === S.date)));
     if (full) { renderTabs(); renderGrid(); } else { renderTabs(); ITEMS.forEach((i) => updTile(i.id)); }
     EXTRAS.forEach((e) => updTile(e.id));
@@ -549,12 +576,18 @@ export function initMoveForm() {
   root.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-act], [data-mode]');
     if (!b || !root.contains(b)) return;
-    if (b.dataset.mode) { S.mode = b.dataset.mode; render(); if (b.closest('.hero')) go(root.querySelector('#s-items')); return; }
+    if (b.dataset.mode) { S.mode = b.dataset.mode; render(); if (b.closest('.hero')) go(root.querySelector(S.level ? '#s-items' : '#s-level')); return; }
     const a = b.dataset.act, v = b.dataset.v, inSheet = !!b.closest('dialog');
     const tile = b.closest('.tile'), id = tile?.dataset.id, row = b.closest('.brow'), e = row ? S.list.find((x) => x.u === +row.dataset.u) : null;
     lastFocus = inSheet ? { act: a, v, k: b.dataset.k } : null;
     switch (a) {
-      case 'level': S.level = +v; S.list.forEach((x) => delete x.asm); break;
+      case 'level': {
+        const first = !S.level;
+        S.level = +v; S.list.forEach((x) => delete x.asm);
+        render();
+        if (first) setTimeout(() => go(root.querySelector('#s-route')), 250);   // открылись остальные шаги — ведём к адресам
+        return;
+      }
       case 'floor': S[b.dataset.k].floor = Math.max(0, Math.min(20, S[b.dataset.k].floor + +b.dataset.d)); break;
       case 'lift': S[b.dataset.k].lift = !S[b.dataset.k].lift; break;
       case 'door': case 'house': S[b.dataset.k][a] = +v; break;
@@ -568,7 +601,7 @@ export function initMoveForm() {
       case 'lplus': e.n++; S.preset = ''; break;
       case 'lminus': e.n--; if (e.n <= 0) S.list = S.list.filter((x) => x !== e); S.preset = ''; break;
       case 'ledit': sheetFrom = null; openSheet(e.id, e.u); return;
-      case 'lclear': S.list = []; S.preset = 'empty'; break;
+      case 'lclear': S.list = []; S.preset = ''; break;
       case 'close': sheet.close(); return;
       case 'psel': draft.sel[b.dataset.k] = +v; renderSheet(lastFocus); return;
       case 'cond': draft.cond = v; renderSheet(lastFocus); return;
@@ -584,6 +617,8 @@ export function initMoveForm() {
       }
       case 'del': S.list = S.list.filter((x) => x.u !== draft.u); draft = null; sheet.close(); break;
       case 'kitchen': case 'ahead': case 'unpack': S[a] = !S[a]; break;
+      case 'aheadSet': S.ahead = v === '1'; break;
+      case 'boxq': S.boxes = +v; break;
       case 'pay': S.pay = v; break;
       case 'asmAll': S.asmAll = !S.asmAll; S.list.forEach((x) => delete x.asm); break;
       case 'box': S.boxes = Math.max(0, Math.min(150, S.boxes + +b.dataset.d)); break;
