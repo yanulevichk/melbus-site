@@ -1,0 +1,257 @@
+<title>Расчёт переезда — ещё варианты</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@400;500&display=swap">
+<style>
+/* VOICE work — владелец выбирает, как клиент считает переезд (второй круг, совсем другие подходы)
+   IDEA четыре живых телефона на столе дизайнера; каждый — своя механика: фраза, три цены, бус, план квартиры
+   PICTURE сами прототипы в рамках телефона, рабочие; в «Бусе» и «Плане» картинка и есть расчёт
+   COLOUR графит #10161D, бумага #F4F6F8, бирюза #14DCD5, глубокая бирюза #077E79, цвета комнат с наклеек
+   TYPE Unbounded (заголовки, цена) + Onest (текст)
+   LAYOUT ноутбук: графитовая полоса, ниже 4 телефона в сетке (2–4 в ряд), под каждым плюсы/минусы; телефон: вкладки 4–7 */
+:root{color-scheme:light;--g:#10161D;--paper:#F4F6F8;--w:#fff;--tape:#14DCD5;--deep:#077E79;--line:#DCE1E7;--steel:#8F9AA7;--muted:#5B6672;--ink:#10161D}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.top{background:var(--g);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 34px);padding-bottom:30px}
+.top h1{font:500 clamp(28px,4vw,44px)/1.08 Unbounded,sans-serif;letter-spacing:-.03em;margin:0 0 10px}
+.top p{margin:0;color:#C9D1D9;max-width:66ch}
+.tabs{display:none;gap:6px;margin-top:18px;flex-wrap:wrap}
+.tabs button{flex:1 1 40%;padding:10px 8px;border:1px solid #3A4651;border-radius:3px;background:transparent;color:#fff;font-weight:600;font-size:14.5px}
+.tabs button[aria-pressed=true]{background:var(--tape);border-color:var(--tape);color:var(--g)}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 30px;padding-block:30px 50px;max-width:960px;margin:0 auto}
+.col{display:grid;gap:14px;justify-items:center;align-content:start}
+.col h2{margin:0;font:500 20px Unbounded,sans-serif;letter-spacing:-.02em;justify-self:start}
+.like{margin:-6px 0 0;color:var(--muted);font-size:14px;justify-self:start}
+.pros{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14.5px;justify-self:stretch}
+.pros li{padding-left:22px;position:relative}.pros li::before{content:"+";position:absolute;left:4px;color:var(--deep);font-weight:700}
+.pros li.m::before{content:"−";color:#B4532A}
+.phone{width:100%;max-width:360px;height:720px;border-radius:38px;background:var(--g);padding:10px;box-shadow:0 30px 60px -30px rgba(16,22,29,.55)}
+.scr{position:relative;height:100%;border-radius:30px;overflow:hidden;background:var(--paper);display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 10px;background:var(--g);color:#fff}
+.bar img{height:16px}.bar small{color:var(--steel);font-size:12px}
+.body{flex:1;overflow-y:auto;padding:16px;display:grid;gap:14px;align-content:start}
+.q{font:500 18px/1.2 Unbounded,sans-serif;letter-spacing:-.02em;margin:0}
+.hint{font-size:13.5px;color:var(--muted);margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--w);border-radius:99px;padding:8px 13px;font-weight:500;font-size:14px}
+.chip[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.cta{border:0;border-radius:3px;background:var(--tape);color:var(--g);font-weight:600;font-size:15px;padding:13px;width:100%}
+.big{font:500 40px/1 Unbounded,sans-serif;letter-spacing:-.04em;white-space:nowrap}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--w);border:1px solid var(--line);border-radius:6px;padding:4px}
+.seg button{border:0;border-radius:4px;background:transparent;padding:9px 4px;font-weight:600;font-size:13.5px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--g);color:#fff}
+/* 4 — фраза */
+.phrase{font:400 25px/1.55 Onest,sans-serif;letter-spacing:-.01em;margin:6px 0 0}
+.tok{border:0;background:none;padding:0 2px;color:var(--deep);font-weight:600;border-bottom:2px solid var(--tape);line-height:1.25}
+.tok[aria-expanded=true]{background:rgba(20,220,213,.18)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--w);border-radius:18px 18px 0 0;box-shadow:0 -20px 40px -20px rgba(16,22,29,.4);padding:16px 16px 20px;display:grid;gap:8px;animation:up .22s ease-out}
+.sheet p{margin:0 0 4px;font-weight:600}
+.sheet .chip{text-align:left;border-radius:8px;padding:11px 13px}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.pbox{background:var(--g);color:#fff;border-radius:12px;padding:16px;display:grid;gap:4px}
+.pbox small{color:var(--steel)}
+/* 5 — три цены */
+.pk{background:var(--w);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:8px}
+.pk.best{border:2px solid var(--deep)}
+.pk header{display:flex;align-items:center;gap:10px}
+.pk header img{width:46px;height:46px}
+.pk h3{margin:0;font:500 16px Unbounded,sans-serif;letter-spacing:-.02em}
+.pk .p{font:500 26px Unbounded,sans-serif;letter-spacing:-.03em;white-space:nowrap}
+.pk ul{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:13.5px;color:var(--muted)}
+.pk li::before{content:"✓ ";color:var(--deep);font-weight:700}
+.pk li.no{opacity:.55}.pk li.no::before{content:"— ";color:var(--steel)}
+.tag{justify-self:start;background:var(--deep);color:#fff;font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px}
+.pick{border:1px solid var(--g);border-radius:3px;background:var(--w);padding:10px;font-weight:600}
+.pk.best .pick{background:var(--g);color:#fff}
+/* 6 — бус */
+.van{background:var(--g);padding:10px 12px 12px;display:grid;gap:4px;color:#fff}
+.van svg{width:100%;height:auto;display:block}
+.vline{display:flex;justify-content:space-between;align-items:end;gap:8px}
+.vline small{color:var(--steel);font-size:12.5px}
+.vline b{font:500 30px/1 Unbounded,sans-serif;letter-spacing:-.03em}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.it{position:relative;border:1px solid var(--line);background:var(--w);border-radius:8px;padding:6px 4px 8px;display:grid;justify-items:center;gap:0;font-size:12px;line-height:1.2;text-align:center}
+.it img{width:48px;height:48px}
+.it b{position:absolute;top:4px;right:5px;min-width:20px;height:20px;border-radius:10px;background:var(--tape);color:var(--g);font-size:12px;line-height:20px}
+.cell{transition:opacity .25s}
+.fly{position:absolute;z-index:5;width:26px;height:26px;pointer-events:none}
+/* 7 — план */
+.plan svg{width:100%;height:auto;display:block}
+.room{cursor:pointer;transition:fill .2s}
+.rlab{font:600 13px Onest,sans-serif;pointer-events:none}
+.rsub{font:500 11px Onest,sans-serif;fill:#5B6672;pointer-events:none}
+.legend{display:flex;justify-content:space-between;align-items:end;background:var(--w);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.legend b{font:500 28px/1 Unbounded,sans-serif;letter-spacing:-.03em}
+.note{max-width:960px;margin:0 auto;padding-bottom:40px;color:var(--muted);font-size:14px}
+@media (max-width:980px){.row{grid-template-columns:minmax(0,1fr);max-width:420px}.col{display:none}.col.on{display:grid}.tabs{display:flex}.phone{height:min(720px,calc(100svh - 160px));min-height:600px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<header class="top band">
+  <h1>Расчёт переезда: ещё четыре подхода</h1>
+  <p>Совсем другие механики, чем в первом круге. Тоже рабочие и с ценами по нашей формуле. Попробуйте и напишите номер — можно смешать с вариантами 1–3.</p>
+  <div class="tabs"><button data-tab="0" aria-pressed="true">4 · Одна фраза</button><button data-tab="1" aria-pressed="false">5 · Три цены</button><button data-tab="2" aria-pressed="false">6 · Загрузи бус</button><button data-tab="3" aria-pressed="false">7 · План квартиры</button></div>
+</header>
+
+<main class="row band">
+  <section class="col on" data-col="0">
+    <h2>4. Одна фраза</h2>
+    <p class="like">Весь заказ — одно предложение. Нажали на подчёркнутое слово — выбрали другое</p>
+    <div class="phone"><div class="scr" id="D"></div></div>
+    <ul class="pros"><li>Читается как обычная речь, без формы и полей</li><li>Всё видно сразу, цена под фразой</li><li class="m">Список вещей — только «как обычно в такой квартире»</li></ul>
+  </section>
+  <section class="col" data-col="1">
+    <h2>5. Три цены сразу</h2>
+    <p class="like">Ответили на 3 вопроса — и видите цены всех пакетов рядом, как при выборе тарифа</p>
+    <div class="phone"><div class="scr" id="E"></div></div>
+    <ul class="pros"><li>Клиент сам видит разницу и выбирает выгодное</li><li>Честно и прозрачно: что входит, что нет</li><li class="m">На маленьком экране — длинная прокрутка</li></ul>
+  </section>
+  <section class="col" data-col="2">
+    <h2>6. Загрузи бус</h2>
+    <p class="like">Нажимаете на вещи — они летят в бус, бус заполняется, цена растёт</p>
+    <div class="phone"><div class="scr" id="F"></div></div>
+    <ul class="pros"><li>Наглядно и запоминается — «фишка» MELBUS</li><li>Сразу видно, сколько бусов нужно</li><li class="m">Дольше, если вещей много (есть «как 2 комнаты»)</li></ul>
+  </section>
+  <section class="col" data-col="3">
+    <h2>7. План квартиры</h2>
+    <p class="like">Выбрали квартиру — видите план. Отмечаете комнаты, которые перевозим</p>
+    <div class="phone"><div class="scr" id="G"></div></div>
+    <ul class="pros"><li>Думать комнатами проще, чем вещами</li><li>Те же цвета, что на наклейках коробок</li><li class="m">Не подходит для «пары вещей» — для них отдельная кнопка</li></ul>
+  </section>
+</main>
+<p class="note band">Цифры — пример по Варшаве из нынешней формулы (цены ещё не утверждены); в вариантах 6 и 7 — примерные. После выбора перенесу на сайт на 4 языках, с адресами, этажами, видео и отправкой заявки.</p>
+
+<script>
+{
+const $ = (s, r = document) => r.querySelector(s);
+const fmt = (n) => new Intl.NumberFormat('ru-RU').format(n).replace(/ /g, ' ') + ' zł';
+const r10 = (n) => Math.round(n / 10) * 10;
+const logo = '<img src="logo.svg" alt="MELBUS">';
+const ic = (n, w = 48) => `<img src="icons/${n}.webp" alt="" width="${w}" height="${w}">`;
+// формула сайта (move.ts): цены квартир [Перевозка, Под ключ], надбавка за этаж без лифта, часы буса с водителем
+const SZ = [
+  { t: 'кавалерку', n: 'Кавалерка', p: [1190, 2390], fl: 25, h: 3 },
+  { t: '2-комнатную квартиру', n: '2 комнаты', p: [1790, 3890], fl: 50, h: 4 },
+  { t: '3-комнатную квартиру', n: '3 комнаты', p: [2490, 5890], fl: 75, h: 5 },
+  { t: 'дом', n: 'Дом', p: [3690, 9690], fl: 125, h: 7 },
+];
+const FLOOR = [['с лифтом', 0], ['2 этаж без лифта', 2], ['4 этаж без лифта', 4]];
+const WHEN = [['в середине месяца, вт–чт', -0.1], ['в выходные', 0], ['в конце месяца', 0.1]];
+const PL = ['Мокотув', 'Воля', 'Бемово', 'Урсынов', 'Прага', 'Пясечно'];
+
+/* ---------- 4. Одна фраза ---------- */
+const D = { pk: 0, sz: 1, from: 0, fl: 0, to: 2, wh: 0, open: '' };
+const DPK = [['перевезти', 'вещи упакую сам'], ['перевезти под ключ', 'всё упакуете вы'], ['взять бус с водителем', 'грузим сами']];
+const priceD = () => { if (D.pk === 2) return 150 * SZ[D.sz].h; const z = SZ[D.sz]; return r10((z.p[D.pk] + FLOOR[D.fl][1] * z.fl) * (1 + WHEN[D.wh][1])); };
+const OPT = { pk: [DPK.map((x) => `${x[0]} — ${x[1]}`), 'Что нужно'], sz: [SZ.map((z) => z.t), 'Что перевозим'], from: [PL, 'Откуда'], fl: [FLOOR.map((f) => f[0]), 'Этаж и лифт'], to: [PL, 'Куда'], wh: [WHEN.map((w) => w[0] + (w[1] ? (w[1] < 0 ? ' · −10 %' : ' · +10 %') : '')), 'Когда'] };
+function drawD() {
+  const tok = (k, txt) => `<button class="tok" data-k="${k}" aria-expanded="${D.open === k}">${txt}</button>`;
+  $('#D').innerHTML = `<div class="bar">${logo}<small>Расчёт за 10 секунд</small></div>
+  <div class="body"><p class="hint">Нажмите на подчёркнутое, чтобы изменить</p>
+    <p class="phrase">Мне нужно ${tok('pk', DPK[D.pk][0])} ${tok('sz', SZ[D.sz].t)} из ${tok('from', PL[D.from])}, ${tok('fl', FLOOR[D.fl][0])}, в ${tok('to', PL[D.to])} ${tok('wh', WHEN[D.wh][0])}.</p>
+    <div class="pbox"><small>${D.pk === 2 ? `≈ ${SZ[D.sz].h} ч × 150 zł` : 'Фиксированная цена'}</small><span class="big">${fmt(priceD())}</span><small>${D.pk === 2 ? 'платите за фактическое время' : 'не изменится в день переезда'}</small></div>
+    <button class="cta">Получить оферту</button><p class="hint">Есть пианино или что-то особенное? Напишете на следующем шаге.</p></div>
+  ${D.open ? `<div class="sheet"><p>${OPT[D.open][1]}</p>${OPT[D.open][0].map((o, i) => `<button class="chip" data-o="${i}" aria-pressed="${D[D.open] === i}">${o}</button>`).join('')}</div>` : ''}`;
+}
+$('#D').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-k]'), o = e.target.closest('[data-o]');
+  if (t) D.open = D.open === t.dataset.k ? '' : t.dataset.k;
+  else if (o) { D[D.open] = +o.dataset.o; D.open = ''; }
+  else if (!e.target.closest('.sheet')) D.open = '';
+  drawD();
+});
+
+/* ---------- 5. Три цены сразу ---------- */
+const E = { sz: 1, fl: 0, wh: 0, pick: -1 };
+function drawE() {
+  const z = SZ[E.sz], k = 1 + WHEN[E.wh][1], f = FLOOR[E.fl][1] * z.fl;
+  const P = [
+    { ic: 'wheel', t: 'Бус с водителем', p: `≈ ${fmt(150 * z.h)}`, s: `≈ ${z.h} ч × 150 zł, грузите сами`, inc: [['Бус и водитель', 1], ['Носим и грузим', 0], ['Упаковка', 0], ['Разборка мебели', 0]] },
+    { ic: 'boxes', t: 'Перевозка', p: fmt(r10((z.p[0] + f) * k)), s: 'фиксированная цена', inc: [['Бус и водитель', 1], ['Носим и грузим', 1], ['Упаковка', 0], ['Разборка мебели', 0]] },
+    { ic: 'keys', t: 'Под ключ', p: fmt(r10((z.p[1] + f) * k)), s: 'фиксированная цена', inc: [['Бус и водитель', 1], ['Носим и грузим', 1], ['Наши коробки и упаковка', 1], ['Разборка и сборка мебели', 1]], best: 1 },
+  ];
+  const ch = (arr, key) => `<div class="chips">${arr.map((x, i) => `<button class="chip" data-e="${key}" data-v="${i}" aria-pressed="${E[key] === i}">${x}</button>`).join('')}</div>`;
+  $('#E').innerHTML = `<div class="bar">${logo}<small>3 вопроса — 3 цены</small></div><div class="body">
+    <div><p class="hint" style="margin-bottom:6px">1. Что перевозим?</p>${ch(SZ.map((s) => s.n), 'sz')}</div>
+    <div><p class="hint" style="margin-bottom:6px">2. Этаж</p>${ch(FLOOR.map((s) => s[0]), 'fl')}</div>
+    <div><p class="hint" style="margin-bottom:6px">3. Когда</p>${ch(['середина месяца −10 %', 'выходные', 'конец месяца +10 %'], 'wh')}</div>
+    <p class="q">Ваши цены</p>
+    ${P.map((x, i) => `<div class="pk ${x.best ? 'best' : ''}">${x.best ? '<span class="tag">Вам ничего не нужно делать</span>' : ''}<header>${ic(x.ic, 46)}<div><h3>${x.t}</h3><span class="hint">${x.s}</span></div></header><div class="p">${x.p}</div>
+      <ul>${x.inc.map((y) => `<li class="${y[1] ? '' : 'no'}">${y[0]}</li>`).join('')}</ul><button class="pick" data-e="pick" data-v="${i}">${E.pick === i ? '✓ Выбрано — дальше адреса' : 'Выбрать'}</button></div>`).join('')}
+  </div>`;
+}
+$('#E').addEventListener('click', (e) => { const b = e.target.closest('[data-e]'); if (!b) return; E[b.dataset.e] = +b.dataset.v; const y = $('#E .body').scrollTop; drawE(); $('#E .body').scrollTop = y; });
+
+/* ---------- 6. Загрузи бус ---------- */
+const ITEMS = [['bed2', 'Кровать', 1.4, 75, 225], ['sofa', 'Диван', 1.5, 67, 67], ['wardM', 'Шкаф', 1.6, 100, 633], ['fridge', 'Холодильник', 0.9, 67, 67], ['washer', 'Стиралка', 0.4, 67, 67], ['dtable', 'Стол', 0.6, 25, 65], ['chair', 'Стул', 0.15, 8, 8], ['tv', 'Телевизор', 0.35, 42, 42], ['dresser', 'Комод', 0.6, 42, 42], ['desk', 'Письм. стол', 0.5, 25, 125], ['armch', 'Кресло', 0.6, 25, 25], ['shelf', 'Стеллаж', 0.8, 42, 142], ['bike', 'Велосипед', 0.5, 13, 13], ['plant', 'Цветок', 0.3, 10, 10], ['box', 'Коробка ×10', 1, 67, 313]];
+const F = { lv: 0, n: {} };
+const CAP = 13, CELLS = 40;
+const volF = () => ITEMS.reduce((a, x) => a + (F.n[x[0]] || 0) * x[2], 0);
+const priceF = () => { const s = ITEMS.reduce((a, x) => a + (F.n[x[0]] || 0) * x[3 + F.lv], 0); return s ? r10((490 + s * [1.2, 0.94][F.lv]) * (1 + Math.max(0, Math.ceil(volF() / CAP) - 1) * 0.12)) : 0; };   // подогнано под формулу: «как 2 комнаты» ≈ 1 790 / 3 890
+const vanSvg = (fill) => `<svg viewBox="0 0 340 130" aria-hidden="true"><path d="M8 102V28q0-8 8-8h196q10 0 16 6l44 44q4 4 12 5l34 9q14 4 14 16v2H8z" fill="#F4F6F8" stroke="#8F9AA7"/><path d="M8 96h322v8H8z" fill="#14DCD5"/><path d="M226 30l38 40h-38z" fill="#26323D"/>
+  <rect x="16" y="28" width="200" height="64" fill="#fff" stroke="#C7CFD7"/>${Array.from({ length: CELLS }, (_, i) => { const c = Math.floor(i / 4), r = 3 - (i % 4); return `<rect class="cell" x="${18 + c * 19.6}" y="${30 + r * 15.4}" width="18" height="14" rx="2" fill="#14DCD5" opacity="${i < fill ? 1 : 0.07}"/>`; }).join('')}
+  <circle cx="64" cy="108" r="17" fill="#10161D"/><circle cx="64" cy="108" r="8" fill="#8F9AA7"/><circle cx="278" cy="108" r="17" fill="#10161D"/><circle cx="278" cy="108" r="8" fill="#8F9AA7"/></svg>`;
+function drawF(keepScroll) {
+  const v = volF(), buses = Math.max(1, Math.ceil(v / CAP)), fill = Math.round(Math.min(1, v / CAP) * CELLS), p = priceF(), y = $('#F .body')?.scrollTop || 0;
+  $('#F').innerHTML = `<div class="bar">${logo}<small>Загрузите бус</small></div>
+  <div class="van">${vanSvg(v ? fill : 0)}<div class="vline"><div><small>${v ? `${buses > 1 ? buses + ' буса · ' : ''}${v.toFixed(1).replace('.', ',')} м³ из ${CAP * buses}` : 'Бус пустой'}</small><br><b>${p ? fmt(p) : '—'}</b></div><small>${F.lv ? 'под ключ' : 'перевозка'}</small></div></div>
+  <div class="body"><div class="seg"><button data-l="0" aria-pressed="${F.lv === 0}">Пакую сам</button><button data-l="1" aria-pressed="${F.lv === 1}">Пакуете вы</button></div>
+    <div class="chips"><span class="hint">Быстро:</span><button class="chip" data-pre="1">Как кавалерка</button><button class="chip" data-pre="2">Как 2 комнаты</button><button class="chip" data-pre="0">Очистить</button></div>
+    <div class="grid">${ITEMS.map((x) => `<button class="it" data-i="${x[0]}">${ic(x[0] === 'box' ? 'box' : x[0])}${x[1]}${F.n[x[0]] ? `<b>${F.n[x[0]]}</b>` : ''}</button>`).join('')}</div>
+    <button class="cta">Получить оферту</button></div>`;
+  if (keepScroll) $('#F .body').scrollTop = y;
+}
+$('#F').addEventListener('click', (e) => {
+  const it = e.target.closest('[data-i]'), lv = e.target.closest('[data-l]'), pre = e.target.closest('[data-pre]');
+  if (lv) F.lv = +lv.dataset.l;
+  if (pre) F.n = { 0: {}, 1: { bed2: 1, wardM: 1, dresser: 1, armch: 1, tv: 1, dtable: 1, chair: 2, fridge: 1, washer: 1, plant: 1, box: 2 }, 2: { bed2: 1, wardM: 2, dresser: 1, sofa: 1, armch: 1, tv: 1, dtable: 1, chair: 4, fridge: 1, washer: 1, plant: 2, box: 4 } }[pre.dataset.pre];
+  if (it) {
+    const k = it.dataset.i; F.n[k] = (F.n[k] || 0) + 1;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const scr = $('#F'), a = it.getBoundingClientRect(), b = scr.querySelector('.van svg').getBoundingClientRect(), o = scr.getBoundingClientRect();
+      const f = document.createElement('img'); f.src = 'icons/box.webp'; f.className = 'fly'; scr.append(f);
+      f.animate([{ transform: `translate(${a.left - o.left + a.width / 2 - 13}px,${a.top - o.top + 10}px)` }, { transform: `translate(${b.left - o.left + b.width * 0.35}px,${b.top - o.top + b.height * 0.4}px) scale(.6)`, opacity: 0.4 }], { duration: 520, easing: 'cubic-bezier(.3,.6,.35,1)' }).onfinish = () => f.remove();
+    }
+  }
+  if (it || lv || pre) drawF(true);
+});
+
+/* ---------- 7. План квартиры ---------- */
+const RC = { kit: ['Кухня', '#F28A1D'], liv: ['Гостиная', '#16A34A'], bed: ['Спальня', '#2563EB'], kid: ['Детская', '#EAB308'], hall: ['Прихожая', '#DC2626'], room: ['Комната', '#16A34A'] };
+const PLANS = [
+  { n: 'Кавалерка', rooms: [['room', 10, 10, 200, 170, [600, 1650], 'кровать, шкаф, стол'], ['kit', 210, 10, 120, 100, [0, 0], 'входит в комнату'], ['hall', 210, 110, 120, 70, [100, 250], 'обувь, вешалка']] },
+  { n: '2 комнаты', rooms: [['liv', 10, 10, 180, 120, [450, 1100], 'диван, ТВ, стенка'], ['bed', 190, 10, 140, 120, [400, 1050], 'кровать, шкаф'], ['kit', 10, 130, 180, 80, [350, 1000], 'холодильник, посуда'], ['hall', 190, 130, 140, 80, [100, 250], 'обувь, вешалка']] },
+  { n: '3 комнаты', rooms: [['liv', 10, 10, 160, 120, [450, 1100], 'диван, ТВ, стенка'], ['bed', 170, 10, 160, 120, [400, 1050], 'кровать, шкаф'], ['kid', 10, 130, 120, 80, [700, 2000], 'кровать, стол, игрушки'], ['kit', 130, 130, 120, 80, [350, 1000], 'холодильник, посуда'], ['hall', 250, 130, 80, 80, [100, 250], 'обувь']] },
+];
+const G = { pl: 1, lv: 0, off: {} };
+const priceG = () => { const on = PLANS[G.pl].rooms.filter((r) => !G.off[r[0]]); return on.length ? r10(490 + on.reduce((a, r) => a + r[5][G.lv], 0)) : 0; };
+function drawG() {
+  const P = PLANS[G.pl], p = priceG();
+  $('#G').innerHTML = `<div class="bar">${logo}<small>Отметьте комнаты</small></div><div class="body">
+    <div class="chips">${PLANS.map((x, i) => `<button class="chip" data-p="${i}" aria-pressed="${G.pl === i}">${x.n}</button>`).join('')}</div>
+    <div class="plan"><svg viewBox="0 0 340 220" role="group" aria-label="План квартиры"><rect x="6" y="6" width="328" height="208" fill="none" stroke="#10161D" stroke-width="4"/>
+      ${P.rooms.map(([k, x, y, w, h, , sub]) => { const off = G.off[k], c = RC[k][1]; return `<g data-r="${k}"><rect class="room" x="${x}" y="${y}" width="${w}" height="${h}" fill="${off ? '#fff' : c + '22'}" stroke="#10161D" stroke-width="2"/><rect x="${x + 2}" y="${y + 2}" width="6" height="${h - 4}" fill="${off ? '#DCE1E7' : c}"/>
+        <text class="rlab" x="${x + 16}" y="${y + 24}" fill="${off ? '#8F9AA7' : '#10161D'}">${off ? '✕ ' : ''}${RC[k][0]}</text><text class="rsub" x="${x + 16}" y="${y + 42}">${off ? 'не везём' : sub}</text></g>`; }).join('')}</svg></div>
+    <p class="hint">Нажмите на комнату, если из неё ничего не везём. Цвета — как на наклейках наших коробок.</p>
+    <div class="seg"><button data-gl="0" aria-pressed="${G.lv === 0}">Пакую сам</button><button data-gl="1" aria-pressed="${G.lv === 1}">Пакуете вы</button></div>
+    <div class="legend"><div><span class="hint">${P.rooms.filter((r) => !G.off[r[0]]).length} из ${P.rooms.length} комнат</span><br><b>${p ? fmt(p) : '—'}</b></div><span class="hint">фиксированная<br>цена</span></div>
+    <button class="cta">Получить оферту</button><button class="chip" style="justify-self:center">Нужно перевезти пару вещей</button></div>`;
+}
+$('#G').addEventListener('click', (e) => {
+  const r = e.target.closest('[data-r]'), p = e.target.closest('[data-p]'), l = e.target.closest('[data-gl]');
+  if (r) G.off[r.dataset.r] = !G.off[r.dataset.r];
+  if (p) { G.pl = +p.dataset.p; G.off = {}; }
+  if (l) G.lv = +l.dataset.gl;
+  if (r || p || l) drawG();
+});
+
+document.querySelector('.tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  document.querySelectorAll('[data-col]').forEach((c) => c.classList.toggle('on', c.dataset.col === b.dataset.tab));
+});
+drawD(); drawE(); drawF(); drawG();
+}
+</script>
