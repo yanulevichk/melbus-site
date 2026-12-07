@@ -3,7 +3,7 @@
  * Форма «Что у вас дома» в браузере: вещи и размеры, адреса, коробки, допы, дата, табло с барабанами, бус с коробками,
  * отправка заявки (/api/quote, видео — /api/upload/*). Надписи приходят из MoveForm.astro (JSON, нужный язык).
  */
-import { LEVELS, ROOMS, P, ITEMS, ITEM, EXTRAS, PRESETS, PLACE, KM_FREE, KM_RATE, HOURLY, HOURLY2, EXAMPLE, BOX_MAT, CAP, calc, route, routeOk, specOf, asmOn, money } from '../data/move';
+import { LEVELS, ROOMS, P, ITEMS, ITEM, EXTRAS, PRESETS, PLACE, KM_FREE, KM_RATE, HOURLY, HOURLY2, EXAMPLE, BOX_MAT, CAP, calc as calcRaw, route, routeOk, specOf, asmOn, money } from '../data/move';
 
 const ICO = {
   list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>',
@@ -111,8 +111,12 @@ export function initMoveForm() {
   // 07.12.2026 (владелец): форма открывается ПУСТОЙ — ни пакета, ни вещей, ни адресов, ни цены. Пример с главной
   // (?size=…) по-прежнему заполняет вещи и адреса EXAMPLE, чтобы цифра совпала с прайс-листом.
   const blank = () => ({ place: '', floor: 0, lift: false, door: 0, house: 0 });
-  const S = { mode: 'list', level: 0, hours: 2, from: blank(), to: blank(), pay: 'fixed', asmAll: false,
+  const S = { mode: 'list', level: 0, size: '', cat: false, hours: 2, from: blank(), to: blank(), pay: 'fixed', asmAll: false,
     list: [], boxes: 0, extras: {}, unpack: false, ahead: false, kitchen: false, preset: '', room: 'pop', q: '', date: '', dateK: 0, dateLabel: '' };
+  // пока адреса не введены, считаем по примеру сайта (Мокотув → Бемово) — цена «от» совпадает с прайс-листом на главной
+  const exEnd = (e, place) => (e.place ? e : { ...e, place });
+  const calc = (st, lvl) => calcRaw({ ...st, from: exEnd(st.from, EXAMPLE.from), to: exEnd(st.to, EXAMPLE.to) }, lvl);
+  const presetList = (k) => PRESETS[k].items.map(([id, n, sel]) => ({ id, n, sel: { ...ITEM[id].def, ...(sel || {}) }, cond: 'ok' }));
   let uid = 0;
   const T0 = Date.now();
   function applyPreset(k) {
@@ -123,11 +127,7 @@ export function initMoveForm() {
   // ссылки с других страниц: ?size=0..4&pkg=0..2 (страница цен, главная), ?lvl=1..3, ?from= / ?to= (страницы районов), ?mode=video
   const qs = new URLSearchParams(location.search);
   const sizeK = ['studio', 'two', 'three', 'house', 'three'][Number(qs.get('size'))];
-  if (qs.has('size') && sizeK) {
-    applyPreset(sizeK);
-    S.from = { place: EXAMPLE.from, floor: EXAMPLE.floor, lift: true, door: 0, house: 0 };
-    S.to = { place: EXAMPLE.to, floor: EXAMPLE.floor, lift: true, door: 0, house: 0 };
-  }
+  if (qs.has('size') && sizeK) { applyPreset(sizeK); S.size = sizeK; }
   const pkgQ = qs.get('pkg');                       // старые ссылки: 0 Перевозка, 1 Стандарт, 2 Под ключ
   if (pkgQ === '0' || pkgQ === '1') S.level = 2;
   if (pkgQ === '1') S.asmAll = true;
@@ -135,7 +135,7 @@ export function initMoveForm() {
   if (lvlQ >= 1 && lvlQ <= 3) S.level = lvlQ;
   for (const k of ['from', 'to']) { const v = qs.get(k); if (v && PLACE[v]) S[k].place = v; }
   if (S.from.place && S.from.place === S.to.place) S.to.place = S.from.place === 'Warszawa, Śródmieście' ? 'Warszawa, Mokotów' : 'Warszawa, Śródmieście';
-  if (qs.get('mode') === 'video') S.mode = 'video';
+  if (qs.get('mode') === 'video') { S.mode = 'video'; S.size = 'video'; }
   // ?s= — весь расчёт клиента (ссылка менеджеру из Telegram): уровень, оплата, адреса, вещи, коробки, допы
   try {
     const m = qs.get('s') ? JSON.parse(qs.get('s')) : null;
@@ -146,7 +146,7 @@ export function initMoveForm() {
       if (m.mode === 'video' || m.mode === 'list') S.mode = m.mode;
       if (m.extras && typeof m.extras === 'object') S.extras = { ...m.extras };
       for (const k of ['from', 'to']) if (m[k] && typeof m[k] === 'object') S[k] = { ...S[k], ...m[k] };
-      if (Array.isArray(m.list)) { S.list = m.list.filter((e) => e && ITEM[e.id]).map((e) => ({ u: ++uid, id: e.id, n: e.n || 1, sel: { ...ITEM[e.id].def, ...(e.sel || {}) }, asm: e.asm, cond: e.cond || 'ok' })); S.preset = ''; }
+      if (Array.isArray(m.list)) { S.list = m.list.filter((e) => e && ITEM[e.id]).map((e) => ({ u: ++uid, id: e.id, n: e.n || 1, sel: { ...ITEM[e.id].def, ...(e.sel || {}) }, asm: e.asm, cond: e.cond || 'ok' })); S.preset = ''; S.size = S.mode === 'video' ? 'video' : 'few'; }
     }
   } catch { /* битая ссылка — открываем обычный пример */ }
   const TEAM = qs.get('team') === '1';
@@ -267,7 +267,20 @@ export function initMoveForm() {
   root.querySelectorAll('[data-addr]').forEach((inp) => inp.addEventListener('input', () => { S[inp.dataset.addr].place = inp.value.trim(); render(); }));
 
   // ===== шаг 3: вещи =====
-  $('presets').insertAdjacentHTML('beforeend', Object.keys(PRESETS).filter((k) => k !== 'empty').map((k) => `<button type="button" class="chip" data-act="preset" data-v="${k}">${I.presets[k]}</button>`).join(''));
+  // ===== шаг «Что перевозим?»: размер жилья → готовый список вещей и коробок =====
+  const SIZES = [['studio', 'bed1'], ['two', 'sofa'], ['three', 'dtable'], ['house', 'house'], ['few', 'armch'], ['video', 'phone']];
+  $('sizes').innerHTML = SIZES.map(([k, icon]) => `<button type="button" class="size" role="radio" data-act="size" data-v="${k}">${pic(icon, 'pic size__pic')}<span class="size__t">${k === 'few' ? T.sizeFew : k === 'video' ? T.sizeVideo : I.presets[k]}</span><span class="size__d" data-sd="${k}"></span><span class="size__p" data-sp="${k}"></span></button>`).join('');
+  function renderSizes() {
+    for (const [k] of SIZES) {
+      root.querySelector(`[data-act="size"][data-v="${k}"]`).setAttribute('aria-checked', String(S.size === k));
+      const d = root.querySelector(`[data-sd="${k}"]`), p = root.querySelector(`[data-sp="${k}"]`);
+      if (k === 'few') { d.textContent = T.sizeFewD; p.textContent = ''; continue; }
+      if (k === 'video') { d.textContent = T.sizeVideoD; p.textContent = T.sizeVideoP; continue; }
+      const list = presetList(k);
+      d.textContent = tr(T.sizeD, { n: list.reduce((a, e) => a + e.n, 0), b: PRESETS[k].boxes });
+      p.textContent = S.level > 1 ? tr(T.sizeFrom, { n: fmt(calc({ ...S, mode: 'list', list, boxes: PRESETS[k].boxes }).total) }) : '';
+    }
+  }
   // коробки: «примерно как» — те же количества, что у заготовок
   $('bQuick').insertAdjacentHTML('beforeend', ['studio', 'two', 'three', 'house'].map((k) => `<button type="button" class="chip" data-act="boxq" data-v="${PRESETS[k].boxes}">${I.presets[k]} · ${PRESETS[k].boxes}</button>`).join(''));
   function renderTabs() {
@@ -453,7 +466,7 @@ export function initMoveForm() {
     }
     $('bK').textContent = r.hourly ? T.kHourly : r.paidHourly ? T.kHourly2 : T.kPrice;
     drums($('bP'), r.empty ? null : r.total); $('bPtext').textContent = r.empty ? '' : zl(r.total);
-    $('bFix').textContent = r.hourly ? T.fixHourly : r.empty ? T.fixEmpty : r.paidHourly ? tr(T.fixHourly2, { rate: r.hourly2.rate, min: HOURLY2.min, fixed: zl(calc({ ...S, pay: 'fixed' }).total) }) : T.fix;
+    $('bFix').textContent = r.hourly ? T.fixHourly : r.empty ? (S.level > 1 && !S.size ? T.fixSize : T.fixEmpty) : r.paidHourly ? tr(T.fixHourly2, { rate: r.hourly2.rate, min: HOURLY2.min, fixed: zl(calc({ ...S, pay: 'fixed' }).total) }) : T.fix;
     $('van').hidden = !!r.hourly || !!r.empty;
     if (!r.hourly && !r.empty) {
       setFill(r.vol, r.buses);
@@ -471,18 +484,89 @@ export function initMoveForm() {
     return r;
   }
 
-  // ===== полоса шагов =====
+  // ===== шаги по одному (07.12.2026, владелец: «не видно всей этапности, в какой-то момент каша») =====
+  // Сверху всегда виден весь путь (1 Пакет · 2 Адреса · …), на экране — один шаг и кнопки «Назад / Далее».
+  // Менеджер (?team=1) видит все шаги сразу — ему так быстрее править.
+  const WIZ = !TEAM;
+  // «Бус с водителем»: пакет → часы → адреса → дата → контакты. Остальные: пакет → что перевозим → адреса → вещи (или видео)
+  // → коробки и услуги (одним экраном) → дата → контакты.
+  const flowIds = () => (S.level === 1 ? ['s-level', 's-items', 's-route', 's-date', 's-send']
+    : ['s-level', 's-size', 's-route', 's-items', 's-boxes', 's-date', 's-send']);
+  const members = (id) => (id === 's-boxes' ? (S.mode === 'video' ? ['s-extra'] : ['s-boxes', 's-extra']) : [id]);
+  const labelOf = (id) => (id === 's-items' && S.level === 1 ? T.sHours : id === 's-items' && S.mode === 'video' ? T.sVideo
+    : id === 's-boxes' && S.mode === 'video' ? T.sExtra : root.querySelector('#' + id).dataset.short);
   let curStep = 's-level';
-  function renderProg() {
-    const secs = [...root.querySelectorAll('section.step')].filter((s) => !s.hidden);
-    const idx = Math.max(0, secs.findIndex((s) => s.id === curStep));
-    $('progN').textContent = (idx + 1) + '/' + secs.length;
-    $('progCur').textContent = secs[idx]?.dataset.short || '';
-    $('progBar').style.setProperty('--p', ((idx + 1) / secs.length).toFixed(3));
-    $('progList').innerHTML = secs.map((s, i) => `<li><button type="button" data-act="jump" data-v="${s.id}" class="${i < idx ? 'done' : ''}"${i === idx ? ' aria-current="step"' : ''}>${s.dataset.short}</button></li>`).join('');
+  const seen = new Set(['s-level']);
+  if (WIZ) root.querySelectorAll('section.step').forEach((sec) => sec.insertAdjacentHTML('beforeend',
+    `<div class="wnav"><p class="wnav__err" role="alert" hidden></p><div class="wnav__btns"><button type="button" class="mbtn wnav__back" data-act="prev">${T.back}</button><button type="button" class="mbtn mbtn--dark wnav__next" data-act="next"></button></div></div>`));
+  function need(id) {
+    if (id === 's-level' && !S.level) return T.needLevel;
+    if (id === 's-size' && !S.size) return T.needSize;
+    if (id === 's-route' && (!S.from.place || !S.to.place)) return T.needAddr;
+    if (id === 's-items' && S.level !== 1 && S.mode !== 'video' && !S.list.length) return T.needItems;
+    return '';
   }
-  const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { curStep = e.target.id; renderProg(); } }, { rootMargin: '-35% 0px -60% 0px' });
-  root.querySelectorAll('section.step').forEach((s) => io.observe(s));
+  function applyFlow() {
+    const fl = flowIds();
+    if (!fl.includes(curStep)) curStep = 's-level';
+    const vis = new Set(WIZ ? members(curStep) : fl.flatMap(members));
+    root.querySelectorAll('section.step').forEach((sec) => { sec.hidden = !vis.has(sec.id); const n = sec.querySelector('.wnav'); if (n) n.hidden = true; });
+    fl.forEach((id, i) => members(id).forEach((m, k, ms) => {
+      const sec = root.querySelector('#' + m), h = sec.querySelector('.step__head h2');
+      if (h) h.dataset.n = k === 0 ? String(i + 1).padStart(2, '0') : '';
+      const nav = sec.querySelector('.wnav');
+      if (!nav || k !== ms.length - 1) return;
+      nav.hidden = false;
+      nav.querySelector('.wnav__back').hidden = i === 0;
+      const nx = nav.querySelector('.wnav__next');
+      nx.hidden = i === fl.length - 1;
+      if (i < fl.length - 1) nx.textContent = tr(T.nextTo, { x: labelOf(fl[i + 1]) });
+    }));
+  }
+  // пришли по ссылке с готовым выбором (?lvl=…&size=…) — начинаем с первого незаполненного шага
+  if (WIZ) for (const id of flowIds()) { curStep = id; seen.add(id); if (need(id) || id === 's-route') break; }
+  function renderProg() {
+    const fl = flowIds(), idx = Math.max(0, fl.indexOf(curStep));
+    const far = WIZ ? Math.max(0, ...fl.map((id, i) => (seen.has(id) ? i : 0))) : fl.length - 1;
+    $('progN').textContent = tr(T.stepOf, { n: idx + 1, m: fl.length });
+    $('progCur').textContent = labelOf(fl[idx]);
+    $('progBar').style.setProperty('--p', ((idx + 1) / fl.length).toFixed(3));
+    $('progList').innerHTML = fl.map((id, i) => `<li><button type="button" data-act="jump" data-v="${id}" class="${i < idx ? 'done' : ''}"${i === idx ? ' aria-current="step"' : ''}${i > far ? ' disabled' : ''}><span class="prog__i">${i + 1}</span><span class="prog__t">${labelOf(id)}</span></button></li>`).join('');
+    const c = $('progList').querySelector('[aria-current]');
+    if (c) $('progList').scrollLeft = c.offsetLeft - $('progList').clientWidth / 2 + c.offsetWidth / 2;
+  }
+  function setStep(id) {
+    curStep = id; seen.add(id);
+    render();
+    if (!WIZ) { go(root.querySelector('#' + id)); return; }
+    // к началу шага: под шапкой и полосой шагов (отступ считаем с видимой шапкой — она может спрятаться во время прокрутки)
+    const off = (hdr ? hdr.offsetHeight : 0) + root.querySelector('.prog').offsetHeight + 4;
+    const top = Math.max(0, root.querySelector('.layout').getBoundingClientRect().top + scrollY - off);
+    const L = window.__lenis;
+    if (L && !reduce.matches) L.scrollTo(top, { duration: 0.6 }); else window.scrollTo({ top, behavior: smooth() });
+    const h = root.querySelector(`#${id} .step__head h2`);
+    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  }
+  if (!WIZ) {   // менеджер: все шаги на одной странице, текущий — по прокрутке
+    const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { curStep = e.target.id; renderProg(); } }, { rootMargin: '-35% 0px -60% 0px' });
+    root.querySelectorAll('section.step').forEach((x) => io.observe(x));
+  }
+
+  // ===== сводка на шаге «Контакты»: всё выбранное одним взглядом, у каждой строки — «изменить» =====
+  function renderSum(r) {
+    if (!WIZ) { $('sum').hidden = true; return; }
+    const row = (k, v, id) => `<li><span class="sum__k">${k}</span><span class="sum__v">${esc(v)}</span>${id ? `<button type="button" class="linkbtn" data-act="jump" data-v="${id}">${T.sumEdit}</button>` : ''}</li>`;
+    const what = S.level === 1 ? tr(T.sumHours, { n: S.hours }) : S.mode === 'video' ? T.sizeVideo
+      : `${S.size === 'few' || !PRESETS[S.size] ? T.sizeFew : I.presets[S.size]} · ${pl(totalItems(), 'things')}`;
+    const price = !S.level ? '—' : !routeOk(S) ? T.offZoneK : S.mode === 'video' && S.level !== 1 ? T.byVideo : r && !r.empty ? zl(r.total) : '—';
+    $('sum').innerHTML = [
+      row(T.sumPkg, S.level ? I.levels[S.level - 1].t : '—', 's-level'),
+      row(T.sumWhat, what, S.level === 1 ? 's-items' : S.mode === 'video' ? 's-size' : 's-items'),
+      row(T.sumRoute, `${S.from.place || '—'} → ${S.to.place || '—'}`, 's-route'),
+      row(T.sumDate, S.dateLabel || T.sumDateAny, 's-date'),
+      row(T.sumPrice, price, ''),
+    ].join('');
+  }
 
   // ===== общая отрисовка =====
   let last = null;
@@ -511,12 +595,20 @@ export function initMoveForm() {
       : `<p class="route__sub">${T.routeNone}</p>`;
     if (!routeOk(S)) $('route').insertAdjacentHTML('beforeend', `<div class="route__off" role="status"><b>${T.offZoneT}</b><span>${T.offZoneD}</span></div>`);
     const l1 = S.level === 1, video = S.mode === 'video';
-    $('mode2').hidden = l1;
+    $('mode2').hidden = l1 || WIZ;
     $('itemsHours').hidden = !l1;
     $('itemsList').hidden = l1 || video;
     $('itemsVideo').hidden = l1 || !video;
     $('hItems').textContent = l1 ? T.hHours : video ? T.hVideo : T.hItems;
-    $('subItems').textContent = l1 ? T.subHours : video ? T.subVideo : T.subItems;
+    $('subItems').textContent = l1 ? T.subHours : video ? T.subVideo : PRESETS[S.size] && S.size !== 'empty' ? tr(T.subItemsP, { x: I.presets[S.size] }) : T.subItems;
+    // список — сверху (его только поправить), каталог вещей — по кнопке; пустой список — каталог сразу
+    const hasList = S.list.length > 0;
+    $('mylist').hidden = !hasList;
+    $('cat').hidden = hasList && !S.cat;
+    $('catBtn').hidden = !hasList;
+    $('catBtn').textContent = S.cat ? T.hideCat : T.addItem;
+    $('catBtn').setAttribute('aria-expanded', String(!$('cat').hidden));
+    renderSizes();
     $('hoursN').textContent = S.hours;
     root.querySelector('#s-boxes').hidden = l1 || video;
     root.querySelector('#s-extra').hidden = l1;
@@ -547,15 +639,13 @@ export function initMoveForm() {
     $('boxVol').textContent = m3(S.boxes * 0.1);
     $('bx').innerHTML = MINI.repeat(Math.ceil(S.boxes / 5));
     root.querySelectorAll('[data-act="preset"]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === S.preset)));
-    // пакет ещё не выбран — остальные шаги скрыты (выбор пакета меняет всё, что спрашиваем дальше)
-    if (!S.level) root.querySelectorAll('section.step:not(#s-level)').forEach((x) => { x.hidden = true; });
-    else root.querySelector('#s-send').hidden = false;
-    for (const id of ['s-route', 's-items', 's-date']) if (S.level) root.querySelector('#' + id).hidden = false;
+    applyFlow();
     root.querySelectorAll('.day').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === S.date)));
     if (full) { renderTabs(); renderGrid(); } else { renderTabs(); ITEMS.forEach((i) => updTile(i.id)); }
     EXTRAS.forEach((e) => updTile(e.id));
     renderBlist();
     last = renderBoard();
+    renderSum(last);
     renderProg();
     if (draft && sheet.open) renderSheet(lastFocus);
   }
@@ -582,12 +672,29 @@ export function initMoveForm() {
     lastFocus = inSheet ? { act: a, v, k: b.dataset.k } : null;
     switch (a) {
       case 'level': {
-        const first = !S.level;
-        S.level = +v; S.list.forEach((x) => delete x.asm);
+        S.level = +v; S.list.forEach((x) => delete x.asm); if (S.level === 1) S.mode = 'list';
+        root.querySelectorAll('.wnav__err').forEach((x) => { x.hidden = true; });
         render();
-        if (first) setTimeout(() => go(root.querySelector('#s-route')), 250);   // открылись остальные шаги — ведём к адресам
+        if (WIZ) setTimeout(() => setStep(flowIds()[1]), 320);   // выбрал — сразу следующий вопрос
         return;
       }
+      case 'size': {
+        S.size = v;
+        if (v === 'video') S.mode = 'video';
+        else { S.mode = 'list'; if (v === 'few') { S.list = []; S.boxes = 0; S.preset = ''; S.cat = true; } else { applyPreset(v); S.cat = false; } }
+        root.querySelectorAll('.wnav__err').forEach((x) => { x.hidden = true; });
+        render(true);
+        if (WIZ) setTimeout(() => setStep('s-route'), 320);
+        return;
+      }
+      case 'cat': S.cat = !S.cat; render(true); if (S.cat) $('q').focus({ preventScroll: true }); return;
+      case 'next': {
+        const fl = flowIds(), i = fl.indexOf(curStep), err = b.closest('.wnav').querySelector('.wnav__err'), msg = need(curStep);
+        err.textContent = msg; err.hidden = !msg;
+        if (!msg && i < fl.length - 1) setStep(fl[i + 1]);
+        return;
+      }
+      case 'prev': { const fl = flowIds(), i = fl.indexOf(curStep); if (i > 0) setStep(fl[i - 1]); return; }
       case 'floor': S[b.dataset.k].floor = Math.max(0, Math.min(20, S[b.dataset.k].floor + +b.dataset.d)); break;
       case 'lift': S[b.dataset.k].lift = !S[b.dataset.k].lift; break;
       case 'door': case 'house': S[b.dataset.k][a] = +v; break;
@@ -623,8 +730,8 @@ export function initMoveForm() {
       case 'asmAll': S.asmAll = !S.asmAll; S.list.forEach((x) => delete x.asm); break;
       case 'box': S.boxes = Math.max(0, Math.min(150, S.boxes + +b.dataset.d)); break;
       case 'date': if (S.date === v) { S.date = ''; S.dateK = 0; S.dateLabel = ''; } else { S.date = v; S.dateK = +b.dataset.k; S.dateLabel = b.dataset.l; } break;
-      case 'jump': go(root.querySelector('#' + v)); return;
-      case 'go-send': sheetBoard(false); go(root.querySelector('#s-send')); root.querySelector('[name="phone"]').focus({ preventScroll: true }); return;
+      case 'jump': setStep(v); return;
+      case 'go-send': sheetBoard(false); setStep('s-send'); root.querySelector('[name="phone"]').focus({ preventScroll: true }); return;
       case 'to-board': if (matchMedia('(max-width: 979px)').matches) sheetBoard(true); else { $('why').open = true; go($('board')); } return;
       case 'sheet-close': sheetBoard(false); return;
       case 'xall': xAll = !xAll; renderXall(); return;
