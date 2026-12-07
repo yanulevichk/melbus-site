@@ -430,3 +430,65 @@ body:has(.mf) .mbar { display: none }
 @media (prefers-reduced-motion: reduce) { .mf .layout .board, .mf .sheet-bg { transition: none } .mf .why[open] > :not(summary) { animation: none } }
 
 .mf .is-empty > small { display: none }
+
+/* ===== 07.12.2026 — пошаговый мастер (владелец: «не видно этапности, каша»; дизайнер: просто и понятно) ===== */
+/* номер шага — из data-n (шаги показываются по одному, счётчик CSS тут не подходит) */
+.mf .step__head h2::before { content: attr(data-n) }
+.mf .step__head h2[data-n=""]::before { display: none }
+/* первый экран: весь путь одним списком вместо двух роликов */
+.mf .hero__plan { align-self: center; background: rgba(255,255,255,.04); border: 1px solid var(--line-dark); border-radius: 6px; padding: 18px 20px }
+.mf .plan__h { margin: 0 0 10px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--steel) }
+.mf .plan { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: plan }
+.mf .plan li { counter-increment: plan; display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; padding: 7px 0; border-top: 1px solid var(--line-dark) }
+.mf .plan li:first-child { border-top: 0 }
+.mf .plan li::before { content: counter(plan); grid-row: span 2; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--tape); color: var(--tape); font: 500 12px/22px var(--text); text-align: center }
+.mf .plan b { font-weight: 500; color: #fff }
+.mf .plan span { font-size: 13.5px; color: var(--steel) }
+@media (max-width: 899px) { .mf .plan li { padding: 5px 0 } .mf .plan span { display: none } .mf .plan { grid-template-columns: 1fr 1fr; column-gap: 14px } .mf .plan li { border-top: 0; grid-template-columns: 24px minmax(0,1fr); align-items: center } .mf .plan li::before { grid-row: auto } }
+/* полоса шагов: весь путь виден всегда, на телефоне — номера, у текущего — название */
+.mf .prog ol { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; min-width: 0 }
+.mf .prog ol::-webkit-scrollbar { display: none }
+.mf .prog__cur { display: none }
+.mf .prog ol button { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; padding: 6px 8px }
+.mf .prog ol button:disabled { cursor: default; opacity: .45 }
+.mf .prog__i { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); font: 500 12px/20px var(--text); text-align: center; color: var(--muted); background: var(--white) }
+.mf .prog ol button.done .prog__i { background: var(--deep); border-color: var(--deep); color: #fff }
+.mf .prog ol button[aria-current="step"] .prog__i { background: var(--graphite); border-color: var(--graphite); color: var(--tape) }
+@media (max-width: 899px) { .mf .prog__n { display: none } .mf .prog ol button:not([aria-current]) .prog__t { display: none } .mf .prog ol button { padding: 6px 4px } }
+/* шаг «Что перевозим?» */
+.mf .sizes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+@media (min-width: 760px) { .mf .sizes { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+.mf .size { display: grid; gap: 4px; align-content: start; justify-items: start; text-align: left; padding: 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--white); cursor: pointer; transition: border-color .15s, background .2s }
+.mf .size:hover { border-color: var(--graphite) }
+.mf .size__pic { width: 64px; height: 64px; margin: -4px 0 4px -4px }
+.mf .size__t { font: 400 17px/1.2 var(--display); letter-spacing: -0.02em }
+.mf .size__d { font-size: 13.5px; color: var(--muted); line-height: 1.35 }
+.mf .size__p { font-size: 15px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums }
+.mf .size[aria-checked="true"] { background: var(--graphite); border-color: var(--graphite); color: #fff }
+.mf .size[aria-checked="true"] .size__d { color: var(--soft) }
+.mf .size[aria-checked="true"] .size__p { color: var(--tape) }
+/* список вещей сверху, каталог — по кнопке */
+.mf .mylist { background: var(--white); border: 1px solid var(--line); border-radius: 6px; padding: 6px 16px 10px }
+.mf .mylist__h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0 6px }
+.mf .mylist__h h3 { margin: 0; font: 400 17px var(--display); letter-spacing: -0.02em }
+.mf .mylist .blist { margin: 0 }
+.mf .addbtn { width: 100%; padding: 14px; border: 1px dashed var(--steel); border-radius: 6px; background: transparent; font: 500 16px var(--text); color: var(--ink); cursor: pointer }
+.mf .addbtn:hover, .mf .addbtn[aria-expanded="true"] { border-style: solid; border-color: var(--graphite) }
+.mf .cat { display: grid; gap: 14px }
+/* «Назад / Далее» в конце шага */
+.mf .wnav { display: grid; gap: 10px; margin-top: 8px; padding-top: 18px; border-top: 1px solid var(--line) }
+.mf .wnav__btns { display: flex; gap: 10px; align-items: center }
+.mf .wnav__next { flex: 1 1 auto; justify-content: center }
+.mf .wnav__back { flex: none }
+@media (min-width: 760px) { .mf .wnav__next { flex: 0 1 auto; margin-left: auto; min-width: 260px } }
+.mf .wnav__err { margin: 0; padding: 10px 12px; border-radius: 3px; background: #FFF4E5; color: #8A4B00; font-size: 14.5px; font-weight: 500 }
+/* сводка на шаге «Контакты» */
+.mf .sum { list-style: none; margin: 0; padding: 4px 16px; background: var(--white); border: 1px solid var(--line); border-radius: 6px; max-width: 640px }
+.mf .sum li { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line) }
+.mf .sum li:first-child { border-top: 0 }
+.mf .sum__k { font-size: 14px; color: var(--muted) }
+.mf .sum__v { font-weight: 500; overflow-wrap: anywhere }
+.mf .sum li:last-child .sum__v { font: 400 20px var(--display); letter-spacing: -0.02em }
+@media (max-width: 420px) { .mf .sum li { grid-template-columns: 1fr auto } .mf .sum__k { grid-column: 1 / -1 } }
+/* после «Далее» начало шага — сразу под шапкой и полосой шагов */
+.mf .layout { scroll-margin-top: calc(var(--mf-top, var(--header-h)) + 58px) }
