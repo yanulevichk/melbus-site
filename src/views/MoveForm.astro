@@ -136,8 +136,19 @@ const shortOf = Object.fromEntries(steps);
             <div class="bx" data-el="bx" aria-hidden="true"></div>
           </div>
           <label><span class="vh">{t('boxesA')}</span><input type="range" min="0" max="150" step="5" value="0" data-el="boxR" /></label>
+          <div class="chips" data-el="bQuick"><span class="chips__k">{t('boxQuick')}</span></div>
+          <p class="boxes__warn" data-el="boxWarn" hidden>{t('boxZero')}</p>
+        </div>
+        <div class="q bwhere" data-el="bWhere">
+          <span>{t('boxesWhere')}</span>
+          <div class="opts" role="radiogroup" aria-label={t('boxesWhere')}>
+            <button type="button" class="opt" role="radio" aria-checked="true" data-act="aheadSet" data-v="0"><b>{t('boxOwn')}</b><span>{t('boxOwnS')}</span></button>
+            <button type="button" class="opt" role="radio" aria-checked="false" data-act="aheadSet" data-v="1"><b>{t('boxOurs')}</b><span data-el="aheadS"></span></button>
+          </div>
+        </div>
+        <div class="bhelp">
+          <p class="bhelp__h" data-el="bHelpH">{t('helpH')}</p>
           <button type="button" class="sw" role="switch" aria-checked="false" data-act="kitchen"><span class="sw__l">{t('kitchen')}<small data-el="kitchenS"></small></span><span class="sw__k"></span></button>
-          <button type="button" class="sw" role="switch" aria-checked="false" data-act="ahead"><span class="sw__l">{t('ahead')}<small data-el="aheadS"></small></span><span class="sw__k"></span></button>
           <button type="button" class="sw" role="switch" aria-checked="false" data-act="unpack"><span class="sw__l">{t('unpack')}<small data-el="unpackS"></small></span><span class="sw__k"></span></button>
         </div>
       </section>

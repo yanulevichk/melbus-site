@@ -80,7 +80,7 @@
 .mf .levels { grid-template-columns: repeat(3, minmax(0, 1fr)) }
  }
 .mf .lvl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; align-content: start; text-align: left; padding: 16px; border: 1px solid var(--line); border-radius: 4px; background: var(--white); cursor: pointer }
-.mf .lvl svg.i { grid-row: span 3; width: 30px; height: 30px; color: var(--deep) }
+.mf .lvl svg.i { grid-row: span 4; width: 30px; height: 30px; color: var(--deep) }
 .mf .lvl__t { font: 400 17px/1.2 var(--display); letter-spacing: -0.02em }
 .mf .lvl__d { font-size: 14px; color: var(--muted); line-height: 1.4 }
 .mf .lvl__p { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums }
@@ -207,7 +207,15 @@
 .mf .boxes input[type="range"] { width: 100%; accent-color: var(--deep) }
 .mf .bx { display: flex; flex-wrap: wrap; gap: 3px; min-height: 26px; flex: 1 1 200px }
 .mf .bx svg { width: 24px; height: 24px }
-.mf .boxes .sw { padding-top: 12px; border-top: 1px solid var(--line) }
+.mf .bhelp .sw:not([hidden]) ~ .sw { padding-top: 12px; border-top: 1px solid var(--line) }
+/* 07.12.2026: коробки — где взять и помощь с упаковкой отдельными блоками */
+.mf .bwhere { margin-top: 18px }
+.mf .bwhere > span { display: block; font-weight: 500; margin-bottom: 10px }
+.mf .bhelp { margin-top: 18px; background: var(--white); border: 1px solid var(--line); border-radius: 4px; padding: 16px; display: grid; gap: 12px }
+.mf .bhelp__h { margin: 0; font-weight: 500 }
+.mf .boxes__warn { margin: 0; padding: 10px 12px; border-radius: 3px; background: #FFF4E5; color: #8A4B00; font-size: 14px }
+.mf .lvl__w { font-size: 13.5px; line-height: 1.4; color: var(--deep); font-weight: 500 }
+.mf .lvl[aria-checked="true"] .lvl__w { color: var(--tape, #14DCD5) }
 .mf .days { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding: 2px 2px 8px; scroll-snap-type: x proximity }
 .mf .mon { flex: none; writing-mode: vertical-rl; transform: rotate(180deg); font: 400 12px var(--display); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; padding: 4px 0 }
 .mf .day { flex: none; width: 58px; display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--white); cursor: pointer; scroll-snap-align: start }
@@ -420,3 +428,5 @@ body:has(.mf) .mbar { display: none }
 .mf .xwrap:not(.is-all) .tile--wide:not(.is-top):not(.on) { display: none }
 .mf .xwrap__more { justify-self: start }
 @media (prefers-reduced-motion: reduce) { .mf .layout .board, .mf .sheet-bg { transition: none } .mf .why[open] > :not(summary) { animation: none } }
+
+.mf .is-empty > small { display: none }
