@@ -4,6 +4,7 @@
  */
 import type { Env } from '../env';
 import { MSG, MSG_HELLO, INCIDENTS } from '../../src/data/os';
+import { PLACE } from '../../src/data/move';
 import { fail, str, int, bool, lang, phoneNorm, nowIso, dmy, ID_RE, UUID_RE, logEvent, later, type Lang } from './db';
 import type { Staff } from './auth';
 import { company, phoneNice } from './settings';
@@ -89,7 +90,28 @@ export async function clientForget(env: Env, me: Staff, id: string) {
     videos += keys.length;
   }
   const J = '(SELECT id FROM jobs WHERE client_id = ?)', LD = '(SELECT id FROM leads WHERE client_id = ?)';
+  // адреса: район из подсказок формы («Warszawa, Mokotów») оставляем для статистики, улицу и дом, вписанные вручную, стираем
+  const place = (v: unknown) => (typeof v === 'string' && PLACE[v] ? v : '');
+  const scrub = (raw: string | null, offer = false) => {
+    if (!raw) return raw;
+    try {
+      const o = JSON.parse(raw) as Record<string, unknown>;
+      const m = (offer ? o.move : o) as { from?: { place?: unknown }; to?: { place?: unknown } } | undefined;
+      if (m?.from) m.from.place = place(m.from.place);
+      if (m?.to) m.to.place = place(m.to.place);
+      if (offer) Object.assign(o, { name: '', phone: '', note: '', from: place(o.from), to: place(o.to) });
+      return JSON.stringify(o);
+    } catch { return null; }
+  };
+  const moves: D1PreparedStatement[] = [];
+  for (const r of await all<{ id: string; move_json: string | null }>(db.prepare('SELECT id, move_json FROM jobs WHERE client_id = ?').bind(id))) moves.push(db.prepare('UPDATE jobs SET move_json = ? WHERE id = ?').bind(scrub(r.move_json), r.id));
+  for (const r of await all<{ id: string; move_json: string | null; route: string | null }>(db.prepare('SELECT id, move_json, route FROM leads WHERE client_id = ?').bind(id)))
+    moves.push(db.prepare('UPDATE leads SET move_json = ?, route = ? WHERE id = ?').bind(scrub(r.move_json), String(r.route || '').split(' → ').map(place).filter(Boolean).join(' → ') || null, r.id));
+  for (const r of await all<{ id: string; data_json: string }>(db.prepare(`SELECT id, data_json FROM offers WHERE lead_id IN ${LD}`).bind(id))) moves.push(db.prepare('UPDATE offers SET data_json = ? WHERE id = ?').bind(scrub(r.data_json, true) || '{}', r.id));
+  for (const r of await all<{ job_id: string; kind: string; address: string }>(db.prepare(`SELECT job_id, kind, address FROM job_addresses WHERE job_id IN ${J}`).bind(id)))
+    if (!place(r.address)) moves.push(db.prepare("UPDATE job_addresses SET address = '' WHERE job_id = ? AND kind = ?").bind(r.job_id, r.kind));
   await db.batch([
+    ...moves,
     db.prepare(`DELETE FROM photos WHERE job_id IN ${J}`).bind(id),
     db.prepare(`UPDATE job_addresses SET access_notes = NULL, client_note = NULL WHERE job_id IN ${J}`).bind(id),
     db.prepare('UPDATE jobs SET client_comment = NULL, client_tg_chat = NULL, notes = NULL WHERE client_id = ?').bind(id),
@@ -103,7 +125,6 @@ export async function clientForget(env: Env, me: Staff, id: string) {
         OR (?2 != '' AND notif_log.text LIKE '%' || ?2 || '%')`).bind(id, phone),
     db.prepare(`UPDATE events SET payload = NULL WHERE (job_id IN ${J} AND type IN ('handover','change_sign','client_msg','client_claim','client_note','note','incident')) OR lead_id IN ${LD}`).bind(id, id),
     db.prepare('UPDATE leads SET note = NULL, videos_json = NULL, next_note = NULL WHERE client_id = ?').bind(id),
-    db.prepare(`UPDATE offers SET data_json = json_set(data_json, '$.name', '', '$.phone', '', '$.note', '') WHERE lead_id IN ${LD}`).bind(id),
     db.prepare("UPDATE clients SET name = 'Клиент удалён', phone = NULL, email = NULL, nip = NULL, note = NULL, forgotten_at = ? WHERE id = ?").bind(nowIso(), id),
     logEvent(env, { type: 'client_forgotten', actor: me.id, payload: { client: id, jobs: jobs.length, photos, videos } }),
   ]);

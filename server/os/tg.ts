@@ -17,7 +17,8 @@ const LINK_MIN = 30;
 /** секрет для заголовка X-Telegram-Bot-Api-Secret-Token: HMAC-SHA256 от секрета сервера (LINK_SECRET или TEAM_KEY), первые 32 hex */
 export async function hookSecret(env: Env) {
   const te = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', te.encode(env.LINK_SECRET || env.TEAM_KEY || 'melbus'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  // секрет сервера всегда есть: без LINK_SECRET и TEAM_KEY берём сам токен бота (он тоже известен только нам и Telegram)
+  const key = await crypto.subtle.importKey('raw', te.encode(env.LINK_SECRET || env.TEAM_KEY || `tg:${env.TELEGRAM_BOT_TOKEN}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', key, te.encode('tg-hook'))), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
 

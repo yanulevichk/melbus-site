@@ -2,6 +2,9 @@
 // Сервер на :8788 с ПУСТОЙ базой и TEAM_KEY=test-team-key-123 (docs/crm/API.md) → node tools/os/seed.mjs [http://localhost:8788]
 // Создаёт: владельца (+48500100200 / password123), менеджера (+48500100201 / password123), бригаду с PIN 1111/2222/3333/4444,
 // 2 буса, 5 заявок, 3 заказа (сегодня в работе, завтра, послезавтра), коробки, фото, доп. работу. Печатает ссылки клиента.
+// Этап 2: ДЕМО-настройки фирмы (телефон, счёт — не настоящие), склад с движениями, расход, наличные у бригадира, заявка
+// «перезвонить сегодня», просьба о выходном, бус с техосмотром через 10 дней и нехваткой снаряжения, сообщение и рекламация клиента.
+// Telegram здесь не подключается (чтобы случайно не тронуть настоящего бота) — для него есть tools/os/e2e2.mjs с поддельным Telegram.
 import { readFileSync } from 'node:fs';
 const B = process.argv[2] || 'http://localhost:8788';
 const jar = () => { const c = {}; return { h: () => Object.entries(c).map(([k, v]) => `${k}=${v}`).join('; '), set(r) { for (const s of r.headers.getSetCookie?.() || []) { const [kv] = s.split(';'); const i = kv.indexOf('='); c[kv.slice(0, i)] = kv.slice(i + 1); } } }; };
@@ -76,6 +79,50 @@ await api(crew, 'POST', '/api/os/app/sync', { events: [E('item_step', { item: it
   E('change_propose', { cid: crypto.randomUUID(), extra: 'junk', qty: 1 })] });
 await api(owner, 'POST', `/api/os/crm/jobs/${jobs[0]}/changes`, { title: 'Поднять пианино на 4 этаж без лифта', price: 40000 });
 
+/* ---------- этап 2 ---------- */
+// настройки фирмы — ДЕМО (не настоящие контакты): чтобы в кабинете клиента и приложениях были видны блоки контактов и задатка
+await api(owner, 'PATCH', '/api/os/crm/settings', { company: { name: 'MELBUS (демо)', phone: '500 000 000', whatsapp: '500 000 000', email: 'demo@example.com' },
+  pay: { account: 'PL61109010140000071219812874', account_name: 'MELBUS (демо)', blik_phone: '500 000 000', deposit_pct: 20, deposit_min: 20000 },
+  review_url: 'https://example.com/review', capacity: { jobs_per_day: 2 } });
+// склад: приход, цены и минимумы, списание, одна позиция ниже минимума
+const stock = Object.fromEntries((await api(owner, 'GET', '/api/os/crm/stock')).items.map((i) => [i.code, i.id]));
+for (const [code, qty, price, min] of [['box_std', 200, 450, 50], ['box_book', 40, 350, 20], ['tape', 24, 900, 6], ['stretch', 8, 2500, 3], ['bubble', 100, 120, 30], ['paper', 15, 600, 5], ['shoe_covers', 30, 80, 20], ['gloves', 6, 700, 10], ['blanket', 24, 6000, 24], ['strap', 12, 3500, 12]]) {
+  await api(owner, 'PATCH', `/api/os/crm/stock/${stock[code]}`, { price, min_qty: min });
+  await api(owner, 'POST', `/api/os/crm/stock/${stock[code]}/move`, { delta: qty, reason: 'in', note: 'Закупка (демо)' });
+}
+await api(owner, 'POST', `/api/os/crm/stock/${stock.box_std}/move`, { delta: 6, reason: 'writeoff', note: 'Промокли в гараже' });
+await api(owner, 'POST', `/api/os/crm/stock/${stock.blanket}/move`, { reason: 'count', qty: 22, note: 'Пересчёт: двух не хватает' });
+// бусы: техосмотр через 10 дней, OC через 4 месяца
+await api(owner, 'PATCH', `/api/os/crm/vans/${v1}`, { insp_until: day(10), oc_until: day(120), odometer: 148200, service_note: 'Замена масла на 150 000 км' });
+await api(owner, 'PATCH', `/api/os/crm/vans/${v2}`, { insp_until: day(200), oc_until: day(60) });
+// бригада: проверка буса с нехваткой, наличные у бригадира, материалы, просьба о выходном (грузчик), согласованный отпуск (упаковщик)
+const N = (type, p, job = jobs[0]) => ({ id: crypto.randomUUID(), type, job, at: new Date().toISOString(), p });
+await api(crew, 'POST', '/api/os/app/sync', { events: [
+  N('van_check', { van: v1, odo: 148260, fuel: 2, ok: [0, 1, 2, 3, 5, 6, 7, 8, 10], missing: [4, 9], note: 'Платформу оставили на базе' }, null),
+  N('payment', { method: 'cash', amount: 30000, kind: 'extra' }),
+  N('materials', { items: [{ code: 'box_std', qty: 12 }, { code: 'tape', qty: 1 }, { code: 'stretch', qty: 1 }] }),
+] });
+const moverJar = jar();
+await api(moverJar, 'POST', '/api/os/auth/login', { phone: '600111333', secret: '2222' });
+await api(moverJar, 'POST', '/api/os/app/sync', { events: [N('off_ask', { from: day(6), to: day(7), note: 'Сімейні справи' }, null)] });
+await api(owner, 'POST', `/api/os/crm/staff/${S.packer}/off`, { from: day(12), to: day(18), kind: 'vacation', note: 'Отпуск' });
+// деньги: расход на топливо (общий) и расход заказа; менеджер принял часть наличных
+await api(owner, 'POST', '/api/os/crm/expenses', { cat: 'fuel', amount: 28000, van_id: v1, date: day(0), note: 'Orlen (демо)' });
+await api(owner, 'POST', '/api/os/crm/expenses', { cat: 'other', amount: 4000, job_id: jobs[0], date: day(0), note: 'Платная парковка' });
+await api(owner, 'POST', '/api/os/crm/cash/handover', { staff_id: S.lead, amount: 10000, note: 'Передал в офисе' });
+// заявки: «перезвонить сегодня» и на завтра
+await api(owner, 'PATCH', `/api/os/crm/leads/${leads[3]}`, { next_at: day(0), next_note: 'Обещал прислать видео квартиры' });
+await api(owner, 'PATCH', `/api/os/crm/leads/${leads[4]}`, { next_at: day(1), next_note: 'Уточнить этаж' });
+// клиент заказа «сегодня»: заметка для бригады, сообщение менеджеру, рекламация с фото; клиент заказа «завтра» просит перенос
+const tok = (t) => t.split('#')[1];
+await api(null, 'POST', `/api/os/t/${tok(tracks[0])}/note`, { from: 'Домофон 24, вход со двора', to: 'Бус можно поставить у шлагбаума, код 1590' });
+await api(null, 'POST', `/api/os/t/${tok(tracks[0])}/message`, { kind: 'msg', text: 'Можно ли оплатить остаток картой?' });
+const claimPhoto = crypto.randomUUID();
+await api(null, 'PUT', `/api/os/t/${tok(tracks[0])}/photo/${claimPhoto}`, img, { 'content-type': 'image/webp' });
+await api(null, 'PUT', `/api/os/t/${tok(tracks[0])}/photo/${claimPhoto}?thumb=1`, img, { 'content-type': 'image/webp' });
+await api(null, 'POST', `/api/os/t/${tok(tracks[0])}/claim`, { kind: 'damage', text: 'На дверце шкафа появилась царапина — посмотрите, пожалуйста.', photos: [claimPhoto] });
+await api(null, 'POST', `/api/os/t/${tok(tracks[1])}/message`, { kind: 'reschedule', date: day(4), text: 'Klucze dostanę dopiero w piątek' });
+
 console.log(`Готово. Сервер ${B}
 Пульт:   ${B}/team/   владелец +48500100200 / password123 · менеджер +48500100201 / password123
 Бригада: ${B}/app/    бригадир 600111222 PIN 1111 · грузчик 600111333 PIN 2222 · упаковщик 600111444 PIN 3333 · водитель 600111555 PIN 4444
@@ -83,4 +130,7 @@ console.log(`Готово. Сервер ${B}
 Клиент (кабинет):
 ${tracks.map((t) => '  ' + t).join('\n')}
 Свободные наклейки: ${codes.slice(12, 16).join(', ')} … (ещё ${codes.length - 16})
-QR коробки: ${B}/b/${codes[0]}`);
+QR коробки: ${B}/b/${codes[0]}
+Этап 2 (демо): настройки фирмы — НЕ настоящие (тел. 500 000 000); склад с движениями («Перчатки» и «Одеяло» ниже минимума); Бус 1 — техосмотр
+через 10 дней и нехватка снаряжения; у бригадира на руках 200 zł наличными; просьба грузчика о выходном; заявка «перезвонить сегодня»;
+сообщение и рекламация клиента по заказу ${jobs[0]}, просьба о переносе по заказу ${jobs[1]}. Telegram не подключён.`);

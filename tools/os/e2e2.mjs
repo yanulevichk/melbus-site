@@ -583,6 +583,7 @@ ok(r.d.ok, 'сотрудник может отвязать Telegram сам', r);
 console.log('13. RODO: забыть клиента');
 r = await os(manager, 'POST', `crm/clients/${clientA}/forget`, {});
 ok(r.s === 403, '«забыть клиента» — только владелец', r);
+await os(owner, 'PUT', `crm/jobs/${jobA}/addresses`, { from: { address: 'ul. Testowa 5 m. 7, Warszawa', floor: 2, lift: true, access_notes: 'код 1234' } });
 r = await os(owner, 'POST', `crm/clients/${clientA}/forget`, {});
 ok(r.d.ok && r.d.jobs === 1 && r.d.photos === 3, 'клиент забыт: фото удалены', r);
 r = await os(owner, 'GET', `crm/clients/${clientA}`);
@@ -591,6 +592,7 @@ r = await fetch(`${B}/api/os/media/${claimPh}?k=${tokA}`);
 ok(r.status === 404, 'фото клиента больше нет', r.status);
 r = await os(owner, 'GET', `crm/jobs/${jobA}`);
 ok(r.d.job.photos.length === 0 && r.d.job.total === 150000 && r.d.job.paid === 80000 && !JSON.stringify(r.d.job).includes(ph(5, 2)) && !JSON.stringify(r.d.job).includes('Олена'), 'в заказе нет имени, телефона и фото; деньги на месте', '');
+ok(r.d.job.from.address === '' && r.d.job.from.access_notes === null && r.d.job.to.address === 'Warszawa, Bemowo', 'улица, дом и код домофона стёрты; район из подсказок остался', r.d.job.from);
 r = await os(owner, 'PATCH', `crm/clients/${clientA}`, { name: 'Назад' });
 ok(r.s === 404, 'забытого клиента править нельзя', r);
 
