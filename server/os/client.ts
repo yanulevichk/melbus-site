@@ -6,19 +6,173 @@
  */
 import type { Env } from '../env';
 import { BOX_ROOMS } from '../../src/data/os';
-import { fail, str, int, num, bool, isoOr, nowIso, lang, BOX_RE, UUID_RE, ID_RE, logEvent, type Lang } from './db';
+import { brand } from '../../src/config/brand';
+import { fail, str, int, num, bool, isoOr, nowIso, lang, dateOr, json, BOX_RE, UUID_RE, ID_RE, logEvent, rateLimit, later, type Lang } from './db';
 import { sha256, type Staff } from './auth';
-import { clientView, canSee, changeTitle } from './jobs';
+import { clientView, canSee, changeTitle, loadJob } from './jobs';
 import { notify } from './notify';
+import { claimCreate, claimsOf } from './clients';
+import { clientLink, clientUnlink } from './tg';
 
+type Row = Record<string, unknown>;
 const TOKEN_RE = /^[a-z0-9]{24}$/;
+const CLAIM_DAYS = 14;
 const jobByToken = async (env: Env, token: string) => {
   if (!TOKEN_RE.test(token)) fail(404, 'not_found');
   const j = await env.DB!.prepare('SELECT id FROM jobs WHERE track_token = ?').bind(token).first<{ id: string }>();
   return j ? j.id : fail(404, 'not_found');
 };
+/** рекламацию можно подать, когда переезд начался, и ещё 14 дней после завершения */
+const claimWindow = (j: { status: unknown; done_at: unknown }) => {
+  const until = j.done_at ? new Date(Date.parse(String(j.done_at)) + CLAIM_DAYS * 864e5).toISOString() : null;
+  const started = ['in_progress', 'done', 'closed'].includes(String(j.status));
+  return { can: started && (!until || until > nowIso()), until, started };
+};
 
-export const track = (env: Env, token: string, L: Lang) => clientView(env, token, L);
+/** кабинет клиента: карточка + рекламации, сообщения, можно ли подать рекламацию и открыть протокол */
+export async function track(env: Env, token: string, L: Lang) {
+  const j = await clientView(env, token, L);
+  const job = String(j.id);
+  const msgs = (await env.DB!.prepare('SELECT id, kind, text, date, at, seen_at IS NOT NULL AS seen FROM client_msgs WHERE job_id = ? ORDER BY at DESC LIMIT 30').bind(job).all()).results;
+  const w = claimWindow(j);
+  return { ...j, claims: await claimsOf(env, job), messages: msgs, can_claim: w.can, claim_until: w.until,
+    protocol: ['done', 'closed'].includes(String(j.status)) || j.stages.some((s) => s.key === 'accept' && s.status === 'done') };
+}
+
+/* ---------- этап 2: клиент пишет, просит перенос, оставляет заметку, рекламацию, распаковывает коробки ---------- */
+/** POST t/<token>/message { text, kind:'msg'|'reschedule'|'cancel', date? } — не чаще 5 в час */
+export async function clientMessage(env: Env, token: string, b: Row) {
+  const job = await jobByToken(env, token);
+  const kind = ['msg', 'reschedule', 'cancel'].includes(String(b.kind)) ? String(b.kind) : 'msg';
+  const text = str(b.text, 1500), date = kind === 'reschedule' ? dateOr(b.date) : null;
+  if (kind === 'msg' ? text.length < 2 : kind === 'reschedule' && !date && !text) fail(400, 'text');
+  await rateLimit(env, `msg:${job}`, 5, 3600);
+  const id = crypto.randomUUID();
+  await env.DB!.batch([
+    env.DB!.prepare('INSERT INTO client_msgs(id, job_id, kind, text, date) VALUES(?,?,?,?,?)').bind(id, job, kind, text || null, date),
+    logEvent(env, { job, type: 'client_msg', actor: 'client', payload: { kind, text: text.slice(0, 500), date } }),
+  ]);
+  later(env, () => notify.clientMsg(env, job, kind, text.slice(0, 800), date));
+  return id;
+}
+
+/** POST t/<token>/note { from?, to? } — заметка клиента для бригады (домофон, где встать). Отдельно от заметок менеджера. */
+export async function clientNote(env: Env, token: string, b: Row) {
+  const job = await jobByToken(env, token);
+  const st = await env.DB!.prepare('SELECT status FROM jobs WHERE id = ?').bind(job).first<{ status: string }>();
+  if (['done', 'closed', 'cancelled'].includes(st!.status)) fail(409, 'closed');
+  const sets = (['from', 'to'] as const).filter((k) => b[k] !== undefined);
+  if (!sets.length) fail(400, 'text');
+  await rateLimit(env, `note:${job}`, 10, 3600);
+  await env.DB!.batch([
+    ...sets.map((k) => env.DB!.prepare(`INSERT INTO job_addresses(job_id, kind, client_note) VALUES(?,?,?) ON CONFLICT(job_id, kind) DO UPDATE SET client_note = excluded.client_note`).bind(job, k, str(b[k], 500) || null)),
+    logEvent(env, { job, type: 'client_note', actor: 'client', payload: Object.fromEntries(sets.map((k) => [k, str(b[k], 500)])) }),
+  ]);
+}
+
+/** POST t/<token>/claim { text, photos:[uuid], kind? } — не чаще 3 в сутки */
+export async function clientClaim(env: Env, token: string, b: Row) {
+  const job = await jobByToken(env, token);
+  const j = await env.DB!.prepare('SELECT status, done_at FROM jobs WHERE id = ?').bind(job).first<{ status: string; done_at: string | null }>();
+  const w = claimWindow(j!);
+  if (!w.started) fail(409, 'claim_early');
+  if (!w.can) fail(409, 'claim_closed');
+  if (str(b.text, 2000).length < 5) fail(400, 'text');
+  await rateLimit(env, `claim:${job}`, 3, 86400);
+  return claimCreate(env, job, b);
+}
+
+/** PUT t/<token>/photo/<uuid>[?thumb=1] — фото к рекламации (≤ 3 МБ; не больше 5 ещё не прикреплённых) */
+export async function clientPhotoPut(env: Env, token: string, id: string, q: URLSearchParams, req: Request) {
+  if (!env.MEDIA) fail(503, 'storage_off');
+  const job = await jobByToken(env, token);
+  if (!UUID_RE.test(id)) fail(400, 'id');
+  id = id.toLowerCase();
+  const type = (req.headers.get('content-type') || '').split(';')[0];
+  if (!['image/webp', 'image/jpeg', 'image/png'].includes(type)) fail(415, 'type');
+  const buf = await req.arrayBuffer();
+  if (!buf.byteLength || buf.byteLength > MAX) fail(413, 'size');
+  const ext = type === 'image/webp' ? 'webp' : type === 'image/png' ? 'png' : 'jpg';
+  if (q.get('thumb') === '1') {
+    const row = await env.DB!.prepare("SELECT r2_key FROM photos WHERE id = ? AND job_id = ? AND kind2 = 'claim'").bind(id, job).first<{ r2_key: string }>();
+    if (!row) fail(409, 'main_first');
+    await env.MEDIA!.put(row!.r2_key.replace(/\.(\w+)$/, '_s.$1'), buf, { httpMetadata: { contentType: type } });
+    await env.DB!.prepare('UPDATE photos SET has_thumb = 1 WHERE id = ?').bind(id).run();
+    return { thumb: true };
+  }
+  if (await env.DB!.prepare('SELECT id FROM photos WHERE id = ?').bind(id).first()) return { dup: true };
+  const j = await env.DB!.prepare('SELECT status, done_at FROM jobs WHERE id = ?').bind(job).first<{ status: string; done_at: string | null }>();
+  if (!claimWindow(j!).can) fail(409, 'claim_closed');
+  const free = await env.DB!.prepare("SELECT COUNT(*) AS n FROM photos WHERE job_id = ? AND kind2 = 'claim' AND incident_id IS NULL").bind(job).first<{ n: number }>();
+  if ((free?.n || 0) >= 5) fail(429, 'limit');
+  await rateLimit(env, `cph:${job}`, 20, 86400);
+  const key = `media/${job}/${id}.${ext}`, hash = await sha256(buf);
+  await env.MEDIA!.put(key, buf, { httpMetadata: { contentType: type }, customMetadata: { sha256: hash, by: 'client' } });
+  // в старой таблице kind ограничен списком — пишем 'other', а настоящий вид «claim» — в kind2
+  await env.DB!.prepare("INSERT OR IGNORE INTO photos(id, job_id, kind, kind2, r2_key, bytes, sha256, taken_by, taken_at, visible_to_client) VALUES(?,?,'other','claim',?,?,?,'client',?,1)")
+    .bind(id, job, key, buf.byteLength, hash, nowIso()).run();
+  return { sha256: hash };
+}
+
+/** POST t/<token>/box/<code>/unpack { undo? } — клиент отметил «распаковал» (или снял отметку) */
+export async function clientUnpack(env: Env, token: string, code: string, b: Row) {
+  const job = await jobByToken(env, token);
+  code = code.toUpperCase();
+  if (!BOX_RE.test(code)) fail(404, 'not_found');
+  const bx = await env.DB!.prepare('SELECT status FROM boxes WHERE code = ? AND job_id = ?').bind(code, job).first<{ status: string }>();
+  if (!bx) fail(404, 'not_found');
+  if (bool(b.undo)) {
+    if (bx!.status === 'unpacked') await env.DB!.prepare("UPDATE boxes SET status = 'placed', unpacked_at = NULL WHERE code = ?").bind(code).run();
+    return { status: bx!.status === 'unpacked' ? 'placed' : bx!.status };
+  }
+  if (bx!.status === 'free' || bx!.status === 'packed' || bx!.status === 'returned') fail(409, 'box_not_delivered');
+  await env.DB!.batch([
+    env.DB!.prepare("UPDATE boxes SET status = 'unpacked', unpacked_at = COALESCE(unpacked_at, ?) WHERE code = ?").bind(nowIso(), code),
+    ...(bx!.status === 'unpacked' ? [] : [logEvent(env, { job, type: 'box_unpack', actor: 'client', payload: { code } })]),
+  ]);
+  return { status: 'unpacked' };
+}
+
+/** POST / DELETE t/<token>/tg — ссылка привязки Telegram клиента / отвязать */
+export async function clientTg(env: Env, token: string, off = false) {
+  const job = await jobByToken(env, token);
+  if (off) { await clientUnlink(env, job); return {}; }
+  await rateLimit(env, `tgl:${job}`, 10, 3600);
+  return clientLink(env, job);
+}
+
+/**
+ * Протокол приёмки (GET t/<token>/protocol и GET crm/jobs/<id>/protocol): что сделано, коробки, доп. работы с согласием,
+ * оплаты, замечания, подпись клиента. Подпись — фото: клиенту отдаётся по media/<uuid>?k=<token>&sig=1.
+ */
+export async function protocol(env: Env, ref: { token?: string; job?: string }, L: Lang, office = false) {
+  const id = ref.job || (await jobByToken(env, ref.token || ''));
+  const j = await loadJob(env, id, L);
+  if (!j) fail(404, 'not_found');
+  const acc = j!.stages.find((s) => s.key === 'accept');
+  if (!['done', 'closed'].includes(String(j!.status)) && acc?.status !== 'done') fail(409, 'not_ready');
+  const h = (acc?.checklist && !Array.isArray(acc.checklist) ? acc.checklist : {}) as { signature?: string | null; name?: string | null; note?: string | null };
+  const boxes = j!.boxes as Row[];
+  const delivered = boxes.filter((b) => ['unloaded', 'placed', 'unpacked'].includes(String(b.status))).length;
+  return {
+    id: j!.id, level: j!.level, pay: j!.pay, date: j!.date, done_at: j!.done_at, client: { name: j!.client.name },
+    from: j!.from ? { address: (j!.from as Row).address, floor: (j!.from as Row).floor, lift: (j!.from as Row).lift } : null,
+    to: j!.to ? { address: (j!.to as Row).address, floor: (j!.to as Row).floor, lift: (j!.to as Row).lift } : null,
+    crew: (j!.crew as Row[]).map((c) => ({ name: String(c.name).split(' ')[0], role: c.role, plate: c.plate || null })),
+    stages: j!.stages.map((s) => ({ stage: s.stage, key: s.key, status: s.status, started_at: s.started_at, ended_at: s.ended_at })),
+    items: j!.items.map((i) => ({ name: i.name, spec: i.spec, qty: i.qty, done: Number(i.step) >= i.stepNames.length })),
+    boxes: { total: boxes.length, delivered, unpacked: boxes.filter((b) => b.status === 'unpacked').length },
+    included: j!.changes.filter((c) => c.included).map((c) => ({ title: c.title, qty: c.qty, done: c.status === 'done' })),
+    changes: j!.changes.filter((c) => !c.included && c.status !== 'proposed').map((c) => ({ title: c.title, qty: c.qty, price: c.price, sum: c.price * c.qty, status: c.status,
+      approved_at: c.approved_at, approved_via: c.approved_via, approved_name: (c as Row).approved_name || null })),
+    payments: (j!.payments as Row[]).filter((p) => p.status === 'paid').map((p) => ({ kind: p.kind, method: p.method, amount: p.amount, paid_at: p.paid_at })),
+    price: j!.price, extras_total: j!.extras_total, total: j!.total, paid: j!.paid, due: j!.due,
+    // клиенту — только его собственные рекламации; происшествия бригады (внутренние заметки) — только в Пульте
+    remarks: (j!.incidents as Row[]).filter((i) => office || i.source === 'client').map((i) => ({ kind: i.kind, text: i.text, status: i.status, at: i.reported_at, source: i.source })),
+    handover: { at: acc?.ended_at || j!.done_at, name: h.name || null, note: h.note || null, signature: h.signature || null },
+    rating: j!.rating, company: { name: brand.legal.company, address: brand.legal.address, nip: brand.legal.nip },
+  };
+}
 
 export async function clientChange(env: Env, token: string, cid: string, b: Record<string, unknown>) {
   const job = await jobByToken(env, token);
@@ -104,11 +258,14 @@ export async function photoPut(env: Env, me: Staff, id: string, q: URLSearchPara
 export async function photoGet(env: Env, me: Staff | null, id: string, q: URLSearchParams) {
   if (!env.MEDIA) fail(503, 'storage_off');
   if (!UUID_RE.test(id)) fail(404, 'not_found');
-  const p = await env.DB!.prepare('SELECT p.job_id, p.r2_key, p.has_thumb, p.visible_to_client, j.track_token FROM photos p JOIN jobs j ON j.id = p.job_id WHERE p.id = ?')
-    .bind(id.toLowerCase()).first<{ job_id: string; r2_key: string; has_thumb: number; visible_to_client: number; track_token: string }>();
+  const p = await env.DB!.prepare(`SELECT p.job_id, p.r2_key, p.has_thumb, p.visible_to_client, j.track_token,
+      (SELECT s.checklist_json FROM stages s WHERE s.job_id = p.job_id AND s.stage = 9) AS accept FROM photos p JOIN jobs j ON j.id = p.job_id WHERE p.id = ?`)
+    .bind(id.toLowerCase()).first<{ job_id: string; r2_key: string; has_thumb: number; visible_to_client: number; track_token: string; accept: string | null }>();
   if (!p) fail(404, 'not_found');
   const k = q.get('k') || '';
-  const allowed = me ? await canSee(env, me, p!.job_id) : !!(p!.visible_to_client && k && k === p!.track_token);
+  // клиенту: видимые ему фото; своя подпись под приёмкой — только для протокола (&sig=1)
+  const ownSig = q.get('sig') === '1' && json<{ signature?: string }>(p!.accept, {}).signature === id.toLowerCase();
+  const allowed = me ? await canSee(env, me, p!.job_id) : !!(k && k === p!.track_token && (p!.visible_to_client || ownSig));
   if (!allowed) fail(404, 'not_found');
   const key = q.get('thumb') === '1' && p!.has_thumb ? p!.r2_key.replace(/\.(\w+)$/, '_s.$1') : p!.r2_key;
   const obj = await env.MEDIA!.get(key);
