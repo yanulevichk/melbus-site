@@ -531,7 +531,7 @@ npx wrangler pages dev public --d1 DB=melbus-os --r2 MEDIA=melbus-media --r2 VID
   --binding TEAM_KEY=test-team-key-123 --binding LINK_SECRET=local-secret --binding TELEGRAM_BOT_TOKEN=123:TEST \
   --binding TELEGRAM_API=http://localhost:8799 --binding OS_TEST=1 --port 8788 --persist-to <пустая папка>
 node tools/os/e2e.mjs                # этап 1: 52 пункта, нужна ПУСТАЯ база
-node tools/os/e2e2.mjs               # этап 2: 224 пункта; база пустая или после e2e.mjs; можно запускать повторно
+node tools/os/e2e2.mjs               # этап 2: 230 пунктов; база пустая или после e2e.mjs; можно запускать повторно
 node tools/os/seed.mjs               # вместо проверок: демо-данные на ПУСТОЙ базе (в т. ч. для экранов этапа 2)
 npx -y -p typescript tsc -p tools/os/tsconfig.json    # типы сервера (в проекте нет общего tsconfig)
 ```
