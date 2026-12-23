@@ -1,6 +1,6 @@
 ---
 import Logo from './Logo.astro';
-import { brand } from '../config/brand';
+import { brand, has } from '../config/brand';
 import { ui } from '../i18n/ui';
 import { href, type Locale } from '../i18n/routes';
 import { areaText } from '../content/areas';
@@ -14,8 +14,9 @@ const year = new Date().getFullYear();
       <div class="ftr__brand">
         <Logo variant="dark" />
         <p class="t-muted">{ui.footer.note[locale]}</p>
-        <a href={`tel:${brand.contact.phoneHref}`} class="ftr__phone">{brand.contact.phone}</a>
-        <a href={`mailto:${brand.contact.email}`} class="t-muted">{brand.contact.email}</a>
+        {has.phone && <a href={`tel:${brand.contact.phoneHref}`} class="ftr__phone">{brand.contact.phone}</a>}
+        {has.email && <a href={`mailto:${brand.contact.email}`} class="t-muted">{brand.contact.email}</a>}
+        {!has.phone && <a href={href(locale, 'pricing')} class="btn btn--primary ftr__cta">{ui.cta.price[locale]}</a>}
       </div>
       <nav class="ftr__col" aria-label={ui.nav.services[locale]}>
         <span class="t-eyebrow">{ui.nav.services[locale]}</span>
@@ -52,6 +53,7 @@ const year = new Date().getFullYear();
   @media (min-width: 1024px) { .ftr__top { grid-template-columns: 1.4fr 1fr 1fr 1fr; } }
   .ftr__brand { display: grid; gap: 12px; align-content: start; max-width: 34ch; --logo-cut: var(--dark); }
   .ftr__phone { font-size: 1.5rem; font-weight: 620; letter-spacing: -0.02em; margin-top: 8px; }
+  .ftr__cta { justify-self: start; margin-top: 8px; }
   .ftr__col { display: grid; gap: 10px; align-content: start; }
   .ftr__col a { color: var(--dark-ink); opacity: .82; transition: opacity .2s; }
   .ftr__col a:hover { opacity: 1; }

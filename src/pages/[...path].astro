@@ -23,7 +23,7 @@ import { meta, pages, misc, type LBlock, type LMedia } from '../content/pages';
 import { areas, areaById } from '../data/areas';
 import { areaText } from '../content/areas';
 import { ui } from '../i18n/ui';
-import { brand } from '../config/brand';
+import { brand, has } from '../config/brand';
 
 export function getStaticPaths() {
   // 18.11.2026: «Калькулятор» и «Заявка» слиты в «Цены и расчёт» (pricing) — старые адреса ведут туда (public/_redirects)
@@ -86,7 +86,13 @@ const simple = pg && { eyebrow: pg.eyebrow[L], title: pg.title[L], lead: pg.lead
 
   {key === 'contact' && simple && (
     <Simple locale={locale} {...simple}
-      blocks={[{ type: 'cards', title: misc.contactTitle[L], items: [[misc.phone[L], brand.contact.phone], ['WhatsApp / Telegram', `+${brand.contact.whatsapp} · @${brand.contact.telegram}`], [misc.email[L], brand.contact.email]] }]} />
+      blocks={[{ type: 'cards', title: misc.contactTitle[L], items: [
+        ...(has.phone ? [[misc.phone[L], brand.contact.phone]] : []),
+        ...(has.whatsapp || has.telegram ? [[[has.whatsapp && 'WhatsApp', has.telegram && 'Telegram'].filter(Boolean).join(' / '), [has.whatsapp && `+${brand.contact.whatsapp}`, has.telegram && `@${brand.contact.telegram}`].filter(Boolean).join(' · ')]] : []),
+        ...(has.email ? [[misc.email[L], brand.contact.email]] : []),
+        [misc.contactFormT[L], misc.contactFormV[L]],
+        [misc.contactFirm[L], `${brand.legal.company} · NIP ${brand.legal.nip}`],
+      ] as [string, string][] }]} />
   )}
 
   {key === 'privacy' && <Simple locale={locale} eyebrow={misc.docs[L]} title={m.title} lead={privacy.lead[L]} blocks={privacy.blocks.map(blk)} cta={false} />}
