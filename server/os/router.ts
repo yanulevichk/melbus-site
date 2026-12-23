@@ -235,8 +235,9 @@ export async function handle(req: Request, base: Env, path: string, ctx?: { wait
       let cached: Staff | null = null;
       const res = await h({ env, req, q: url.searchParams, p: hit.slice(1).map(decodeURIComponent),
         me: async () => (cached ||= await need(env, req)) });
-      // ленивый планировщик: запрос с входом или от Telegram, не чаще раза в 10 минут, после ответа
-      if (path === 'tg/hook' || /(?:^|;\s*)mos=/.test(req.headers.get('cookie') || '')) {
+      // ленивый планировщик: чтение с входом или сообщение от Telegram, не чаще раза в 10 минут, после ответа.
+      // Тяжёлые запросы (приём событий и фото, отчёты, выгрузки) его не запускают: у Cloudflare ограничено число обращений к базе за запрос.
+      if (path === 'tg/hook' || (req.method === 'GET' && !/^crm\/(reports|export)/.test(path) && /(?:^|;\s*)mos=/.test(req.headers.get('cookie') || ''))) {
         const t = tickIfDue(env);
         if (t && ctx) ctx.waitUntil(t);
       }

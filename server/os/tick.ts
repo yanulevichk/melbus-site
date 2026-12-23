@@ -19,6 +19,9 @@ const all = async <T = Row>(st: D1PreparedStatement) => (await st.all<T>()).resu
 const plural = (n: number, a: string, b: string, c: string) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c);
 /** ключ ещё не использован? (чтобы не собирать текст зря) */
 const fresh = async (env: Env, key: string) => !(await env.DB!.prepare('SELECT 1 AS x FROM notif_log WHERE key = ? AND (ok = 1 OR n >= 3)').bind(key).first());
+/** уже отправленные ключи одним запросом (у Cloudflare ограничено число обращений к базе за один запрос — бережём их) */
+const sentKeys = async (env: Env, like: string) =>
+  new Set((await all<{ key: string }>(env.DB!.prepare('SELECT key FROM notif_log WHERE key LIKE ? AND (ok = 1 OR n >= 3)').bind(like))).map((r) => r.key));
 
 export async function tick(env: Env, now = new Date()) {
   const db = env.DB!;
@@ -50,13 +53,17 @@ export async function tick(env: Env, now = new Date()) {
   const remind = async (date: string, isToday: boolean) => {
     let n = 0;
     const jobs = await all<{ id: string; client_tg_chat: string | null }>(db.prepare("SELECT id, client_tg_chat FROM jobs WHERE date = ? AND status IN ('booked','confirmed')").bind(date));
+    if (!jobs.length) return 0;
+    const done = await sentKeys(env, `rem:%:${date}`);
+    const crewAll = await all<{ job_id: string; staff_id: string }>(db.prepare(`SELECT a.job_id, a.staff_id FROM assignments a JOIN staff s ON s.id = a.staff_id JOIN jobs j ON j.id = a.job_id
+        WHERE j.date = ? AND j.status IN ('booked','confirmed') AND s.tg_chat IS NOT NULL AND s.active = 1`).bind(date));
     for (const j of jobs) {
-      const crew = await all<{ staff_id: string }>(db.prepare('SELECT a.staff_id FROM assignments a JOIN staff s ON s.id = a.staff_id WHERE a.job_id = ? AND s.tg_chat IS NOT NULL').bind(j.id));
+      const crew = crewAll.filter((c) => c.job_id === j.id && !done.has(`rem:s:${j.id}:${c.staff_id}:${date}`));
       if (crew.length) {
         const v = await staffVars(env, j.id);
         for (const c of crew) if (await toStaff(env, c.staff_id, isToday ? 's_remind_today' : 's_remind', v, { key: `rem:s:${j.id}:${c.staff_id}:${date}`, job: j.id })) n++;
       }
-      if (j.client_tg_chat && (await toClient(env, j.id, isToday ? 'c_remind_today' : 'c_remind', {}, `rem:c:${j.id}:${date}`))) n++;
+      if (j.client_tg_chat && !done.has(`rem:c:${j.id}:${date}`) && (await toClient(env, j.id, isToday ? 'c_remind_today' : 'c_remind', {}, `rem:c:${j.id}:${date}`))) n++;
     }
     return n;
   };
@@ -92,8 +99,11 @@ export async function tick(env: Env, now = new Date()) {
     // 6. техосмотр и OC: за 14 дней (и если срок уже прошёл)
     await step('vans', async () => {
       let n = 0;
-      for (const v of await all<Row>(db.prepare('SELECT id, name, plate, insp_until, oc_until FROM vans WHERE active = 1')))
-        for (const d of vanDue(v, today)) {
+      const vans = (await all<Row>(db.prepare('SELECT id, name, plate, insp_until, oc_until FROM vans WHERE active = 1'))).map((v) => ({ v, due: vanDue(v, today) })).filter((x) => x.due.length);
+      const done = vans.length ? await sentKeys(env, 'van:%') : new Set<string>();
+      for (const { v, due } of vans)
+        for (const d of due) {
+          if (done.has(`van:${v.id}:${d.kind}:${d.date}`)) continue;
           const left = daysBetween(today, d.date);
           const text = `<b>🚐 ${esc(v.name)} (${esc(v.plate)}): ${DUE_NAME[d.kind]} до ${dmy(d.date)}</b>\n${left < 0 ? `Срок прошёл ${-left} дн. назад` : left === 0 ? 'Срок — сегодня' : `Осталось ${left} дн.`}`;
           if (await team(env, text, { key: `van:${v.id}:${d.kind}:${d.date}` })) n++;
@@ -102,8 +112,10 @@ export async function tick(env: Env, now = new Date()) {
     });
     // 7. мало на складе: одно сообщение о позициях, про которые ещё не писали (ключ снимается, когда остаток пополнен)
     await step('stock', async () => {
-      const low: Awaited<ReturnType<typeof lowItems>> = [];
-      for (const i of await lowItems(env)) if (await fresh(env, `stock:${i.id}`)) low.push(i);
+      const all0 = await lowItems(env);
+      if (!all0.length) return 0;
+      const done = await sentKeys(env, 'stock:%');
+      const low = all0.filter((i) => !done.has(`stock:${i.id}`));
       if (!low.length) return 0;
       const text = `<b>📦 Мало на складе</b>\n${low.map((i) => `— ${esc(i.name)}: ${i.qty} ${esc(i.unit)} (минимум ${i.min_qty})`).join('\n')}${origin(env) ? `\n<a href="${origin(env)}/team/#/stock">Открыть «Склад»</a>` : ''}`;
       if (!(await team(env, text, { key: `stock:${low[0].id}` }))) return 0;

@@ -23,14 +23,20 @@ export async function tgCall<T = unknown>(env: Env, method: string, payload: unk
   } catch { return { ok: false, error_code: 0, description: 'network' }; }
 }
 
+const chatMemo = new WeakMap<object, string>();
 /** чат команды: секрет TELEGRAM_CHAT_ID или группа, выбранная в Пульте → «Настройки» */
 export async function teamChat(env: Env): Promise<string> {
   if (env.TELEGRAM_CHAT_ID) return env.TELEGRAM_CHAT_ID;
   if (!env.DB) return '';
+  // в пределах одного запроса MELBUS OS (у него свой env с ORIGIN) настройку читаем один раз
+  if (env.ORIGIN && chatMemo.has(env)) return chatMemo.get(env)!;
+  let chat = '';
   try {
     const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'tg'").first<{ value: string }>();
-    return r ? String((JSON.parse(r.value) as { chat_id?: string | number }).chat_id || '') : '';
-  } catch { return ''; }
+    chat = r ? String((JSON.parse(r.value) as { chat_id?: string | number }).chat_id || '') : '';
+  } catch { chat = ''; }
+  if (env.ORIGIN) chatMemo.set(env, chat);
+  return chat;
 }
 
 export interface SendOpt { key?: string; kind?: string; job?: string | null; staff?: string | null }
