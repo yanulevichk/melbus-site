@@ -227,44 +227,7 @@
       <div><b>${esc(n.l)}</b>${n.s && n.st !== 'todo' ? `<small>${esc(n.s)}</small>` : ''}</div><time>${esc(n.time || '')}</time></li>`).join('')}</ol></div>`;
   }
 
-  function boxesHtml(j) {
-    const st = sk(j), bx = j.boxes || [];
-    if (!bx.length) {
-      return j.level === 3 && ['booked', 'confirmed', 'in_progress'].includes(st)
-        ? `<h2>${esc(t('boxesH'))}</h2><div class="card"><p class="muted">${esc(t('boxesWait'))}</p></div>` : '';
-    }
-    const b = boxStats(j);
-    const withPh = new Set((j.photos || []).filter((p) => p.box_code).map((p) => p.box_code));
-    const ids = new Set(rooms().map((r) => r.id));
-    const groups = rooms().map((r) => ({ r, list: bx.filter((x) => x.room === r.id) })).filter((g) => g.list.length);
-    const lost = bx.filter((x) => !ids.has(x.room));
-    if (lost.length) groups.push({ r: roomOf('other'), list: lost });
-    groups.forEach((g) => g.list.sort((a, c) => (a.num || 0) - (c.num || 0)));
-    const openDef = bx.length <= 16;
-    const row = (x, r) => `<li><button type="button" class="bx" data-box="${esc(x.code)}" style="--c:${okColor(r.c)}">
-      <span class="bx__n">${esc(U.num2(x.num))}</span>
-      <span class="bx__c"><b${x.contents ? '' : ' class="muted"'}>${esc(x.contents || '—')}</b><small>${esc(x.code)}${x.fragile ? `${I.glass}<span class="sr">${esc(t('fragile'))}</span>` : ''}${x.first_night ? `${I.moon}<span class="sr">${esc(t('firstNight'))}</span>` : ''}${withPh.has(x.code) ? I.cam : ''}</small></span>
-      <span class="chip chip--${boxStatus(x.status)}">${esc(t('bs_' + boxStatus(x.status)))}</span>${I.chev}</button></li>`;
-    return `<div class="sec__head"><h2>${esc(t('boxesH'))}</h2><span class="sec__aside">${b.all} ${esc(MT.plural(b.all, 'boxesN'))}</span></div>
-      <div class="counts">${[['cnt_packed', b.all], ['cnt_loaded', b.inVan], ['cnt_new', b.atNew]].map(([k, n]) => `<div class="count"><b data-num="${k}">${n}</b><span>${esc(t(k))}</span></div>`).join('')}</div>
-      ${groups.map((g) => `<details class="room" data-room="${esc(g.r.id)}" style="--c:${okColor(g.r.c)}"${(S.roomOpen[g.r.id] ?? openDef) ? ' open' : ''}>
-        <summary><span class="room__n">${esc(g.r.n)}</span><span class="room__c">${g.list.length} ${esc(MT.plural(g.list.length, 'boxesN'))}</span>${I.chev}</summary>
-        <ul class="bxs">${g.list.map((x) => row(x, g.r)).join('')}</ul></details>`).join('')}
-      <p class="tip">${I.box}<span>${esc(t('boxesTip'))}</span></p>`;
-  }
-
-  function boxDlgHtml(x) {
-    const r = roomOf(x.room), ph = sortedPhotos().filter((p) => p.box_code === x.code);
-    const badges = [x.fragile ? `<span class="badge badge--fragile">${I.glass}${esc(t('fragile'))}</span>` : '', x.first_night ? `<span class="badge badge--night">${I.moon}${esc(t('firstNight'))}</span>` : ''].join('');
-    return `<div class="dlg">
-      <div class="dlg__top"><div><p class="small muted">${esc(t('code', { c: x.code }))}</p><h3 id="boxdlgT"><span class="swatch" style="--c:${okColor(r.c)}"></span>${esc(r.n)} · ${esc(U.num2(x.num))}</h3></div>
-        <button type="button" class="dlg__x" data-act="dlg-close" aria-label="${esc(t('close'))}">${I.x}</button></div>
-      ${badges ? `<div class="badges">${badges}</div>${x.first_night ? `<p class="small muted" style="margin-top:-8px">${esc(t('firstNightD'))}</p>` : ''}` : ''}
-      <div><p class="dlg__h">${esc(t('inside'))}</p><p${x.contents ? '' : ' class="muted"'}>${esc(x.contents || t('noContents'))}</p></div>
-      ${ph.length ? `<div><p class="dlg__h">${esc(t('boxPhotos'))}</p><div class="photos">${ph.map((p) => `<button type="button" class="ph" data-ph="${esc(p.id)}" data-set="box" data-code="${esc(x.code)}"><img src="${U.media(p.id, S.token, p.has_thumb)}" alt="${esc(photoCap(p))}" loading="lazy"></button>`).join('')}</div></div>` : ''}
-      <div><p class="dlg__h">${esc(t('boxPath'))}</p>${U.boxPath(x)}</div>
-      <button type="button" class="btn btn--block" data-act="dlg-close">${esc(t('close'))}</button></div>`;
-  }
+  /* блок «Коробки» и окно коробки — в /t/boxes.js (FN.boxes, MTA.dlgHtml) */
 
   function itemsHtml(j) {
     const it = j.items || [], st = sk(j);
@@ -359,7 +322,7 @@
   }
 
   /* ---------- сборка страницы переезда (секции перерисовываются, только если изменились) ---------- */
-  const FN = { head: headHtml, now: nowHtml, quick: quickHtml, bar: barHtml, ask: askHtml, rate: rateHtml, tl: tlHtml, boxes: boxesHtml, items: itemsHtml,
+  const FN = { head: headHtml, now: nowHtml, quick: quickHtml, bar: barHtml, ask: askHtml, rate: rateHtml, tl: tlHtml, items: itemsHtml,
     photos: photosHtml, crew: crewHtml, addr: addrHtml, money: moneyHtml, incl: inclHtml, help: helpHtml, foot: footHtml };
   const FIXED = ['head', 'now', 'quick', 'bar'];
   /** порядок блоков: сверху — самое важное для текущего состояния (до дня переезда · в день · идёт · после) */
@@ -430,7 +393,7 @@
     // открытое окно коробки — свежие данные
     if (S.openBox && boxDlg.open) {
       const x = (S.job.boxes || []).find((b) => b.code === S.openBox);
-      if (x) { const h = boxDlgHtml(x); if (boxDlg.dataset.h !== h) { boxDlg.innerHTML = h; boxDlg.dataset.h = h; } }
+      if (x) { const h = window.MTA.dlgHtml(x); if (boxDlg.dataset.h !== h) { boxDlg.innerHTML = h; boxDlg.dataset.h = h; } }
     }
     const imgs = '.ph img';
     if (fresh) {
@@ -632,7 +595,7 @@
     const x = (S.job?.boxes || []).find((b) => b.code === code);
     if (!x) return;
     S.openBox = code;
-    const h = boxDlgHtml(x);
+    const h = window.MTA.dlgHtml(x);
     boxDlg.innerHTML = h; boxDlg.dataset.h = h;
     boxDlg.showModal();
     OS.enter(boxDlg, { heads: NO, imgs: '.ph img', drums: NO });
