@@ -523,6 +523,7 @@
   /* адрес: #<токен> — переезд; #<токен>/<вид> — отдельная страница внутри кабинета (протокол приёмки) */
   function route() {
     clearTimeout(S.timer);
+    document.title = t('title');
     if (boxDlg.open) boxDlg.close();
     let h = '';
     try { h = decodeURIComponent(location.hash.replace(/^#/, '')).trim().toLowerCase(); } catch (e) { h = '!'; }

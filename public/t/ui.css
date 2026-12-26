@@ -327,6 +327,7 @@ dialog::backdrop { background: rgba(16, 22, 29, .72); }
 /* зона нажатия не меньше 44 px */
 .lang button { min-width: 40px; height: 44px; }
 .back { min-height: 44px; }
+.top__home { min-height: 44px; }
 .mv__x { min-height: 44px; }
 .a2hs__x { width: 44px; height: 44px; }
 .foot .link { display: inline-block; padding: 12px 6px; background-position: 0 calc(100% - 10px); }
