@@ -34,10 +34,16 @@ export const privacy: { lead: L; blocks: LBlock[] } = {
   blocks: [
     { type: 'text', title: l('Кто отвечает за ваши данные', 'Kto odpowiada za Twoje dane', 'Хто відповідає за ваші дані', 'Who is responsible for your data'),
       items: [[l(company, company, company, company),
-        l(`${address}. NIP ${nip}. По вопросам персональных данных пишите на ${email}.`,
-          `${address}. NIP ${nip}. W sprawach danych osobowych pisz na ${email}.`,
-          `${address}. NIP ${nip}. З питань персональних даних пишіть на ${email}.`,
-          `${address}. NIP (tax ID) ${nip}. For anything about your personal data, write to ${email}.`)]] },
+        // e-mail появится после регистрации домена; до тех пор — письмом на адрес фирмы
+        email
+          ? l(`${address}. NIP ${nip}. По вопросам персональных данных пишите на ${email}.`,
+            `${address}. NIP ${nip}. W sprawach danych osobowych pisz na ${email}.`,
+            `${address}. NIP ${nip}. З питань персональних даних пишіть на ${email}.`,
+            `${address}. NIP (tax ID) ${nip}. For anything about your personal data, write to ${email}.`)
+          : l(`${address}. NIP ${nip}. По вопросам персональных данных пишите письмом на этот адрес.`,
+            `${address}. NIP ${nip}. W sprawach danych osobowych napisz list na ten adres.`,
+            `${address}. NIP ${nip}. З питань персональних даних пишіть листом на цю адресу.`,
+            `${address}. NIP (tax ID) ${nip}. For anything about your personal data, write to us by post at this address.`)]] },
 
     { type: 'text', title: l('Какие данные мы получаем', 'Jakie dane zbieramy', 'Які дані ми отримуємо', 'What data we collect'),
       items: [

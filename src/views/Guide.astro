@@ -1,0 +1,144 @@
+---
+/**
+ * Статья «Сколько стоит переезд в Варшаве» (26.12.2026) — под частый вопрос в поиске.
+ * Без анимаций появления: это текст для чтения, он должен быть виден сразу (и людям, и поисковику).
+ * Тексты — src/content/guide.ts (4 языка). Все цены MELBUS считаются ТОЙ ЖЕ формулой, что форма расчёта,
+ * поэтому не расходятся с сайтом: GRID / KIND_FROM / HOURLY (pricing.ts), calc() и presetState() (move.ts).
+ */
+import PageHero from '../components/PageHero.astro';
+import CtaBand from '../components/CtaBand.astro';
+import { href, type Locale } from '../i18n/routes';
+import { guide as G, guideFaq } from '../content/guide';
+import { SIZES, GRID, KIND_FROM, HOURLY, formQuery, moneyLocale } from '../data/pricing';
+import { LEVELS, KM_FREE, KM_RATE, calc, presetState } from '../data/move';
+
+const { locale: L } = Astro.props as { locale: Locale };
+const nf = new Intl.NumberFormat(moneyLocale(L));
+const zl = (n: number) => `${nf.format(n)} zł`;
+const pricing = href(L, 'pricing');
+const rate = L === 'en' ? KM_RATE.toFixed(2) : KM_RATE.toFixed(2).replace('.', ',');
+
+// пример «2 комнаты, 3 этаж без лифта»: та же заготовка, но этажи без лифта с обеих сторон
+const st = presetState('two', 2);
+const noLift = calc({ ...st, from: { ...st.from, floor: 3, lift: false }, to: { ...st.to, floor: 3, lift: false } }).total;
+const examples = [
+  { t: G.examples.a[L], n: GRID[0][0], q: formQuery(0, 2) },
+  { t: G.examples.b[L], n: noLift, q: formQuery(1, 2) },
+  { t: G.examples.c[L], n: GRID[1][2], q: formQuery(1, 3) },
+];
+const factors: [string, string][] = [
+  ...G.factors.items.map(([t, d]) => [t[L], d[L]] as [string, string]),
+  [G.factors.road[0][L], G.factors.road[1][L](String(KM_FREE), rate)],
+  [G.factors.date[0][L], G.factors.date[1][L]],
+];
+const faq = guideFaq(L);
+---
+<PageHero eyebrow={G.eyebrow[L]} title={G.h1[L]} lead={G.lead[L](nf.format(GRID[0][0]), nf.format(GRID[1][0]))}>
+  <a slot="actions" href={pricing} class="btn btn--primary">{G.cta[L]}</a>
+</PageHero>
+
+<article class="gd">
+  <div class="container gd__in">
+
+    <section class="gd__sec">
+      <h2 class="gd__h">{G.ours.title[L]}</h2>
+      <p class="gd__asof">{G.asOf[L]}</p>
+      <div class="gd__tbl">
+        <table>
+          <thead><tr><th>{G.ours.what[L]}</th><th class="num">{LEVELS[1].t[L]}</th><th class="num">{LEVELS[2].t[L]}</th></tr></thead>
+          <tbody>
+            {SIZES.map((s, i) => (
+              <tr>
+                <th scope="row"><a href={`${pricing}${formQuery(i, 2)}`}>{s.label[L]}</a></th>
+                <td class="num">{G.ours.from[L]} {zl(GRID[i][0])}</td>
+                <td class="num">{G.ours.from[L]} {zl(GRID[i][2])}</td>
+              </tr>
+            ))}
+            <tr>
+              <th scope="row"><a href={href(L, 'service:perevozka-mebeli')}>{G.ours.item[L]}</a></th>
+              <td class="num">{G.ours.from[L]} {zl(KIND_FROM['perevozka-mebeli']!)}</td><td class="num">—</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href={href(L, 'service:bus-s-voditelem')}>{G.ours.van[L]}</a></th>
+              <td class="num" colspan="2">{HOURLY} {G.ours.perHour[L]}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="gd__p gd__note">{G.ours.note[L]}</p>
+    </section>
+
+    <section class="gd__sec">
+      <h2 class="gd__h">{G.market.title[L]}</h2>
+      <p class="gd__p">{G.market.text[L]}</p>
+    </section>
+
+    <section class="gd__sec">
+      <h2 class="gd__h">{G.factors.title[L]}</h2>
+      <dl class="gd__dl">
+        {factors.map(([t, d]) => <div><dt>{t}</dt><dd>{d}</dd></div>)}
+      </dl>
+    </section>
+
+    <section class="gd__sec">
+      <h2 class="gd__h">{G.examples.title[L]}</h2>
+      <ul class="gd__ex">
+        {examples.map((e) => <li><a href={`${pricing}${e.q}`}><span>{e.t}</span><strong>{zl(e.n)}</strong></a></li>)}
+      </ul>
+    </section>
+
+    <section class="gd__sec">
+      <h2 class="gd__h">{G.fixed.title[L]}</h2>
+      <p class="gd__p">{G.fixed.text[L]}</p>
+    </section>
+
+    <section class="gd__sec">
+      <h2 class="gd__h">{G.save.title[L]}</h2>
+      <ol class="gd__ol">{G.save.items.map((x) => <li>{x[L]}</li>)}</ol>
+    </section>
+
+    <section class="gd__sec">
+      <h2 class="gd__h">{G.faqTitle[L]}</h2>
+      <dl class="gd__dl gd__dl--faq">
+        {faq.map(([q, a]) => <div><dt>{q}</dt><dd>{a}</dd></div>)}
+      </dl>
+    </section>
+
+  </div>
+</article>
+
+<CtaBand locale={L} />
+
+<style>
+  .gd { padding-block: clamp(56px, 8vw, 120px); background: var(--bg); color: var(--ink); }
+  .gd__in { display: grid; gap: clamp(56px, 7vw, 96px); max-width: 980px; }
+  .gd__sec { display: grid; gap: 18px; }
+  .gd__h { font-family: var(--font-display); font-weight: var(--w-display); letter-spacing: var(--ls-display); font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.4rem); line-height: 1.12; text-wrap: balance; }
+  .gd__p { font-size: clamp(1.02rem, 1rem + .2vw, 1.15rem); line-height: 1.65; max-width: 68ch; }
+  .gd__asof, .gd__note { color: var(--muted); font-size: .95rem; }
+  .gd__tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .gd__tbl table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .gd__tbl th, .gd__tbl td { padding: 16px 18px; text-align: left; border-bottom: 1px solid var(--line); font-weight: 500; }
+  .gd__tbl thead th { font-size: .82rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .gd__tbl tbody tr:last-child th, .gd__tbl tbody tr:last-child td { border-bottom: 0; }
+  .gd__tbl .num { text-align: right; white-space: nowrap; }
+  .gd__tbl tbody td.num { font-family: var(--font-display); font-size: 1.02rem; }
+  @media (max-width: 560px) {
+    .gd__tbl th, .gd__tbl td { padding: 13px 10px; font-size: .92rem; }
+    .gd__tbl tbody td.num { font-size: .9rem; }
+    .gd__tbl thead th { white-space: normal; font-size: .76rem; }
+  }
+  .gd__tbl a { color: inherit; text-decoration: underline; text-decoration-color: var(--tape); text-underline-offset: 4px; }
+  .gd__dl { display: grid; gap: 0; border-top: 1px solid var(--line); }
+  .gd__dl > div { display: grid; gap: 6px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+  @media (min-width: 760px) { .gd__dl > div { grid-template-columns: 240px 1fr; gap: 28px; } .gd__dl--faq > div { grid-template-columns: 1fr; gap: 8px; } }
+  .gd__dl dt { font-weight: 620; }
+  .gd__dl dd { margin: 0; color: var(--muted); line-height: 1.6; max-width: 62ch; }
+  .gd__dl--faq dt { font-size: 1.08rem; }
+  .gd__ex { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .gd__ex a { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: inherit; transition: border-color .2s; }
+  .gd__ex a:hover, .gd__ex a:focus-visible { border-color: var(--accent-deep, #077E79); outline: none; }
+  .gd__ex strong { font-family: var(--font-display); font-weight: var(--w-display); white-space: nowrap; font-size: 1.15rem; }
+  .gd__ol { margin: 0; padding-left: 1.3em; display: grid; gap: 10px; max-width: 68ch; line-height: 1.6; }
+  .gd__ol li::marker { color: #077E79; font-weight: 620; }
+</style>

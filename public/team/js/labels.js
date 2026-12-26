@@ -57,7 +57,7 @@
           <label class="fld"><span>Сколько наклеек</span><input name="count" type="number" min="1" max="500" step="1" value="${count}" required></label>
           <label class="fld"><span>Полоса комнаты</span><select name="room"><option value="">Без комнаты — вписать от руки</option>${rooms.map((r) => `<option value="${esc(r.id)}" ${r.id === room ? 'selected' : ''}>${esc(MOS.t(r.n, 'ru'))}</option>`).join('')}</select></label>
           <div class="chips" style="align-self:center">${[10, 20, 50, 100].map((k) => `<button class="chip" type="button" data-n="${k}">${k}</button>`).join('')}</div>
-          <button class="btn btn--tape" type="submit" style="min-height:42px">${ico('labels')}Создать коды</button>
+          <button class="btn btn--tape" type="submit" style="min-height:44px">${ico('labels')}Создать коды</button>
         </form>
         <p class="hint">Каждый код уникален и сразу записывается в базу. QR ведёт на страницу коробки <span class="mono">${esc(location.host)}/b/MB-…</span>: бригада сканирует его при упаковке, погрузке и выгрузке, клиент — чтобы увидеть, что внутри. Номер коробки в заказе приложение ставит само; комнату бригада выбирает при упаковке.</p></section>
       ${batch ? `<div class="card__h"><h2>Партия: ${batch.codes.length} ${T.plural(batch.codes.length, 'наклейка', 'наклейки', 'наклеек')} · ${Math.ceil(batch.codes.length / 10)} ${T.plural(Math.ceil(batch.codes.length / 10), 'лист', 'листа', 'листов')}</h2><span class="muted">создана ${esc(T.dt(batch.at))}${batch.room ? ' · ' + esc(T.room(batch.room).n) : ''}</span></div>

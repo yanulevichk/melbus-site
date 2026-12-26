@@ -1,0 +1,256 @@
+<title>Расчёт переезда — варианты</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@400;500&display=swap">
+<style>
+/* VOICE work — владелец MELBUS выбирает, как клиент будет считать переезд
+   IDEA три живых телефона рядом, как на столе у дизайнера: потрогать каждый и выбрать
+   PICTURE сами три прототипа в рамках телефона, рабочие, с настоящими ценами формулы
+   COLOUR графит #10161D, бумага #F4F6F8, бирюза #14DCD5 (акцент), глубокая бирюза #077E79 (текст на белом)
+   TYPE Unbounded (заголовки, цена) + Onest (текст)
+   LAYOUT ноутбук: графитовая полоса с заголовком, ниже три телефона в ряд и под каждым плюсы/минусы; телефон: вкладки 1/2/3, один телефон на экран */
+:root{color-scheme:light;--g:#10161D;--g2:#1A222B;--paper:#F4F6F8;--w:#fff;--tape:#14DCD5;--deep:#077E79;--line:#DCE1E7;--steel:#8F9AA7;--muted:#5B6672;--ink:#10161D}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.top{background:var(--g);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 34px);padding-bottom:30px}
+.top h1{font:500 clamp(28px,4vw,44px)/1.08 Unbounded,sans-serif;letter-spacing:-.03em;margin:0 0 10px}
+.top p{margin:0;color:#C9D1D9;max-width:64ch}
+.tabs{display:none;gap:6px;margin-top:18px}
+.tabs button{flex:1;padding:11px 8px;border:1px solid #3A4651;border-radius:3px;background:transparent;color:#fff;font:600 15px Onest,sans-serif}
+.tabs button[aria-pressed=true]{background:var(--tape);border-color:var(--tape);color:var(--g)}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;padding-block:30px 60px;max-width:1300px;margin:0 auto}
+.col{display:grid;gap:16px;justify-items:center;align-content:start}
+.col h2{margin:0;font:500 20px Unbounded,sans-serif;letter-spacing:-.02em;justify-self:start}
+.col .like{margin:-8px 0 0;color:var(--muted);font-size:14px;justify-self:start}
+.pros{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14.5px;justify-self:stretch}
+.pros li{padding-left:22px;position:relative}
+.pros li::before{content:"+";position:absolute;left:4px;color:var(--deep);font-weight:700}
+.pros li.m::before{content:"−";color:#B4532A}
+.phone{width:100%;max-width:360px;height:720px;border-radius:38px;background:var(--g);padding:10px;box-shadow:0 30px 60px -30px rgba(16,22,29,.55)}
+.scr{position:relative;height:100%;border-radius:30px;overflow:hidden;background:var(--paper);display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 10px;background:var(--g);color:#fff}
+.bar img{height:16px}
+.bar small{color:var(--steel);font-size:12px}
+.body{flex:1;overflow-y:auto;padding:16px;display:grid;gap:14px;align-content:start}
+.q{font:500 18px/1.2 Unbounded,sans-serif;letter-spacing:-.02em;margin:0}
+.hint{font-size:13.5px;color:var(--muted);margin:-6px 0 0}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--w);border:1px solid var(--line);border-radius:6px;padding:4px}
+.seg button{border:0;border-radius:4px;background:transparent;padding:9px 4px;font:600 13px Onest,sans-serif;color:var(--muted);line-height:1.2}
+.seg button[aria-pressed=true]{background:var(--g);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--w);border-radius:99px;padding:8px 13px;font:500 14px Onest,sans-serif;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.box{background:var(--w);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:grid;gap:10px}
+.lab{font-size:13px;color:var(--muted);font-weight:500}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14.5px}
+.step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:4px}
+.step button{width:34px;height:34px;border:0;background:transparent;font-size:18px}
+.step output{min-width:26px;text-align:center;font-weight:600}
+.sw{width:42px;height:26px;border-radius:13px;background:var(--line);border:0;position:relative}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+.sw[aria-pressed=true]{background:var(--deep)}.sw[aria-pressed=true]::after{left:19px}
+.days{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.day{border:1px solid var(--line);background:var(--w);border-radius:5px;padding:6px 0;font:600 14px Onest,sans-serif;display:grid;line-height:1.15}
+.day small{font-size:10.5px;font-weight:500;color:var(--deep)}
+.day[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}.day[aria-pressed=true] small{color:var(--tape)}
+.price{background:var(--g);color:#fff;padding:12px 18px 14px;display:flex;align-items:end;justify-content:space-between;gap:10px}
+.price b{font:500 34px/1 Unbounded,sans-serif;letter-spacing:-.03em;white-space:nowrap}
+.price span{font-size:12px;color:var(--steel);text-align:right}
+.cta{border:0;border-radius:3px;background:var(--tape);color:var(--g);font:600 15px Onest,sans-serif;padding:13px;width:100%}
+.ghost{border:1px solid var(--line);background:var(--w);color:var(--ink)}
+/* 2 — диалог */
+.chat{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:84%;padding:10px 13px;border-radius:16px;font-size:14.5px;line-height:1.4;animation:pop .25s ease-out}
+.msg.bot{background:var(--w);border:1px solid var(--line);border-top-left-radius:4px;align-self:flex-start}
+.msg.me{background:var(--g);color:#fff;border-top-right-radius:4px;align-self:flex-end}
+.msg.card{align-self:stretch;max-width:none;background:var(--g);color:#fff;border-radius:12px;display:grid;gap:6px}
+.msg.card b{font:500 30px Unbounded,sans-serif;letter-spacing:-.03em}
+.msg.card small{color:var(--steel)}
+.replies{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 14px;border-top:1px solid var(--line);background:var(--w)}
+.typing{align-self:flex-start;color:var(--steel);font-size:13px;padding:4px 6px}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}}
+/* 3 — карточки */
+.prog{display:flex;gap:4px;padding:12px 16px 0}
+.prog i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.prog i.on{background:var(--deep)}
+.cards{flex:1;padding:18px 16px;display:grid;gap:14px;align-content:start;animation:pop .3s ease-out}
+.cards .q{font-size:22px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{border:1px solid var(--line);background:var(--w);border-radius:10px;padding:10px 10px 12px;display:grid;justify-items:start;gap:2px;text-align:left;font:inherit;color:inherit}
+.tile img{width:58px;height:58px;margin:-4px 0 2px -4px}
+.tile b{font:500 15px/1.15 Unbounded,sans-serif;letter-spacing:-.02em}
+.tile small{font-size:12.5px;color:var(--muted);line-height:1.3}
+.tile em{font-style:normal;font-weight:700;font-size:13.5px;margin-top:3px}
+.tile.wide{grid-column:1/-1;grid-template-columns:auto 1fr;align-items:center;column-gap:12px}
+.tile.wide img{grid-row:span 3;margin:0}
+.reveal{display:grid;gap:12px;text-align:center;justify-items:center;padding-top:10px}
+.reveal .big{font:500 54px/1 Unbounded,sans-serif;letter-spacing:-.04em}
+.sum{width:100%;text-align:left;background:var(--w);border:1px solid var(--line);border-radius:10px;padding:4px 12px}
+.sum div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.sum div:first-child{border-top:0}.sum span{color:var(--muted)}
+.back{border:0;background:none;color:var(--muted);font:500 14px Onest,sans-serif;padding:0;justify-self:start}
+.note{max-width:1300px;margin:0 auto;padding-bottom:40px;color:var(--muted);font-size:14px}
+@media (max-width:980px){.row{grid-template-columns:minmax(0,1fr);max-width:420px}.col{display:none}.col.on{display:grid}.tabs{display:flex}.phone{height:min(720px,calc(100svh - 150px));min-height:600px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<header class="top band">
+  <h1>Расчёт переезда: три подхода</h1>
+  <p>Все три — рабочие, с ценами по нашей формуле. Попробуйте каждый на телефоне и напишите в чат номер варианта, который нравится. Можно взять части из разных.</p>
+  <div class="tabs" role="tablist"><button data-tab="0" aria-pressed="true">1 · Конструктор</button><button data-tab="1" aria-pressed="false">2 · Диалог</button><button data-tab="2" aria-pressed="false">3 · Карточки</button></div>
+</header>
+
+<main class="row band">
+  <section class="col on" data-col="0">
+    <h2>1. Конструктор</h2>
+    <p class="like">Всё на одном экране, цена меняется сразу — как настройка машины на сайте Tesla</p>
+    <div class="phone"><div class="scr" id="A"></div></div>
+    <ul class="pros"><li>Самый быстрый: 4–5 нажатий до цены</li><li>Видно, как каждое решение меняет сумму</li><li class="m">Список вещей — только по кнопке «Уточнить»</li></ul>
+  </section>
+  <section class="col" data-col="1">
+    <h2>2. Диалог</h2>
+    <p class="like">Вопросы по одному, как в переписке с менеджером — так считают страховые и банки 2026</p>
+    <div class="phone"><div class="scr" id="B"></div></div>
+    <ul class="pros"><li>Ощущение живого общения, ничего лишнего на экране</li><li>Удобно одной рукой</li><li class="m">Сложнее вернуться и поменять ответ</li></ul>
+  </section>
+  <section class="col" data-col="2">
+    <h2>3. Карточки</h2>
+    <p class="like">Один крупный вопрос на весь экран, в конце — цена и сводка, как в Airbnb и Typeform</p>
+    <div class="phone"><div class="scr" id="C"></div></div>
+    <ul class="pros"><li>Крупно и красиво, хорошо для рекламы с телефона</li><li>Цена «открывается» в конце — эффект подарка</li><li class="m">Больше экранов, цена видна не сразу</li></ul>
+  </section>
+</main>
+<p class="note band">Цифры — пример по Варшаве из нынешней формулы (цены ещё не утверждены). После выбора перенесу вариант на сайт на 4 языках, с адресами, этажами, видео и отправкой заявки.</p>
+
+<script>
+{
+const $ = (s, r = document) => r.querySelector(s);
+const fmt = (n) => new Intl.NumberFormat('ru-RU').format(n).replace(/ /g, ' ') + ' zł';
+const r10 = (n) => Math.round(n / 10) * 10;
+// цены формулы сайта (move.ts): [Перевозка, Под ключ]; «наши коробки» и «4 этаж без лифта» — разница по формуле
+const SIZES = [
+  { k: 'studio', t: 'Кавалерка', d: '≈ 16 вещей · 20 коробок', ic: 'bed1', p: [1190, 2390], box: 200, fl: [25, 25] },
+  { k: 'two', t: '2 комнаты', d: '≈ 26 вещей · 40 коробок', ic: 'sofa', p: [1790, 3890], box: 300, fl: [50, 50] },
+  { k: 'three', t: '3 комнаты', d: '≈ 42 вещи · 60 коробок', ic: 'dtable', p: [2490, 5890], box: 500, fl: [75, 75] },
+  { k: 'house', t: 'Дом', d: '≈ 57 вещей · 90 коробок', ic: 'house', p: [3690, 9690], box: 700, fl: [125, 125] },
+];
+const PKG = [{ t: 'Бус с водителем', s: 'грузите вы', ic: 'wheel' }, { t: 'Перевозка', s: 'вещи в коробках', ic: 'boxes' }, { t: 'Под ключ', s: 'пакуем мы', ic: 'keys' }];
+const DAYS = [['вт 9', -0.1], ['ср 10', -0.1], ['чт 11', -0.1], ['пт 12', 0], ['сб 13', 0]];
+const price = (s) => {
+  if (s.pkg === 0) return 150 * s.hours;
+  const z = SIZES[s.size], i = s.pkg - 1;
+  let p = z.p[i] + (s.lift ? 0 : s.floor * z.fl[i]) + (s.pkg === 1 && s.ours ? z.box : 0);
+  return r10(p * (1 + (DAYS[s.day]?.[1] || 0)));
+};
+const ic = (n) => `<img src="icons/${n}.webp" alt="" width="58" height="58">`;
+const logo = '<img src="logo.svg" alt="MELBUS">';
+
+/* ---------- 1. Конструктор ---------- */
+const A = { pkg: 1, size: 1, floor: 2, lift: true, ours: false, day: 3, hours: 3 };
+function drawA() {
+  const el = $('#A');
+  el.innerHTML = `<div class="bar">${logo}<small>Расчёт переезда</small></div>
+  <div class="price"><b>${fmt(price(A))}</b><span>${A.pkg === 0 ? 'по часам, мин. 2 ч' : 'фиксированная<br>цена'}</span></div>
+  <div class="body">
+    <div><p class="lab">Что делаем</p><div class="seg">${PKG.map((p, i) => `<button data-a="pkg" data-v="${i}" aria-pressed="${A.pkg === i}">${p.t}<br><small style="font-weight:500;opacity:.75">${p.s}</small></button>`).join('')}</div></div>
+    ${A.pkg === 0 ? `<div class="box"><div class="line">Сколько часов нужен бус<span class="step"><button data-a="h" data-v="-1">−</button><output>${A.hours}</output><button data-a="h" data-v="1">+</button></span></div><p class="hint" style="margin:0">Грузите вы, водитель помогает. 150 zł в час.</p></div>` : `
+    <div><p class="lab">Что перевозим</p><div class="chips">${SIZES.map((z, i) => `<button class="chip" data-a="size" data-v="${i}" aria-pressed="${A.size === i}">${z.t}</button>`).join('')}</div>
+    <p class="hint" style="margin:8px 0 0">${SIZES[A.size].d} · <u>уточнить список</u></p></div>
+    <div class="box"><div class="line">Этаж<span class="step"><button data-a="f" data-v="-1">−</button><output>${A.floor}</output><button data-a="f" data-v="1">+</button></span></div>
+      <div class="line">Есть лифт<button class="sw" data-a="lift" aria-pressed="${A.lift}" aria-label="Лифт"></button></div></div>
+    ${A.pkg === 1 ? `<div class="box"><div class="line">Привезти наши белые коробки<button class="sw" data-a="ours" aria-pressed="${A.ours}" aria-label="Наши коробки"></button></div></div>` : '<p class="hint" style="margin:0">Коробки, упаковка, разборка и сборка мебели — уже в цене.</p>'}`}
+    <div><p class="lab">Когда</p><div class="days">${DAYS.map((d, i) => `<button class="day" data-a="day" data-v="${i}" aria-pressed="${A.day === i}">${d[0]}<small>${d[1] ? '−10 %' : '&nbsp;'}</small></button>`).join('')}</div></div>
+    <button class="cta">Получить оферту</button>
+  </div>`;
+}
+$('#A').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const v = +b.dataset.v, a = b.dataset.a;
+  if (a === 'pkg') A.pkg = v; if (a === 'size') A.size = v; if (a === 'day') A.day = v;
+  if (a === 'f') A.floor = Math.max(0, Math.min(10, A.floor + v)); if (a === 'h') A.hours = Math.max(2, Math.min(10, A.hours + v));
+  if (a === 'lift') A.lift = !A.lift; if (a === 'ours') A.ours = !A.ours;
+  drawA();
+});
+
+/* ---------- 2. Диалог ---------- */
+let B, log;
+const QB = [
+  { q: 'Здравствуйте! Я посчитаю переезд за минуту. Что нужно?', a: PKG.map((p, i) => [p.t, () => { B.pkg = i; }]) },
+  { q: 'Что перевозим?', when: () => B.pkg > 0, a: SIZES.map((z, i) => [z.t, () => { B.size = i; }]) },
+  { q: 'Сколько часов нужен бус? Если не уложитесь — доплата по 150 zł за час.', when: () => B.pkg === 0, a: [2, 3, 4, 5].map((h) => [h + ' ч', () => { B.hours = h; }]) },
+  { q: 'На каком этаже квартира и есть ли лифт?', when: () => B.pkg > 0, a: [['Есть лифт', () => { B.lift = true; }], ['2 этаж без лифта', () => { B.lift = false; B.floor = 2; }], ['4 этаж без лифта', () => { B.lift = false; B.floor = 4; }]] },
+  { q: 'Коробки у вас свои или привезти наши белые?', when: () => B.pkg === 1, a: [['Свои', () => { B.ours = false; }], ['Привезите ваши', () => { B.ours = true; }]] },
+  { q: 'Когда переезд? Вт–чт в середине месяца — на 10 % дешевле.', a: DAYS.map((d, i) => [d[0] + (d[1] ? ' · −10 %' : ''), () => { B.day = i; }]) },
+];
+function startB() { B = { pkg: 1, size: 1, floor: 0, lift: true, ours: false, day: 3, hours: 3, i: 0 }; log = []; $('#B').innerHTML = `<div class="bar">${logo}<small>онлайн</small></div><div class="chat"></div><div class="replies"></div>`; askB(); }
+function askB() {
+  while (B.i < QB.length && QB[B.i].when && !QB[B.i].when()) B.i++;
+  const chat = $('#B .chat'), rep = $('#B .replies');
+  if (B.i >= QB.length) {
+    chat.insertAdjacentHTML('beforeend', `<div class="msg card"><small>Ваша фиксированная цена</small><b>${fmt(price(B))}</b><small>${B.pkg === 0 ? 'по часам · 150 zł/ч' : 'не изменится в день переезда'}</small></div><div class="msg bot">Оставьте телефон — менеджер пришлёт оферту в WhatsApp.</div>`);
+    rep.innerHTML = '<button class="cta">Оставить телефон</button><button class="chip" data-r="again">Начать заново</button>';
+    chat.scrollTop = chat.scrollHeight; return;
+  }
+  const q = QB[B.i];
+  rep.innerHTML = '';
+  chat.insertAdjacentHTML('beforeend', '<div class="typing">MELBUS печатает…</div>');
+  chat.scrollTop = chat.scrollHeight;
+  setTimeout(() => {
+    chat.querySelector('.typing')?.remove();
+    chat.insertAdjacentHTML('beforeend', `<div class="msg bot">${q.q}</div>`);
+    rep.innerHTML = q.a.map((x, j) => `<button class="chip" data-r="${j}">${x[0]}</button>`).join('');
+    chat.scrollTop = chat.scrollHeight;
+  }, 550);
+}
+$('#B').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-r]'); if (!b) return;
+  if (b.dataset.r === 'again') { startB(); return; }
+  const x = QB[B.i].a[+b.dataset.r]; x[1]();
+  $('#B .chat').insertAdjacentHTML('beforeend', `<div class="msg me">${x[0]}</div>`);
+  B.i++; askB();
+});
+
+/* ---------- 3. Карточки ---------- */
+let C;
+const STEPS_C = ['pkg', 'size', 'floor', 'boxes', 'day', 'done'];
+const flowC = () => STEPS_C.filter((k) => !(C.pkg === 0 && (k === 'size' || k === 'floor' || k === 'boxes')) && !(C.pkg === 2 && k === 'boxes'));
+function drawC() {
+  const fl = flowC(), i = fl.indexOf(C.at), el = $('#C');
+  const tiles = (arr) => `<div class="tiles">${arr.join('')}</div>`;
+  let body = '';
+  if (C.at === 'pkg') body = `<p class="q">Что нужно?</p>${tiles([
+    `<button class="tile wide" data-c="pkg" data-v="1">${ic('boxes')}<b>Перевозка</b><small>Вы пакуете, мы выносим, везём и заносим</small><em>от 1 190 zł</em></button>`,
+    `<button class="tile wide" data-c="pkg" data-v="2">${ic('keys')}<b>Под ключ</b><small>Привезём коробки, всё упакуем и соберём</small><em>от 2 390 zł</em></button>`,
+    `<button class="tile wide" data-c="pkg" data-v="0">${ic('wheel')}<b>Бус с водителем</b><small>Грузите вы, мы везём</small><em>150 zł/ч</em></button>`])}`;
+  if (C.at === 'size') body = `<p class="q">Что перевозим?</p>${tiles(SIZES.map((z, j) => `<button class="tile" data-c="size" data-v="${j}">${ic(z.ic)}<b>${z.t}</b><small>${z.d}</small><em>≈ ${fmt(z.p[C.pkg - 1])}</em></button>`))}`;
+  if (C.at === 'floor') body = `<p class="q">Этаж и лифт</p><p class="hint">Там, откуда переезжаете</p>${tiles([[0, true, 'Есть лифт'], [0, false, 'Партер'], [2, false, '1–2 этаж без лифта'], [4, false, '3–5 этаж без лифта']].map(([f, l, t]) => `<button class="tile" data-c="floor" data-v="${f}" data-l="${l}">${ic('pin')}<b>${t}</b></button>`))}`;
+  if (C.at === 'boxes') body = `<p class="q">Коробки</p>${tiles([`<button class="tile wide" data-c="ours" data-v="0">${ic('box')}<b>У меня свои</b><small>Ничего не доплачиваете</small></button>`, `<button class="tile wide" data-c="ours" data-v="1">${ic('boxes')}<b>Привезите белые MELBUS</b><small>8 zł за коробку, привезём заранее</small><em>+ ${fmt(SIZES[C.size].box)}</em></button>`])}`;
+  if (C.at === 'day') body = `<p class="q">Когда переезд?</p><p class="hint">Вт–чт в середине месяца — на 10 % дешевле</p>${tiles(DAYS.map((d, j) => `<button class="tile" data-c="day" data-v="${j}">${ic('calendar')}<b>${d[0]}</b><small>${d[1] ? '−10 %' : 'обычная цена'}</small></button>`))}`;
+  if (C.at === 'done') body = `<div class="reveal"><p class="lab" style="margin:0">Ваша фиксированная цена</p><div class="big">${fmt(price(C))}</div><p class="hint" style="margin:0">Не изменится в день переезда</p>
+    <div class="sum"><div><span>Пакет</span>${PKG[C.pkg].t}</div>${C.pkg ? `<div><span>Что везём</span>${SIZES[C.size].t}</div>` : `<div><span>Время</span>${C.hours} ч</div>`}<div><span>Дата</span>${DAYS[C.day][0]}</div></div>
+    <button class="cta">Получить оферту в WhatsApp</button><button class="cta ghost" data-c="again">Посчитать заново</button></div>`;
+  el.innerHTML = `<div class="bar">${logo}<small>${i + 1} из ${fl.length}</small></div><div class="prog">${fl.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div>
+  <div class="cards">${i > 0 && C.at !== 'done' ? '<button class="back" data-c="back">← Назад</button>' : ''}${body}</div>`;
+}
+function nextC() { const fl = flowC(); C.at = fl[fl.indexOf(C.at) + 1]; drawC(); }
+function startC() { C = { at: 'pkg', pkg: 1, size: 1, floor: 0, lift: true, ours: false, day: 3, hours: 3 }; drawC(); }
+$('#C').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-c]'); if (!b) return;
+  const a = b.dataset.c, v = +b.dataset.v;
+  if (a === 'again') return startC();
+  if (a === 'back') { const fl = flowC(); C.at = fl[Math.max(0, fl.indexOf(C.at) - 1)]; return drawC(); }
+  if (a === 'pkg') C.pkg = v; if (a === 'size') C.size = v; if (a === 'day') C.day = v; if (a === 'ours') C.ours = !!v;
+  if (a === 'floor') { C.floor = v; C.lift = b.dataset.l === 'true'; }
+  setTimeout(nextC, 160);
+});
+
+/* вкладки на телефоне */
+document.querySelector('.tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  document.querySelectorAll('[data-col]').forEach((c) => c.classList.toggle('on', c.dataset.col === b.dataset.tab));
+});
+drawA(); startB(); startC();
+}
+</script>

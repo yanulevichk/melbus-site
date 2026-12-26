@@ -19,6 +19,13 @@ export interface Env {
   DB?: D1Database;
   /** MELBUS OS: фото с заказов (R2). Привязка в wrangler.toml */
   MEDIA?: R2Bucket;
+  /** только для проверки на своём компьютере: '1' разрешает POST crm/tick с подставным временем { now }. В Cloudflare НЕ задавать */
+  OS_TEST?: string;
+  /** ставит сам сервер MELBUS OS на время запроса: адрес сайта (для ссылок в сообщениях) и «доделать после ответа» */
+  ORIGIN?: string;
+  CTX?: { waitUntil(p: Promise<unknown>): void };
+  /** счётчик обращений к базе за этот запрос (server/os/db.ts → counted). Есть не всегда: в проверке (OS_TEST), у приёма событий и у планировщика */
+  Q?: { n: number; pending: number; tasks: Promise<unknown>[] | null };
 }
 
 export const json = (data: unknown, status = 200) =>

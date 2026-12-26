@@ -5,11 +5,11 @@
  * Свои файлы — сначала сеть (свежая версия), без сети — из кэша. Шрифты не меняются — сначала кэш.
  * Обновление оболочки — сменить VERSION.
  */
-const VERSION = 'melbus-t-v1';
+const VERSION = 'melbus-t-v2';   // v2 (23.12.2026): этап 2 — plan.js, boxes.js, after.js
 const FONTS = ['onest-cyrillic-ext', 'onest-cyrillic', 'onest-latin-ext', 'onest-latin', 'unbounded-cyrillic-ext', 'unbounded-cyrillic', 'unbounded-latin-ext', 'unbounded-latin']
   .map((f) => `/os/fonts/${f}-wght-normal.woff2`);
 const SHELL = [
-  '/t/', '/t/ui.css', '/t/ui.js', '/t/i18n.js', '/t/app.js', '/t/box.js', '/t/manifest.webmanifest',
+  '/t/', '/t/ui.css', '/t/ui.js', '/t/i18n.js', '/t/app.js', '/t/plan.js', '/t/boxes.js', '/t/after.js', '/t/box.js', '/t/manifest.webmanifest',
   '/os/api.js', '/os/os.js', '/os/os.css', '/os/fonts.css', ...FONTS,
   '/brand/melbus-dark.svg', '/brand/melbus-light.svg', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/img/icons/box.webp',
 ];

@@ -2,13 +2,14 @@
  * POST /api/offer/accept { id, s, agree: true } — клиент принимает оферту → отметка + сообщение в Telegram.
  * С базой MELBUS OS сразу создаётся заказ, а клиент получает ссылку на свой кабинет переезда (track).
  */
+import { measured } from '../../../server/os/db';
 import { json, type Env } from '../../../server/env';
 import { publicOffer, offerAcceptedMsg, ID_RE, type Offer } from '../../../server/offer';
 import { verify } from '../../../server/sign';
 import { sendTelegram, esc } from '../../../server/telegram';
 import { offerLoad, offerAccept, trackUrl } from '../../../server/os/bridge';
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<Env> = ({ request, env: base }) => measured(base, async (env) => {
   let b: { id?: string; s?: string; agree?: boolean };
   try { b = await request.json(); } catch { return json({ ok: false, error: 'bad_request' }, 400); }
   const id = String(b.id || '');
@@ -41,4 +42,4 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   await env.VIDEOS.put(key, JSON.stringify(o), { httpMetadata: { contentType: 'application/json' } });
   await sendTelegram(env, offerAcceptedMsg(o)).catch((e) => console.error('telegram', e));
   return json({ ok: true, offer: publicOffer(o) });
-};
+});

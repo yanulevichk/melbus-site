@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<title>Документ заказа · Пульт MELBUS</title>
+<link rel="icon" href="/brand/mark-dark.svg">
+<link rel="stylesheet" href="/os/fonts.css">
+<style>
+/* Документы заказа (A4): #job=<номер>&doc=sheet — лист заказа для бригады (по-русски); doc=protocol — протокол приёмки на языке клиента.
+   Данные: GET crm/jobs/<id> и GET crm/jobs/<id>/protocol?lang= (docs/crm/API.md → «Документы заказа»). Печать и PDF — средствами браузера. */
+:root { --g: #10161D; --tape: #14DCD5; --deep: #077E79; --muted: #5B6673; --line: #DCE1E7; --paper: #F4F6F8; --display: 'Unbounded', 'Arial Black', sans-serif; --text: 'Onest', system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--paper); color: var(--g); font: 13px/1.45 var(--text); -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+.bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; background: var(--g); color: #DDE4EA; }
+.bar a, .bar button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border: 1px solid #2F3A46; border-radius: 3px; background: none; color: #fff; font: 500 14px var(--text); text-decoration: none; cursor: pointer; }
+.bar .go { background: var(--tape); border-color: var(--tape); color: var(--g); margin-left: auto; }
+.bar .on { background: #fff; color: var(--g); border-color: #fff; }
+.bar span { font-size: 13px; color: #AEB8C2; }
+.langs { display: inline-flex; gap: 4px; }
+.sheet { width: min(210mm, 100%); min-height: 270mm; margin: 18px auto 40px; padding: 14mm 14mm 16mm; background: #fff; box-shadow: 0 10px 40px rgba(16, 22, 29, .14); }
+.state { max-width: 520px; margin: 60px auto; padding: 24px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--tape); border-radius: 8px; font-size: 15px; }
+.state h1 { font: 300 22px var(--display); letter-spacing: -.03em; margin: 0 0 8px; }
+.state a { color: var(--deep); font-weight: 500; }
+header.h { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 10px; border-bottom: 3px solid var(--tape); }
+header.h img { width: 42mm; height: auto; }
+header.h div { text-align: right; }
+h1 { margin: 0; font: 300 22px/1.1 var(--display); letter-spacing: -.04em; }
+h2 { margin: 16px 0 6px; font: 400 12.5px var(--display); letter-spacing: -.01em; padding-bottom: 4px; border-bottom: 1px solid var(--line); break-after: avoid; }
+p { margin: 0; }
+.id { font: 600 14px ui-monospace, Menlo, Consolas, monospace; }
+.muted { color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+.grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kv { display: grid; gap: 1px; min-width: 0; }
+.kv span { color: var(--muted); font-size: 11px; }
+.kv b { font-weight: 600; overflow-wrap: anywhere; }
+.adr { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; break-inside: avoid; }
+.adr i { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%; background: var(--g); color: #fff; font: 600 10px var(--text); font-style: normal; }
+.adr i.b { background: var(--tape); color: var(--g); }
+.adr b { overflow-wrap: anywhere; }
+.adr small { display: block; margin-top: 2px; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
+.adr small.n { color: var(--g); }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { text-align: left; font-weight: 500; font-size: 10.5px; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); }
+td { padding: 5px 6px; border-bottom: 1px solid #EBEEF1; vertical-align: top; overflow-wrap: anywhere; }
+tr { break-inside: avoid; }
+.r { text-align: right; white-space: nowrap; }
+.c { text-align: center; }
+.box { display: inline-block; width: 12px; height: 12px; border: 1.2px solid var(--g); border-radius: 2px; vertical-align: -2px; }
+.box.on { background: var(--g); box-shadow: inset 0 0 0 2px #fff; }
+.sum { margin-top: 8px; margin-left: auto; width: min(100%, 78mm); }
+.sum div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid #EBEEF1; }
+.sum .t { font-weight: 600; border-bottom: 0; font-size: 14px; }
+.note { padding: 8px 10px; border-left: 3px solid var(--tape); background: var(--paper); border-radius: 0 6px 6px 0; overflow-wrap: anywhere; }
+.sign { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; break-inside: avoid; }
+.sign > div { min-width: 0; }
+.sign .line { height: 26mm; border-bottom: 1px solid var(--g); display: flex; align-items: flex-end; justify-content: center; }
+.sign img { max-width: 100%; max-height: 24mm; object-fit: contain; }
+.sign small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.rooms { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.rooms span { display: inline-flex; align-items: center; gap: 5px; }
+.rooms i { width: 8px; height: 14px; border-radius: 2px; background: var(--c); }
+.lines { height: 22mm; background: repeating-linear-gradient(#fff 0 7mm, #C9CFD6 7mm calc(7mm + .5px)); }
+footer.f { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; color: var(--muted); font-size: 10.5px; }
+@media (max-width: 700px) {
+  .sheet { margin: 0; padding: 18px 14px 28px; box-shadow: none; min-height: 0; }
+  .grid, .grid--3, .sign { grid-template-columns: minmax(0, 1fr); }
+  header.h img { width: 110px; }
+  .bar .go { margin-left: 0; flex: 1 1 100%; }
+  .tw { overflow-x: auto; }
+}
+@media print {
+  @page { size: A4; margin: 12mm 12mm 14mm; }
+  html, body { background: #fff !important; }
+  .bar { display: none !important; }
+  .sheet { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="bar" id="bar" hidden>
+  <a id="back" href="/team/">← К заказу</a>
+  <span id="langs" class="langs" hidden></span>
+  <button class="go" type="button" id="go">Печать или сохранить PDF</button>
+</div>
+<main id="doc" aria-live="polite"><div class="state"><h1>Открываем документ…</h1></div></main>
+
+<script src="/os/api.js"></script>
+<script>
+(() => {
+  'use strict';
+  const esc = MOS.esc, $ = (s) => document.querySelector(s);
+  const q = new URLSearchParams(location.hash.slice(1));
+  const id = q.get('job') || '', kind = q.get('doc') === 'protocol' ? 'protocol' : 'sheet';
+  const TZ = 'Europe/Warsaw', LOC = { ru: 'ru-RU', pl: 'pl-PL', uk: 'uk-UA', en: 'en-GB' };
+  const zl = (gr, l = 'ru') => MOS.zl(gr, l, true);
+  const date = (ymd, l) => (ymd ? new Intl.DateTimeFormat(LOC[l], { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date(`${ymd}T12:00:00Z`)) : '—');
+  const dt = (iso, l) => (iso ? new Intl.DateTimeFormat(LOC[l], { timeZone: TZ, day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '—');
+  const tm = (iso, l) => (iso ? new Intl.DateTimeFormat(LOC[l], { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '');
+  const phone = (p) => { const m = String(p || '').match(/^\+48(\d{3})(\d{3})(\d{3})$/); return m ? `+48 ${m[1]} ${m[2]} ${m[3]}` : String(p || ''); };
+  const state = (h, t) => { $('#doc').innerHTML = `<div class="state"><h1>${h}</h1><p>${t}</p></div>`; };
+  const ERR = { login: ['Нужно войти в Пульт', 'Откройте <a href="/team/">Пульт</a>, войдите и нажмите кнопку документа в заказе ещё раз.'], role: ['Нет доступа', 'Документы заказа открывают владелец и менеджер.'],
+    not_found: ['Заказ не найден', 'Проверьте номер заказа — возможно, ссылка устарела.'], not_ready: ['Протокола ещё нет', 'Протокол приёмки появится, когда клиент подпишет приёмку на телефоне бригадира.'],
+    offline: ['Нет связи', 'Проверьте интернет и обновите страницу.'] };
+  const fail = (e) => { const [h, t] = ERR[e && e.code] || ['Не получилось открыть документ', 'Обновите страницу. Если не поможет — откройте документ из заказа ещё раз.']; state(h, t); };
+  let M = null;
+  const mt = (list, key, v, l) => MOS.t((M[list] || []).find((x) => x[key] === v)?.t, l) || '';
+
+  /* ---------- лист заказа (по-русски, для бригады) ---------- */
+  const HOUSE = ['блок', 'каменица', 'дом'], DOOR = ['бус у подъезда', 'до 50 м от подъезда', 'дальше 50 м'];
+  function sheet(j) {
+    const A = (a, k) => `<div class="adr"><p><i class="${k === 'B' ? 'b' : ''}">${k}</i><b>${esc(a?.address || 'адрес уточняется')}</b></p>
+      <small>этаж ${a?.floor ?? 0}${Number(a?.floor) > 0 ? (a.lift ? ', лифт есть' : ', без лифта') : ''} · ${HOUSE[a?.house || 0]} · ${DOOR[a?.door || 0]}</small>
+      ${a?.access_notes ? `<small class="n">Менеджер: ${esc(a.access_notes)}</small>` : ''}${a?.client_note ? `<small class="n">Клиент: ${esc(a.client_note)}</small>` : ''}</div>`;
+    const crew = j.crew || [], vans = [...new Map(crew.filter((c) => c.van_id).map((c) => [c.van_id, c])).values()];
+    const inc = j.changes.filter((c) => c.included), extra = j.changes.filter((c) => !c.included && ['approved', 'done'].includes(c.status));
+    const rooms = {}; j.boxes.forEach((b) => { rooms[b.room] = (rooms[b.room] || 0) + 1; });
+    return `<article class="sheet">
+      <header class="h"><img src="/brand/melbus-light.svg" alt="MELBUS"><div><h1>Лист заказа</h1><p class="id">${esc(j.id)}</p></div></header>
+      <div class="grid grid--3" style="margin-top:12px">
+        <div class="kv"><span>Дата</span><b>${esc(date(j.date, 'ru'))}</b></div><div class="kv"><span>Приезд бригады</span><b>${esc(j.window || 'время уточняется')}</b></div><div class="kv"><span>Пакет</span><b>${esc(mt('levels', 'id', j.level, 'ru'))}${j.pay === 'hourly' ? ' · по часам' : ''}</b></div>
+        <div class="kv"><span>Клиент</span><b>${esc(j.client?.name || '—')}</b></div><div class="kv"><span>Телефон клиента</span><b>${esc(phone(j.client?.phone) || '—')}</b></div><div class="kv"><span>Язык клиента</span><b>${esc({ pl: 'польский', en: 'английский', ru: 'русский', uk: 'украинский' }[j.client?.lang] || '—')}</b></div>
+      </div>
+      <h2>Адреса</h2><div class="grid">${A(j.from, 'A')}${A(j.to, 'B')}</div>
+      <h2>Бригада и бусы</h2>
+      ${crew.length ? `<table><thead><tr><th>Кто</th><th>Роль</th><th>Телефон</th><th>Бус</th></tr></thead><tbody>${crew.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(mt('roles', 'id', c.role, 'ru'))}</td><td>${esc(phone(c.phone))}</td><td>${c.van_name ? `${esc(c.van_name)} · ${esc(c.plate || '')}` : '—'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Бригада ещё не назначена.</p>'}
+      <div class="grid grid--3" style="margin-top:8px"><div class="kv"><span>Людей по расчёту</span><b>${j.crew_size || '—'}</b></div><div class="kv"><span>Бусов по расчёту / назначено</span><b>${j.vans_needed || '—'} / ${vans.length}</b></div><div class="kv"><span>План времени</span><b>${j.plan_hours != null ? `${String(j.plan_hours).replace('.', ',')} ч` : '—'}</b></div></div>
+      ${j.notes ? `<h2>Заметки менеджера</h2><p class="note">${esc(j.notes)}</p>` : ''}
+      <h2>Вещи${j.items.length ? ` · ${j.items.reduce((a, it) => a + Number(it.qty || 0), 0)} шт.` : ''}</h2>
+      ${j.items.length ? `<table><thead><tr><th style="width:18px"></th><th>Вещь</th><th class="r">Шт.</th><th>Разборка и сборка</th></tr></thead><tbody>${j.items.map((it) => `<tr><td><i class="box"></i></td><td><b>${esc(it.name)}</b>${it.spec ? `<br><span class="muted">${esc(it.spec)}</span>` : ''}</td><td class="r">${it.qty}</td><td>${it.asm ? 'да' : '—'}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">${j.level === 1 ? 'Бус с водителем: грузит клиент, список вещей не ведём.' : 'Списка нет — отметьте вещи на месте в приложении.'}</p>`}
+      ${inc.length || extra.length ? `<h2>Что ещё сделать</h2><table><tbody>${inc.map((c) => `<tr><td style="width:18px"><i class="box"></i></td><td>${esc(c.title)}${c.qty > 1 ? ` × ${c.qty}` : ''}</td><td class="r muted">входит в цену</td></tr>`).join('')}${extra.map((c) => `<tr><td style="width:18px"><i class="box ${c.status === 'done' ? 'on' : ''}"></i></td><td>${esc(c.title)}${c.qty > 1 ? ` × ${c.qty}` : ''}</td><td class="r">доп. работа · ${zl(Number(c.price) * Number(c.qty || 1))}</td></tr>`).join('')}</tbody></table>` : ''}
+      <h2>Коробки</h2>
+      <div class="grid grid--3"><div class="kv"><span>По плану</span><b>${j.boxes_planned || 0}</b></div><div class="kv"><span>Уже упаковано</span><b>${j.boxes.length}</b></div><div class="kv"><span>По комнатам</span><b class="rooms">${Object.keys(rooms).length ? Object.entries(rooms).map(([r, n]) => { const R = (M.rooms || []).find((x) => x.id === r); return `<span><i style="--c:${esc(R?.c || '#DCE1E7')}"></i>${esc(MOS.t(R?.n, 'ru') || r)} ${n}</span>`; }).join('') : '—'}</b></div></div>
+      <h2>Деньги</h2>
+      <div class="sum"><div><span>Цена заказа (с VAT)</span><b>${zl(j.total)}</b></div><div><span>Уже оплачено</span><b>${zl(j.paid)}</b></div><div class="t"><span>Получить с клиента</span><b>${zl(j.due)}</b></div></div>
+      <p class="muted" style="margin-top:6px">Цена фиксированная. Любая доп. работа — только после подписи клиента в приложении, до начала.</p>
+      <h2>Отметки бригады</h2><div class="lines"></div>
+      <footer class="f"><span>MELBUS · лист заказа ${esc(j.id)}</span><span>Напечатано ${esc(dt(new Date().toISOString(), 'ru'))}</span></footer>
+    </article>`;
+  }
+
+  /* ---------- протокол приёмки (на языке клиента) ---------- */
+  const L = {
+    title: { ru: 'Протокол приёмки', pl: 'Protokół odbioru', uk: 'Протокол приймання', en: 'Handover report' },
+    order: { ru: 'Заказ', pl: 'Zlecenie', uk: 'Замовлення', en: 'Order' }, date: { ru: 'Дата переезда', pl: 'Data przeprowadzki', uk: 'Дата переїзду', en: 'Moving date' },
+    done: { ru: 'Завершён', pl: 'Zakończono', uk: 'Завершено', en: 'Completed' }, client: { ru: 'Клиент', pl: 'Klient', uk: 'Клієнт', en: 'Client' },
+    pkg: { ru: 'Пакет', pl: 'Pakiet', uk: 'Пакет', en: 'Package' }, from: { ru: 'Откуда', pl: 'Skąd', uk: 'Звідки', en: 'From' }, to: { ru: 'Куда', pl: 'Dokąd', uk: 'Куди', en: 'To' },
+    floor: { ru: 'этаж', pl: 'piętro', uk: 'поверх', en: 'floor' }, lift: { ru: 'лифт', pl: 'winda', uk: 'ліфт', en: 'lift' }, nolift: { ru: 'без лифта', pl: 'bez windy', uk: 'без ліфта', en: 'no lift' },
+    crew: { ru: 'Бригада', pl: 'Ekipa', uk: 'Бригада', en: 'Crew' }, steps: { ru: 'Что сделано', pl: 'Wykonane prace', uk: 'Що зроблено', en: 'Work completed' },
+    step: { ru: 'Шаг', pl: 'Etap', uk: 'Крок', en: 'Step' }, time: { ru: 'Время', pl: 'Czas', uk: 'Час', en: 'Time' }, skipped: { ru: 'не требовался', pl: 'nie dotyczy', uk: 'не потрібен', en: 'not needed' },
+    items: { ru: 'Вещи', pl: 'Rzeczy', uk: 'Речі', en: 'Items' }, item: { ru: 'Вещь', pl: 'Rzecz', uk: 'Річ', en: 'Item' }, qty: { ru: 'Шт.', pl: 'Szt.', uk: 'Шт.', en: 'Qty' }, ready: { ru: 'Готово', pl: 'Gotowe', uk: 'Готово', en: 'Done' },
+    boxes: { ru: 'Коробки', pl: 'Kartony', uk: 'Коробки', en: 'Boxes' }, bTotal: { ru: 'Всего', pl: 'Razem', uk: 'Усього', en: 'Total' }, bDeliv: { ru: 'Привезено', pl: 'Dostarczono', uk: 'Привезено', en: 'Delivered' }, bUnp: { ru: 'Распаковано', pl: 'Rozpakowano', uk: 'Розпаковано', en: 'Unpacked' },
+    incl: { ru: 'Входит в цену', pl: 'W cenie', uk: 'Входить у ціну', en: 'Included in the price' }, extra: { ru: 'Дополнительные работы с согласием клиента', pl: 'Prace dodatkowe za zgodą klienta', uk: 'Додаткові роботи за згодою клієнта', en: 'Extra work agreed by the client' },
+    work: { ru: 'Работа', pl: 'Praca', uk: 'Робота', en: 'Work' }, amount: { ru: 'Сумма', pl: 'Kwota', uk: 'Сума', en: 'Amount' }, agreed: { ru: 'Согласие', pl: 'Zgoda', uk: 'Згода', en: 'Consent' },
+    via: { offer: { ru: 'в оферте', pl: 'w ofercie', uk: 'в оферті', en: 'in the offer' }, phone: { ru: 'по телефону', pl: 'telefonicznie', uk: 'телефоном', en: 'by phone' }, link: { ru: 'по ссылке', pl: 'przez link', uk: 'за посиланням', en: 'via link' }, signature: { ru: 'подпись', pl: 'podpis', uk: 'підпис', en: 'signature' } },
+    pays: { ru: 'Оплаты', pl: 'Płatności', uk: 'Оплати', en: 'Payments' },
+    pk: { deposit: { ru: 'Задаток', pl: 'Zadatek', uk: 'Завдаток', en: 'Deposit' }, final: { ru: 'Остаток', pl: 'Pozostała kwota', uk: 'Залишок', en: 'Balance' }, extra: { ru: 'Доп. работы', pl: 'Prace dodatkowe', uk: 'Дод. роботи', en: 'Extra work' }, refund: { ru: 'Возврат', pl: 'Zwrot', uk: 'Повернення', en: 'Refund' } },
+    price: { ru: 'Цена', pl: 'Cena', uk: 'Ціна', en: 'Price' }, extras: { ru: 'Доп. работы', pl: 'Prace dodatkowe', uk: 'Дод. роботи', en: 'Extra work' }, total: { ru: 'Итого', pl: 'Razem', uk: 'Разом', en: 'Total' },
+    paid: { ru: 'Оплачено', pl: 'Zapłacono', uk: 'Сплачено', en: 'Paid' }, due: { ru: 'К оплате', pl: 'Do zapłaty', uk: 'До сплати', en: 'Balance due' }, vat: { ru: 'Все суммы с VAT', pl: 'Wszystkie kwoty brutto', uk: 'Усі суми з VAT', en: 'All amounts include VAT' },
+    remarks: { ru: 'Замечания', pl: 'Uwagi', uk: 'Зауваження', en: 'Remarks' }, none: { ru: 'Замечаний нет', pl: 'Brak uwag', uk: 'Зауважень немає', en: 'No remarks' },
+    note: { ru: 'Комментарий клиента', pl: 'Komentarz klienta', uk: 'Коментар клієнта', en: 'Client’s comment' }, rating: { ru: 'Оценка', pl: 'Ocena', uk: 'Оцінка', en: 'Rating' },
+    sClient: { ru: 'Подпись клиента', pl: 'Podpis klienta', uk: 'Підпис клієнта', en: 'Client’s signature' }, sFirm: { ru: 'От имени MELBUS', pl: 'W imieniu MELBUS', uk: 'Від імені MELBUS', en: 'On behalf of MELBUS' },
+    accepted: { ru: 'Принято', pl: 'Odebrano', uk: 'Прийнято', en: 'Accepted' },
+  };
+  function protocol(p, l) {
+    const t = (k) => L[k][l] || L[k].pl;
+    const A = (a, k, cap) => `<div class="adr"><p><i class="${k === 'B' ? 'b' : ''}">${k}</i><b>${esc(a?.address || '—')}</b></p><small>${cap} · ${t('floor')} ${a?.floor ?? 0}${Number(a?.floor) > 0 ? `, ${a.lift ? t('lift') : t('nolift')}` : ''}</small></div>`;
+    const stName = (s) => MOS.t((M.stages || [])[Number(s.stage) - 1]?.t, l) || `${t('step')} ${s.stage}`;
+    const c = p.company || {};
+    return `<article class="sheet" lang="${l}">
+      <header class="h"><img src="/brand/melbus-light.svg" alt="MELBUS"><div><h1>${t('title')}</h1><p class="id">${esc(p.id)}</p></div></header>
+      <div class="grid grid--3" style="margin-top:12px">
+        <div class="kv"><span>${t('client')}</span><b>${esc(p.client?.name || '—')}</b></div><div class="kv"><span>${t('date')}</span><b>${esc(date(p.date, l))}</b></div><div class="kv"><span>${t('pkg')}</span><b>${esc(mt('levels', 'id', p.level, l))}</b></div>
+      </div>
+      <div class="grid" style="margin-top:10px">${A(p.from, 'A', t('from'))}${A(p.to, 'B', t('to'))}</div>
+      ${(p.crew || []).length ? `<h2>${t('crew')}</h2><p>${p.crew.map((x) => `${esc(x.name)} (${esc(mt('roles', 'id', x.role, l))}${x.plate ? `, ${esc(x.plate)}` : ''})`).join(' · ')}</p>` : ''}
+      <h2>${t('steps')}</h2>
+      <table><thead><tr><th style="width:18px"></th><th>${t('step')}</th><th class="r">${t('time')}</th></tr></thead><tbody>${(p.stages || []).map((s) => `<tr><td><i class="box ${s.status === 'done' ? 'on' : ''}"></i></td><td>${esc(stName(s))}</td><td class="r">${s.status === 'done' ? `${tm(s.started_at, l)}–${tm(s.ended_at, l)}` : s.status === 'skipped' ? t('skipped') : '—'}</td></tr>`).join('')}</tbody></table>
+      ${(p.items || []).length ? `<h2>${t('items')}</h2><table><thead><tr><th>${t('item')}</th><th class="r">${t('qty')}</th><th class="c">${t('ready')}</th></tr></thead><tbody>${p.items.map((it) => `<tr><td><b>${esc(it.name)}</b>${it.spec ? `<br><span class="muted">${esc(it.spec)}</span>` : ''}</td><td class="r">${it.qty}</td><td class="c"><i class="box ${it.done ? 'on' : ''}"></i></td></tr>`).join('')}</tbody></table>` : ''}
+      ${p.boxes && p.boxes.total ? `<h2>${t('boxes')}</h2><div class="grid grid--3"><div class="kv"><span>${t('bTotal')}</span><b>${p.boxes.total}</b></div><div class="kv"><span>${t('bDeliv')}</span><b>${p.boxes.delivered} / ${p.boxes.total}</b></div><div class="kv"><span>${t('bUnp')}</span><b>${p.boxes.unpacked} / ${p.boxes.total}</b></div></div>` : ''}
+      ${(p.included || []).length ? `<h2>${t('incl')}</h2><table><tbody>${p.included.map((x) => `<tr><td style="width:18px"><i class="box ${x.done ? 'on' : ''}"></i></td><td>${esc(x.title)}${x.qty > 1 ? ` × ${x.qty}` : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${(p.changes || []).length ? `<h2>${t('extra')}</h2><table><thead><tr><th>${t('work')}</th><th class="r">${t('amount')}</th><th>${t('agreed')}</th></tr></thead><tbody>${p.changes.map((x) => `<tr><td>${esc(x.title)}${x.qty > 1 ? ` × ${x.qty}` : ''}</td><td class="r">${zl(x.sum ?? Number(x.price) * Number(x.qty || 1), l)}</td><td>${esc(MOS.t(L.via[x.approved_via], l) || '')}${x.approved_name ? ` · ${esc(x.approved_name)}` : ''}${x.approved_at ? ` · ${esc(dt(x.approved_at, l))}` : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+      <h2>${t('pays')}</h2>
+      ${(p.payments || []).length ? `<table><tbody>${p.payments.map((x) => `<tr><td>${esc(dt(x.paid_at, l))}</td><td>${esc(MOS.t(L.pk[x.kind], l) || '')}</td><td>${esc(mt('pay_methods', 'id', x.method, l) || '')}</td><td class="r">${x.kind === 'refund' ? '− ' : ''}${zl(x.amount, l)}</td></tr>`).join('')}</tbody></table>` : ''}
+      <div class="sum"><div><span>${t('price')}</span><b>${zl(p.price, l)}</b></div>${Number(p.extras_total) ? `<div><span>${t('extras')}</span><b>${zl(p.extras_total, l)}</b></div>` : ''}<div><span>${t('total')}</span><b>${zl(p.total, l)}</b></div><div><span>${t('paid')}</span><b>${zl(p.paid, l)}</b></div><div class="t"><span>${t('due')}</span><b>${zl(p.due, l)}</b></div></div>
+      <p class="muted" style="margin-top:4px;text-align:right">${t('vat')}</p>
+      <h2>${t('remarks')}</h2>
+      ${(p.remarks || []).length ? `<table><tbody>${p.remarks.map((x) => `<tr><td>${esc(mt('incidents', 'id', x.kind, l) || '')}</td><td>${esc(x.text || '')}</td><td class="r">${esc(MOS.t((M.inc_status || {})[x.status], l) || '')}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">${t('none')}</p>`}
+      ${p.handover?.note ? `<p class="note" style="margin-top:8px"><b>${t('note')}:</b> ${esc(p.handover.note)}</p>` : ''}
+      <div class="sign"><div><div class="line">${p.handover?.signature ? `<img src="/api/os/media/${encodeURIComponent(p.handover.signature)}" alt="">` : ''}</div><small>${t('sClient')}${p.handover?.name ? ` · ${esc(p.handover.name)}` : ''}<br>${t('accepted')}: ${esc(dt(p.handover?.at || p.done_at, l))}${p.rating ? ` · ${t('rating')}: ${'★'.repeat(p.rating)}` : ''}</small></div>
+        <div><div class="line"></div><small>${t('sFirm')}${(p.crew || []).find((x) => x.role === 'lead') ? ` · ${esc(p.crew.find((x) => x.role === 'lead').name)}` : ''}</small></div></div>
+      <footer class="f"><span>${esc([c.name, c.address, c.nip ? `NIP ${c.nip}` : ''].filter(Boolean).join(' · '))}</span><span>${esc(p.id)}</span></footer>
+    </article>`;
+  }
+
+  async function run() {
+    if (!id) return state('Не выбран заказ', 'Откройте документ кнопкой «Лист заказа» или «Протокол приёмки» в карточке заказа.');
+    $('#back').href = `/team/#/job/${encodeURIComponent(id)}`;
+    try {
+      const [meta, r] = await Promise.all([MOS.meta(), MOS.api('GET', `crm/jobs/${encodeURIComponent(id)}`)]);
+      M = meta; const j = r.job;
+      $('#bar').hidden = false;
+      if (kind === 'sheet') { document.title = `Лист заказа ${j.id} · MELBUS`; $('#doc').innerHTML = sheet(j); return; }
+      const langs = ['pl', 'en', 'ru', 'uk'], want = q.get('lang');
+      let l = langs.includes(want) ? want : langs.includes(j.lang) ? j.lang : langs.includes(j.client?.lang) ? j.client.lang : 'pl';
+      const draw = async () => {
+        $('#langs').hidden = false;
+        $('#langs').innerHTML = langs.map((x) => `<button type="button" class="${x === l ? 'on' : ''}" data-l="${x}" aria-pressed="${x === l}">${x === 'uk' ? 'UA' : x.toUpperCase()}</button>`).join('');
+        $('#langs').querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => { l = b.dataset.l; draw(); }));
+        try { const p = (await MOS.api('GET', `crm/jobs/${encodeURIComponent(id)}/protocol?lang=${l}`)).protocol; document.title = `${L.title[l]} ${p.id} · MELBUS`; document.documentElement.lang = l; $('#doc').innerHTML = protocol(p, l); }
+        catch (e) { fail(e); }
+      };
+      await draw();
+    } catch (e) { fail(e); }
+  }
+  $('#go').addEventListener('click', () => window.print());
+  run();
+})();
+</script>
+</body>
+</html>

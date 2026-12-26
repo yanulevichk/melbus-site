@@ -1,7 +1,8 @@
 /*
  * MELBUS — общие помощники кабинета клиента /t/ и страницы коробки /b/ (06.12.2026). window.MTU
  *   даты и время (по Варшаве), список «мои переезды» в памяти телефона, переключатель языка, иконки,
- *   путь коробки (упакована → в бусе → выгружена → в комнате), просмотр фото во весь экран.
+ *   путь коробки (упакована → в бусе → выгружена → в комнате → распакована), просмотр фото во весь экран,
+ *   этап 2 (23.12.2026): копирование в буфер, сжатие фото на телефоне (как в приложении бригады), всплывающая подсказка, номер счёта.
  * Нужны: /os/api.js (MOS), /t/i18n.js (MT).
  */
 (() => {
@@ -30,6 +31,15 @@
     const day = ymdWarsaw(d);
     return day === ymdWarsaw() ? hm : `${fmtDate(day, { day: 'numeric', month: 'short' })}, ${hm}`;
   };
+  /** всегда с датой: «5 gru, 08:40» (протокол, сообщения) */
+  const fmtDT = (iso) => {
+    const d = new Date(iso);
+    if (!iso || isNaN(d)) return '';
+    const hm = new Intl.DateTimeFormat(LOC[MT.lang], { hour: '2-digit', minute: '2-digit', timeZone: TZ }).format(d);
+    return `${fmtDate(ymdWarsaw(d), { day: 'numeric', month: 'short' })}, ${hm}`;
+  };
+  /** «2026-12-24» + n дней → «2026-12-27» */
+  const addDays = (ymd, n) => new Date(ymdUTC(ymd) + n * 864e5).toISOString().slice(0, 10);
   /** «Dziś, 6 grudnia» · «Jutro, 7 grudnia» · «wtorek, 15 grudnia» */
   const whenText = (ymd) => {
     if (!validYmd(ymd)) return t('noDate');
@@ -102,6 +112,18 @@
     van: sv('<path d="M2.5 7h11v9h-11zM13.5 10h4l3 3v3h-7z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>'),
     star: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="currentColor"/></svg>',
     share: sv('<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8"/><path d="M5 11v9h14v-9"/>'),
+    phone: sv('<path d="M6.6 3.5h3l1.4 4-1.9 1.4a12 12 0 0 0 6 6l1.4-1.9 4 1.4v3a2 2 0 0 1-2.1 2A16.4 16.4 0 0 1 4.6 5.6a2 2 0 0 1 2-2.1z"/>'),
+    msg: sv('<path d="M4 5h16v11.5H9.5L4 20.5z"/>'),
+    wa: sv('<path d="M4 20l1.3-4.3A8 8 0 1 1 8.4 19z"/><path d="M9.3 8.7c-.3 2.5 2.8 5.7 5.5 5.7l.9-1.2-1.6-1-1 .6c-.8-.4-1.5-1.1-1.9-1.9l.6-1-1-1.7z"/>'),
+    tg: sv('<path d="M20.5 4.5L3.5 11l5.5 2 2 6 3.2-4.2 4 2.7z"/><path d="M9 13l11.5-8.5"/>'),
+    mail: sv('<path d="M3.5 6h17v12h-17z"/><path d="M3.5 7l8.5 6.5L20.5 7"/>'),
+    copy: sv('<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M5.5 15.5h-1v-11h11v1"/>'),
+    print: sv('<path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="1.5"/><path d="M7 13.5h10V20H7z"/>'),
+    search: sv('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'),
+    doc: sv('<path d="M6.5 3.5h8l4 4v13h-12z"/><path d="M14.5 3.5v4h4M9.5 12h6M9.5 16h6"/>'),
+    card: sv('<rect x="3" y="6" width="18" height="12.5" rx="1.5"/><path d="M3 10.5h18M7 15h3"/>'),
+    plus: sv('<path d="M12 5v14M5 12h14"/>'),
+    alert: sv('<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>'),
     wifi: sv('<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.3a9.5 9.5 0 0 1 13 0M8.6 15.5a5 5 0 0 1 6.8 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/><path d="M3 3l18 18"/>'),
   };
 
@@ -109,10 +131,11 @@
   const BOX_ORDER = ['packed', 'loaded', 'unloaded', 'placed', 'unpacked'];
   const boxRank = (s) => (s === 'returned' ? 4 : BOX_ORDER.indexOf(s));
   const num2 = (n) => String(n ?? '').padStart(2, '0');
-  /** путь коробки: 4 точки, время у пройденных */
+  /** путь коробки: 4 точки, время у пройденных; когда коробку привезли — ещё и «Распакована» */
   const boxPath = (b) => {
     const r = boxRank(b.status);
     const pts = [['packed', b.packed_at], ['loaded', b.loaded_at], ['unloaded', b.unloaded_at], ['placed', b.placed_at]];
+    if (r >= 2) pts.push(['unpacked', b.unpacked_at]);
     const next = pts.findIndex(([k], i) => i > r);
     return `<ol class="path">${pts.map(([k, at], i) => {
       const done = i <= r, cls = done ? 'done' : i === next ? 'next' : '';
@@ -173,6 +196,68 @@
   const floorText = (a) => (a.floor ? t('floor', { n: a.floor }) : t('ground'));
   const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  window.MTU = { TZ, LOC, TOKEN_RE, LANG_KEY, ls, moves, ymdWarsaw, validYmd, dayDiff, fmtDate, fmtTime, whenText, countdown,
-    pickLang, setLang, langSwitch, fontsReady, ICON, BOX_ORDER, boxRank, num2, boxPath, openViewer, media, floorText, reduce };
+  /* ---------- этап 2: буфер обмена, подсказка, номер счёта, сжатие фото ---------- */
+  /** скопировать текст; true — получилось */
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* старый браузер или нет разрешения */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0';
+      (document.querySelector('dialog[open]') || document.body).append(ta);
+      ta.select(); ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
+  /** короткая подсказка внизу экрана (исчезает сама; читается экранным диктором) */
+  let toastEl = null, toastT = 0;
+  function toast(text, kind = '') {
+    if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'toast'; toastEl.setAttribute('role', 'status'); toastEl.setAttribute('aria-live', 'polite'); }
+    (document.querySelector('dialog[open]') || document.body).append(toastEl);   // открытое окно лежит поверх страницы
+    toastEl.textContent = text;
+    toastEl.dataset.kind = kind;
+    toastEl.classList.remove('is-on'); void toastEl.offsetWidth; toastEl.classList.add('is-on');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => toastEl.classList.remove('is-on'), 3200);
+  }
+  /** «PL61109010140000071219812874» → «PL61 1090 1014 0000 0712 1981 2874» */
+  const ibanNice = (s) => { const c = String(s || '').replace(/\s+/g, ''); const m = /^([A-Z]{2}\d{2}|\d{2})(.*)$/.exec(c); return m ? `${m[1]} ${m[2].replace(/(.{4})(?=.)/g, '$1 ')}` : c; };
+
+  /* сжатие фото на телефоне — как в приложении бригады: WebP (если браузер умеет, иначе JPEG), длинная сторона 1600 px, ≤ 3 МБ + превью 400 px */
+  const loadImg = (file) => new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(url); res(im); };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+    im.src = url;
+  });
+  const toBlob = (c, type, q) => new Promise((res) => { try { c.toBlob((b) => res(b), type, q); } catch (e) { res(null); } });
+  async function encode(c, q) {
+    let b = await toBlob(c, 'image/webp', q);
+    if (!b || b.type !== 'image/webp') b = await toBlob(c, 'image/jpeg', q);
+    return b;
+  }
+  function scaled(src, w, h, max) {
+    const k = Math.min(1, max / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+  /** файл с телефона → { main, thumb } (Blob). Ошибка — файл не картинка или браузер не смог сжать */
+  async function compress(file) {
+    const im = await loadImg(file), w = im.naturalWidth, h = im.naturalHeight;
+    if (!w || !h) throw new Error('img');
+    let main = await encode(scaled(im, w, h, 1600), 0.8);
+    if (main && main.size > 2.8 * 1024 * 1024) main = await encode(scaled(im, w, h, 1280), 0.6);
+    const thumb = await encode(scaled(im, w, h, 400), 0.72);
+    if (!main || !thumb || main.size > 3 * 1024 * 1024) throw new Error('encode');
+    return { main, thumb };
+  }
+
+  window.MTU = { TZ, LOC, TOKEN_RE, LANG_KEY, ls, moves, ymdWarsaw, validYmd, dayDiff, fmtDate, fmtTime, fmtDT, addDays, whenText, countdown,
+    pickLang, setLang, langSwitch, fontsReady, ICON, BOX_ORDER, boxRank, num2, boxPath, openViewer, media, floorText, reduce,
+    copyText, toast, ibanNice, compress };
 })();

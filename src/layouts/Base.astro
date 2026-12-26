@@ -5,7 +5,7 @@ import { ClientRouter } from 'astro:transitions';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import MobileBar from '../components/MobileBar.astro';
-import { brand } from '../config/brand';
+import { brand, has } from '../config/brand';
 import { locales, enabledLocales, href, type Locale, type PageKey } from '../i18n/routes';
 import { ui } from '../i18n/ui';
 
@@ -35,8 +35,8 @@ const org = {
   url: brand.site,
   logo: new URL('/icon-512.png', brand.site).href,
   image: ogImage,
-  telephone: brand.contact.phone,
-  email: brand.contact.email,
+  ...(has.phone ? { telephone: brand.contact.phone } : {}),
+  ...(has.email ? { email: brand.contact.email } : {}),
   areaServed: [
     { '@type': 'GeoCircle', geoMidpoint: { '@type': 'GeoCoordinates', latitude: 52.2297, longitude: 21.0122 }, geoRadius: 100000 },
     { '@type': 'City', name: 'Warszawa' },

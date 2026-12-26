@@ -2,7 +2,7 @@
 import Logo from './Logo.astro';
 import { href, type Locale, type PageKey, locales, enabledLocales } from '../i18n/routes';
 import { ui } from '../i18n/ui';
-import { brand } from '../config/brand';
+import { brand, has } from '../config/brand';
 
 interface Props { locale: Locale; current?: string; pageKey?: PageKey }
 const { locale, current = '', pageKey = 'home' } = Astro.props;
@@ -65,7 +65,7 @@ const nav = [
         </nav>
       )}
       <div class="menu__foot" data-menu-item>
-        <a href={`tel:${brand.contact.phoneHref}`} class="menu__phone">{brand.contact.phone}</a>
+        {has.phone && <a href={`tel:${brand.contact.phoneHref}`} class="menu__phone">{brand.contact.phone}</a>}
         <a href={href(locale, 'pricing')} class="btn btn--primary">{ui.cta.price[locale]}</a>
       </div>
     </div>

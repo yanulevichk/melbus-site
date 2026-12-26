@@ -3,7 +3,10 @@
  *   • кэш для работы без сети: я, справочники, список заказов, карточки заказов (IndexedDB «melbus-app», хранилище kv);
  *   • очередь действий (ev) и фото (ph) — каждое действие = событие с UUID с телефона; без сети копится, потом уходит пачкой;
  *   • на экране заказ = карточка с сервера + ещё не отправленные (и только что принятые) действия поверх (apply) — UI обновляется сразу;
- *   • синхронизация: при загрузке, при появлении сети, при возврате в приложение и каждые 20 с.
+ *   • синхронизация: при загрузке, при появлении сети, при возврате в приложение и каждые 20 с;
+ *     события — пачками до 8 (сервер может обработать меньше и ответить more: true — остальное уходит следующим запросом),
+ *     фото — отдельно от событий, сбой одного не держит остальные; повторы — с нарастающей паузой;
+ *   • этап 2: данные экранов «Мой день», «Наличные», «Выходные», проверки буса (res) — тоже в кэше телефона.
  * Подключение: после /os/api.js. Наружу — window.AppStore.
  */
 (() => {
@@ -53,7 +56,9 @@
 
   /* ---------- состояние ---------- */
   const S = {
-    me: null, meta: null, list: null, jobs: {}, hours: null,
+    me: null, meta: null, list: null, jobs: {}, listErr: null,
+    res: {},                             // часы, снаряжение, наличные, выходные, контакты фирмы: { имя: { data, t, by } }
+    rejected: [],                        // действия, которые сервер не принял навсегда (показываем, пока не нажмут «Понятно»)
     ev: [], ph: [], acked: [],          // acked — принятые сервером за последнюю минуту (пока не пришла свежая карточка)
     lang: 'pl', focus: null,             // focus — открытый заказ (обновляется при каждой синхронизации)
     net: navigator.onLine !== false, sending: false, storageOff: false, needLogin: false, lastRefresh: 0,
@@ -83,12 +88,14 @@
 
   /* ---------- запуск: всё из телефона ---------- */
   async function boot() {
-    const [me, list, meta, ids, hours] = await Promise.all([iget('kv', 'me'), iget('kv', 'list'), iget('kv', 'meta'), iget('kv', 'jobs'), iget('kv', 'hours')]);
-    S.me = me || null; S.list = list || null; S.meta = meta || null; S.hours = hours || null;
+    const [me, list, meta, ids, rej] = await Promise.all([iget('kv', 'me'), iget('kv', 'list'), iget('kv', 'meta'), iget('kv', 'jobs'), iget('kv', 'rejected')]);
+    S.me = me || null; S.list = list || null; S.meta = meta || null; S.rejected = Array.isArray(rej) ? rej : [];
+    for (const n of Object.keys(RES)) { const c = await iget('kv', `res:${n}`); if (c && c.data && (!c.by || c.by === S.me?.id)) S.res[n] = c; }
     if (!S.meta) { try { S.meta = JSON.parse(localStorage.getItem('mos-meta-v1') || 'null'); } catch (e) { S.meta = null; } }
     for (const id of ids || []) { const j = await iget('kv', `job:${id}`); if (j) S.jobs[id] = j; }
     S.ev = (await iall('ev')).sort(bySeq);
     S.ph = (await iall('ph')).sort(bySeq);
+    for (const x of [...S.ev, ...S.ph]) { x.nextT = 0; x.tries = 0; }   // паузы повторов — только на время одного запуска
     seqN = Math.max(seqN, ...S.ev.map((e) => e.seq), ...S.ph.map((p) => p.seq));
     // отправленные фото держим 3 дня (превью без сети), потом удаляем из телефона
     for (const p of S.ph.filter((x) => x.sent && Date.now() - (x.sentT || 0) > 3 * 864e5)) { S.ph.splice(S.ph.indexOf(p), 1); idel('ph', p.id); }
@@ -109,7 +116,7 @@
   async function setMe(me) {
     const other = S.me && S.me.id !== me.id;
     S.me = me; S.needLogin = false;
-    if (other) { S.list = null; S.jobs = {}; S.hours = null; await iput('kv', 'jobs', []); await iput('kv', 'list', null); }
+    if (other) { S.list = null; S.jobs = {}; await dropRes(); await iput('kv', 'jobs', []); await iput('kv', 'list', null); }
     await iput('kv', 'me', me);
     bump(); emit('data');
   }
@@ -120,8 +127,8 @@
   async function forget() {
     // выход: чужие данные с телефона убираем, очередь (с отметкой «чьё») остаётся до входа того же человека
     for (const id of Object.keys(S.jobs)) idel('kv', `job:${id}`);
-    S.me = null; S.list = null; S.jobs = {}; S.hours = null;
-    await Promise.all([iput('kv', 'me', null), iput('kv', 'list', null), iput('kv', 'jobs', []), iput('kv', 'hours', null)]);
+    S.me = null; S.list = null; S.jobs = {};
+    await Promise.all([iput('kv', 'me', null), iput('kv', 'list', null), iput('kv', 'jobs', []), dropRes()]);
     bump(); emit('data');
   }
 
@@ -152,18 +159,49 @@
   async function refreshAll(force) {
     if (!force && Date.now() - S.lastRefresh < 15000) return;
     S.lastRefresh = Date.now();
-    await refreshList();
+    try { await refreshList(); if (S.listErr) { S.listErr = null; emit('data'); } } catch (e) {
+      if (S.listErr !== (e.code || 'error')) { S.listErr = e.code || 'error'; emit('data'); }
+      throw e;
+    }
     for (const j of S.list.jobs) {
       const c = S.jobs[j.id];
       if (j.id === S.focus || !c || c.lang !== S.lang || Date.now() - c.t > 10 * 60e3) await refreshJob(j.id).catch(() => null);
     }
   }
-  async function loadHours(from) {
-    const r = await call('GET', `app/hours?from=${from}`);
-    S.hours = { from: r.from, days: r.days || [], total: r.total || 0, t: Date.now() };
-    await iput('kv', 'hours', S.hours);
-    emit('data');
-    return S.hours;
+
+  /* ---------- этап 2: часы, снаряжение буса, наличные, выходные, контакты фирмы (кэш — экран открывается и без сети) ---------- */
+  const wDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  function hoursFrom() {
+    // с понедельника этой недели или с 1-го числа — что раньше (нужны и неделя, и месяц)
+    const td = S.list?.today || wDate();
+    const d = new Date(`${td}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    const mon = d.toISOString().slice(0, 10), first = `${td.slice(0, 7)}-01`;
+    return mon < first ? mon : first;
+  }
+  const RES = { hours: () => `app/hours?from=${hoursFrom()}`, kit: () => 'app/kit', cash: () => 'app/cash', off: () => 'app/off', pub: () => 'public' };
+  const resSt = {};
+  /** загрузить и запомнить; не бросает ошибку — состояние (loading, error) читается через res(name) */
+  function load(name, force) {
+    const st = (resSt[name] ||= { loading: false, error: null, errT: 0, p: null });
+    if (st.loading) return st.p;
+    const cur = S.res[name];
+    if (!force && cur && Date.now() - cur.t < 20e3) return Promise.resolve(cur.data);
+    st.loading = true; emit('res', name);
+    st.p = (async () => {
+      try {
+        const { ok, ...data } = await call('GET', RES[name]());
+        S.res[name] = { data, t: Date.now(), by: name === 'pub' ? '' : S.me?.id || '' };
+        st.error = null;
+        await iput('kv', `res:${name}`, S.res[name]);
+        return data;
+      } catch (e) { st.error = e.code || 'error'; st.errT = Date.now(); return null; } finally { st.loading = false; emit('res', name); }
+    })();
+    return st.p;
+  }
+  const res = (name) => { const c = S.res[name], st = resSt[name] || {}; return { data: c ? c.data : null, t: c ? c.t : 0, loading: !!st.loading, error: st.error || null, errT: st.errT || 0 }; };
+  async function dropRes() {
+    for (const n of Object.keys(S.res)) if (n !== 'pub') { delete S.res[n]; await iput('kv', `res:${n}`, null); }
   }
 
   /* ---------- действия: применить к карточке заказа (так же, как сделает сервер) ---------- */
@@ -257,6 +295,8 @@
     list.push({ id: r.id, stage: r.q.stage ? Number(r.q.stage) : null, kind: r.q.kind, box_code: r.q.box || null, item_id: r.q.item || null, has_thumb: 1, taken_at: r.q.at, local: r.sent ? 0 : 1 });
   }
   const overlay = () => [...S.acked, ...S.ev].sort(bySeq);
+  /** мои действия этого вида, которые ещё в очереди (pending) или только что приняты сервером */
+  const queued = (type) => overlay().filter((e) => e.type === type && e.by === S.me?.id).map((e) => ({ ...e, pending: S.ev.includes(e) }));
 
   /** заказ, каким его видит бригада сейчас: с сервера + действия из очереди */
   function jobView(id) {
@@ -386,38 +426,65 @@
   let running = false, again = false, kickT = 0;
   function kick(delay = 300) { clearTimeout(kickT); kickT = setTimeout(() => syncNow(), delay); }
   const strip = (e) => ({ id: e.id, type: e.type, job: e.job, at: e.at, lat: e.lat, lng: e.lng, acc: e.acc, p: e.p });
-  const STOP = { stop: true };
+  const CHUNK = 8;                                        // сервер просит не больше 8 событий за запрос (docs/crm/API.md)
+  const backoff = (n) => Math.min(300e3, 4000 * 2 ** Math.max(0, n - 1));   // 4 с, 8 с, 16 с … 5 мин
+  let evWait = { n: 0, until: 0 };
+  const sent = new Set();                                 // виды событий, принятых за этот проход (что перечитать с сервера)
 
-  async function drop(e) { S.ev.splice(S.ev.indexOf(e), 1); await idel('ev', e.id); }
-  async function sendEvents() {
-    for (;;) {
-      const now = Date.now(), ready = [];
+  async function drop(e) { const i = S.ev.indexOf(e); if (i >= 0) S.ev.splice(i, 1); await idel('ev', e.id); }
+  /** сервер отказал навсегда: действие убрано из очереди, человек видит причину на своём языке */
+  function reject(e, code) {
+    S.rejected.push({ id: e.id, type: e.type, job: e.job || null, code, box: e.p?.code || '', by: S.me?.id || '', at: new Date().toISOString() });
+    S.rejected = S.rejected.slice(-30);
+    iput('kv', 'rejected', S.rejected);
+    emit('warn', { code, ev: e, photo: e.type === 'photo' });
+  }
+  async function clearRejected() { S.rejected = S.rejected.filter((x) => x.by !== S.me?.id); await iput('kv', 'rejected', S.rejected); emit('queue'); }
+
+  /**
+   * События: пачками до 8, по порядку внутри заказа. Ответ может быть короче пачки (more: true) — у чего нет ответа, остаётся
+   * в очереди и уходит следующим запросом. Временная ошибка (error: 'server', 5xx) — повтор с нарастающей паузой.
+   */
+  async function pumpEvents() {
+    for (let round = 0; round < 100; round++) {
+      const now = Date.now();
+      if (now < evWait.until) return;
+      const stop = new Set(), ready = [];
       for (const e of S.ev.filter((x) => x.by === S.me.id).sort(bySeq)) {
-        if (e.hold && now - e.hold < 10000) break;   // ждём координаты (порядок действий важен)
+        const lane = e.job || '-';
+        if (stop.has(lane)) continue;
+        // ждём координаты или паузу после сбоя — и всё, что идёт следом по этому же заказу (порядок действий важен)
+        if ((e.hold && now - e.hold < 10000) || (e.nextT && now < e.nextT)) { stop.add(lane); continue; }
         ready.push(e);
-        if (ready.length >= 200) break;
+        if (ready.length >= CHUNK) break;
       }
       if (!ready.length) return;
       S.sending = true; emit('queue');
       let r;
-      try { r = await call('POST', 'app/sync', { events: ready.map(strip) }); } catch (e) { throw STOP; }
-      const res = new Map((r.results || []).map((x) => [String(x.id).toLowerCase(), x]));
-      let moved = false;
+      try { r = await call('POST', 'app/sync', { events: ready.map(strip) }); } catch (e) {
+        if (e.code !== 'offline' && e.status !== 401) { evWait.n++; evWait.until = Date.now() + backoff(evWait.n); }
+        return;
+      }
+      const got = new Map((r.results || []).map((x) => [String(x.id).toLowerCase(), x]));
+      let moved = 0;
       for (const e of ready) {
-        const x = res.get(e.id);
-        if (!x || (!x.ok && x.error === 'server')) continue;   // временная ошибка сервера — повторим позже
-        await drop(e);
-        moved = true;
-        if (x.ok) S.acked.push({ ...e, ackT: Date.now() });
-        else emit('warn', { code: x.error, ev: e });
+        const x = got.get(e.id);
+        if (!x) continue;                                  // сервер до него не дошёл — остаётся в очереди
+        if (!x.ok && x.error === 'server') { e.tries = (e.tries || 0) + 1; e.nextT = Date.now() + backoff(e.tries); continue; }
+        await drop(e); moved++;
+        if (x.ok) { S.acked.push({ ...e, ackT: Date.now() }); sent.add(e.type); } else reject(e, x.error || 'error');
       }
       bump(); emit('queue');
-      if (!moved) return;
+      if (moved) { evWait = { n: 0, until: 0 }; continue; }
+      if (r.more) { evWait.n++; evWait.until = Date.now() + backoff(evWait.n); }   // сервер занят и не принял ничего — чуть позже
+      return;
     }
   }
   const qs = (o) => Object.entries(o).filter(([, v]) => v !== '' && v != null).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-  async function sendPhotos() {
+  /** Фото уходят сами по себе: сбой одного не держит остальные и не держит события; повтор — с нарастающей паузой */
+  async function pumpPhotos() {
     for (const rec of S.ph.filter((p) => !p.sent && p.by === S.me.id).sort(bySeq)) {
+      if (!S.ph.includes(rec) || (rec.nextT && Date.now() < rec.nextT)) continue;
       S.sending = true; emit('queue');
       try {
         if (!rec.mainDone) {
@@ -426,17 +493,18 @@
           await iput('ph', rec.id, rec);
         }
         await call('PUT', `app/photo/${rec.id}?${qs({ job: rec.job, thumb: 1 })}`, new Blob([rec.thumb.buf], { type: rec.thumb.type }));
-        rec.sent = true; rec.sentT = Date.now(); rec.main = null;
+        rec.sent = true; rec.sentT = Date.now(); rec.main = null; rec.tries = 0; rec.nextT = 0;
         S.storageOff = false;
         await iput('ph', rec.id, rec);
         bump(); emit('queue');
       } catch (e) {
+        if (e.code === 'offline' || e.status === 401) return;            // нет связи или вход — остальные тоже не уйдут
         if (e.code === 'storage_off') { S.storageOff = true; emit('queue'); return; }
-        if (e.code === 'main_first') { rec.mainDone = false; await iput('ph', rec.id, rec); return; }
-        if (e.code === 'offline' || e.status === 401 || e.status === 429 || e.status >= 500 || !e.status) return;
+        if (e.code === 'main_first') { rec.mainDone = false; await iput('ph', rec.id, rec); continue; }
+        if (e.status === 429 || e.status >= 500 || !e.status) { rec.tries = (rec.tries || 0) + 1; rec.nextT = Date.now() + backoff(rec.tries); continue; }
         // ошибка навсегда (чужой заказ, слишком большой файл…) — убираем и показываем
         S.ph.splice(S.ph.indexOf(rec), 1); await idel('ph', rec.id); bump();
-        emit('warn', { code: `photo_${e.code}`, photo: rec });
+        reject({ id: rec.id, type: 'photo', job: rec.job, p: {} }, `photo_${e.code}`);
       }
     }
   }
@@ -445,17 +513,25 @@
     if (running) { again = true; return; }
     running = true;
     try {
+      if (force) { evWait = { n: 0, until: 0 }; for (const x of [...S.ev, ...S.ph]) x.nextT = 0; }   // «Отправить сейчас» — без пауз
       S.acked = S.acked.filter((e) => Date.now() - e.ackT < 90e3);
-      await sendEvents();
-      await sendPhotos();
-      await refreshAll(force);
+      sent.clear();
+      const oops = (e) => console.warn('sync', e);
+      await Promise.all([pumpEvents().catch(oops), pumpPhotos().catch(oops)]);
+      // что изменилось на сервере от наших действий — перечитать
+      if (sent.has('van_check')) load('kit', true);
+      if (sent.has('off_ask')) load('off', true);
+      if (sent.has('payment') && S.res.cash) load('cash', true);
+      if (S.res.hours && [...sent].some((x) => /^(day|break)_/.test(x))) load('hours', true);
+      if (S.net) await refreshAll(force);
     } catch (e) {
-      if (e !== STOP && e.code !== 'offline' && e.status !== 401) console.warn('sync', e);
+      if (e.code !== 'offline' && e.status !== 401) console.warn('sync', e);
     } finally {
       running = false;
       S.sending = false;
       emit('queue');
-      if (again) { again = false; kick(400); }
+      const waits = [evWait.until, ...S.ev.map((e) => e.nextT || 0), ...S.ph.filter((p) => !p.sent).map((p) => p.nextT || 0)].filter((x) => x > Date.now());
+      if (again) { again = false; kick(400); } else if (waits.length) kick(Math.min(...waits) - Date.now() + 150);
     }
   }
   const pending = () => S.ev.filter((e) => e.by === S.me?.id).length + S.ph.filter((p) => !p.sent && p.by === S.me?.id).length;
@@ -467,14 +543,15 @@
   setInterval(() => { if (document.visibilityState !== 'hidden') syncNow(); }, 20000);
 
   window.AppStore = {
-    S, boot, loadMe, setMe, loadMeta, forget, refreshList, refreshJob, refreshAll, loadHours,
-    jobView, times, act, addPhoto, dropPhoto, photoSrc, photoLocal, compress, fromCanvas,
-    syncNow, kick, pending, pendingAll,
+    S, boot, loadMe, setMe, loadMeta, forget, refreshList, refreshJob, refreshAll, load, res,
+    jobView, times, queued, act, addPhoto, dropPhoto, photoSrc, photoLocal, compress, fromCanvas,
+    syncNow, kick, pending, pendingAll, clearRejected,
+    rejected: () => S.rejected.filter((x) => x.by === S.me?.id),
     on: (f) => { subs.add(f); return () => subs.delete(f); },
     me: () => S.me, meta: () => S.meta, list: () => S.list,
     setLang(l) { if (S.lang !== l) { S.lang = l; bump(); } },
     focus(id) { S.focus = id; },
-    status: () => ({ net: S.net, sending: S.sending, storageOff: S.storageOff, pending: pending() }),
+    status: () => ({ net: S.net, sending: S.sending, storageOff: S.storageOff, pending: pending(), rejected: S.rejected.filter((x) => x.by === S.me?.id).length, listErr: S.listErr }),
     version: () => ver,
   };
 })();

@@ -7,11 +7,11 @@ import { json, rand, type Env } from '../../../server/env';
 import { buildOffer, publicOffer, offerUrl, offerCreatedMsg, ID_RE, type Offer, type OfferInput } from '../../../server/offer';
 import { sign, sameSecret } from '../../../server/sign';
 import { sendTelegram } from '../../../server/telegram';
-import { ensureSchema } from '../../../server/os/db';
+import { ensureSchema, measured } from '../../../server/os/db';
 import { whoami, OFFICE } from '../../../server/os/auth';
 import { offerSave, offerLoad } from '../../../server/os/bridge';
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<Env> = ({ request, env: base }) => measured(base, async (env) => {
   if (!env.DB && (!env.TEAM_KEY || !env.VIDEOS)) return json({ ok: false, error: 'not_configured' }, 501);
   let actor: string | null = null;
   if (env.DB) {
@@ -39,4 +39,4 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
   await sendTelegram(env, offerCreatedMsg(offer, url)).catch((e) => console.error('telegram', e));
   return json({ ok: true, id, url, offer: publicOffer(offer) });
-};
+});

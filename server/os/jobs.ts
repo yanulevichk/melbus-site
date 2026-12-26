@@ -8,6 +8,7 @@ import { ITEM, P, EXTRAS, calc, asmOn, specOf } from '../../src/data/move';
 import { mf } from '../../src/content/moveform';
 import { BOX_ROOMS, STAGES, flow, ITEM_STEPS } from '../../src/data/os';
 import { cleanMove, type MovePayload } from '../move';
+import { route } from '../../src/data/move';
 import { fail, rid, json, nextJobId, phoneNorm, str, int, lang, dateOr, logEvent, type Lang } from './db';
 
 const FLAG_TITLE = { kitchen: mf.kitchen, ahead: mf.ahead, unpack: mf.unpack } as const;
@@ -52,36 +53,36 @@ export async function createJob(env: Env, x: JobIn, actor: string) {
   const r = calc(S);
   const id = await nextJobId(env);
   const clientId = x.client_id || (await clientFor(env, { ...x.client, lang: x.client?.lang ?? x.lang }));
+  // язык заказа (сообщения клиенту): язык оферты или сайта, иначе язык клиента
+  const jobLang = x.lang ? lang(x.lang) : lang((await db.prepare('SELECT lang FROM clients WHERE id = ?').bind(clientId).first<{ lang: string }>())?.lang);
   const price = int(x.price, 0, 100_000_00, r.empty ? 0 : Math.round(r.total) * 100);
   const deposit = int(x.deposit, 0, price, 0);
   const hasAsm = S.list.some((e) => asmOn(e, S.level, S.asmAll) || (ITEM[e.id]?.kind === 'ward' && e.cond === 'fix'));
   const def = (e: typeof S.from) => ({ address: e.place, floor: e.floor, lift: e.lift, house: e.house, door: e.door });
   const from = addr(x.from, def(S.from)), to = addr(x.to, def(S.to));
+  // строки вещей, включённых работ и шагов вставляются одной командой каждая (json_each): число обращений к базе не зависит от числа вещей
+  const X = (i: number) => `json_extract(value, '$[${i}]')`;
   const st: D1PreparedStatement[] = [
     db.prepare(`INSERT INTO jobs(id, offer_id, lead_id, client_id, level, pay, lang, date, window, price, deposit, plan_hours, crew_size, vans_needed,
         boxes_planned, move_json, notes, track_token) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(id, x.offer_id || null, x.lead_id || null, clientId, S.level, x.pay === 'hourly' || S.level === 1 ? 'hourly' : 'fixed', lang(x.lang),
+      .bind(id, x.offer_id || null, x.lead_id || null, clientId, S.level, x.pay === 'hourly' || S.level === 1 ? 'hourly' : 'fixed', jobLang,
         dateOr(x.date), str(x.window, 40) || null, price, deposit, r.empty ? null : Math.round(r.dur * 10) / 10, r.crew || null, r.buses || null,
         S.boxes, JSON.stringify(x.move || {}), str(x.notes, 2000) || null, rid(24)),
-    db.prepare('INSERT INTO job_addresses(job_id, kind, address, floor, lift, house, door, access_notes) VALUES(?,?,?,?,?,?,?,?)')
-      .bind(id, 'from', from.address, from.floor, from.lift, from.house, from.door, from.access_notes),
-    db.prepare('INSERT INTO job_addresses(job_id, kind, address, floor, lift, house, door, access_notes) VALUES(?,?,?,?,?,?,?,?)')
-      .bind(id, 'to', to.address, to.floor, to.lift, to.house, to.door, to.access_notes),
+    db.prepare('INSERT INTO job_addresses(job_id, kind, address, floor, lift, house, door, access_notes) VALUES(?,?,?,?,?,?,?,?), (?,?,?,?,?,?,?,?)')
+      .bind(id, 'from', from.address, from.floor, from.lift, from.house, from.door, from.access_notes, id, 'to', to.address, to.floor, to.lift, to.house, to.door, to.access_notes),
   ];
-  if (S.level > 1) for (const e of S.list) {
+  const items = S.level > 1 ? S.list.map((e) => {
     const sp = specOf(e), on = asmOn(e, S.level, S.asmAll);
-    st.push(db.prepare('INSERT INTO job_items(id, job_id, item_key, entry_json, qty, asm, plan_min) VALUES(?,?,?,?,?,?,?)')
-      .bind(`i_${rid(10)}`, id, e.id, JSON.stringify(e), e.n, on ? 1 : 0, Math.round((sp.c + (on ? sp.a : 0)) * e.n)));
-  }
-  for (const ex of EXTRAS) {
-    const n = S.extras[ex.id] || 0;
-    if (n) st.push(db.prepare("INSERT INTO job_changes(id, job_id, extra_key, title, qty, price, included, status, approved_via) VALUES(?,?,?,?,?,0,1,'approved','offer')")
-      .bind(`x_${rid(10)}`, id, ex.id, ex.name.ru, n));
-  }
-  for (const f of ['kitchen', 'ahead', 'unpack'] as Flag[]) if (S[f]) st.push(
-    db.prepare("INSERT INTO job_changes(id, job_id, extra_key, title, qty, price, included, status, approved_via) VALUES(?,?,?,?,1,0,1,'approved','offer')")
-      .bind(`x_${rid(10)}`, id, f, FLAG_TITLE[f].ru));
-  for (const n of flow(S.level, hasAsm)) st.push(db.prepare('INSERT INTO stages(job_id, stage) VALUES(?,?)').bind(id, n));
+    return [`i_${rid(10)}`, e.id, JSON.stringify(e), e.n, on ? 1 : 0, Math.round((sp.c + (on ? sp.a : 0)) * e.n)];
+  }) : [];
+  if (items.length) st.push(db.prepare(`INSERT INTO job_items(id, job_id, item_key, entry_json, qty, asm, plan_min)
+      SELECT ${X(0)}, ?1, ${X(1)}, ${X(2)}, ${X(3)}, ${X(4)}, ${X(5)} FROM json_each(?2) ORDER BY key`).bind(id, JSON.stringify(items)));
+  const included: unknown[][] = [];
+  for (const ex of EXTRAS) { const n = S.extras[ex.id] || 0; if (n) included.push([`x_${rid(10)}`, ex.id, ex.name.ru, n]); }
+  for (const f of ['kitchen', 'ahead', 'unpack'] as Flag[]) if (S[f]) included.push([`x_${rid(10)}`, f, FLAG_TITLE[f].ru, 1]);
+  if (included.length) st.push(db.prepare(`INSERT INTO job_changes(id, job_id, extra_key, title, qty, price, included, status, approved_via)
+      SELECT ${X(0)}, ?1, ${X(1)}, ${X(2)}, ${X(3)}, 0, 1, 'approved', 'offer' FROM json_each(?2) ORDER BY key`).bind(id, JSON.stringify(included)));
+  st.push(db.prepare('INSERT INTO stages(job_id, stage) SELECT ?1, value FROM json_each(?2)').bind(id, JSON.stringify(flow(S.level, hasAsm))));
   st.push(logEvent(env, { job: id, lead: x.lead_id, type: 'job_created', actor, payload: { offer: x.offer_id || null, price } }));
   if (x.lead_id) st.push(db.prepare("UPDATE leads SET status = 'won', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").bind(x.lead_id));
   await db.batch(st);
@@ -127,14 +128,14 @@ export async function loadJob(env: Env, id: string, L: Lang = 'ru') {
       FROM jobs j JOIN clients c ON c.id = j.client_id WHERE j.id = ?`).bind(id).first<Row>();
   if (!job) return null;
   const [ad, it, ch, cr, sg, bx, ph, pa, inc] = await db.batch([
-    db.prepare('SELECT kind, address, floor, lift, house, door, access_notes FROM job_addresses WHERE job_id = ?').bind(id),
+    db.prepare('SELECT kind, address, floor, lift, house, door, access_notes, client_note FROM job_addresses WHERE job_id = ?').bind(id),
     db.prepare('SELECT * FROM job_items WHERE job_id = ? ORDER BY rowid').bind(id),
     db.prepare('SELECT * FROM job_changes WHERE job_id = ? ORDER BY created_at').bind(id),
     db.prepare(`SELECT a.staff_id, a.role, a.van_id, s.name, s.phone, v.name AS van_name, v.plate FROM assignments a JOIN staff s ON s.id = a.staff_id
         LEFT JOIN vans v ON v.id = a.van_id WHERE a.job_id = ? ORDER BY CASE a.role WHEN 'lead' THEN 0 WHEN 'driver' THEN 1 ELSE 2 END, s.name`).bind(id),
     db.prepare('SELECT stage, status, started_at, ended_at, checklist_json FROM stages WHERE job_id = ? ORDER BY stage').bind(id),
-    db.prepare('SELECT code, room, num, contents, fragile, first_night, status, van_id, packed_at, loaded_at, unloaded_at, placed_at FROM boxes WHERE job_id = ? ORDER BY room, num').bind(id),
-    db.prepare('SELECT id, stage, kind, box_code, item_id, incident_id, has_thumb, taken_at, taken_by, lat, lng, visible_to_client FROM photos WHERE job_id = ? ORDER BY taken_at').bind(id),
+    db.prepare('SELECT code, room, num, contents, fragile, first_night, status, van_id, packed_at, loaded_at, unloaded_at, placed_at, unpacked_at FROM boxes WHERE job_id = ? ORDER BY room, num').bind(id),
+    db.prepare('SELECT id, stage, COALESCE(kind2, kind) AS kind, box_code, item_id, incident_id, has_thumb, taken_at, taken_by, lat, lng, visible_to_client FROM photos WHERE job_id = ? ORDER BY taken_at').bind(id),
     db.prepare('SELECT * FROM payments WHERE job_id = ? ORDER BY paid_at').bind(id),
     db.prepare('SELECT * FROM incidents WHERE job_id = ? ORDER BY reported_at').bind(id),
   ]);
@@ -142,9 +143,13 @@ export async function loadJob(env: Env, id: string, L: Lang = 'ru') {
   const A = (k: string) => (ad.results as Row[]).find((a) => a.kind === k) || null;
   const paid = (pa.results as Row[]).filter((p) => p.status === 'paid').reduce((s, p) => s + (p.kind === 'refund' ? -1 : 1) * Number(p.amount), 0);
   const total = Number(job.price) + Number(job.extras_total);
+  const depositPaid = (pa.results as Row[]).filter((p) => p.status === 'paid' && p.kind === 'deposit').reduce((s, p) => s + Number(p.amount), 0);
+  let routeKm: number | null = null;
+  try { const rt = route(cleanMove(json<MovePayload>(job.move_json as string, {}))); routeKm = rt ? Math.round(rt.ab) : null; } catch { routeKm = null; }
   return {
     id: job.id, status: job.status, level, pay: job.pay, lang: job.lang, date: job.date, window: job.window,
     price: job.price, deposit: job.deposit, extras_total: job.extras_total, total, paid, due: Math.max(0, total - paid),
+    deposit_paid: depositPaid, route_km: routeKm, client_tg: !!job.client_tg_chat,
     plan_hours: job.plan_hours, crew_size: job.crew_size, vans_needed: job.vans_needed, boxes_planned: job.boxes_planned,
     notes: job.notes, rooms: json(job.rooms_json as string, null), rating: job.rating, client_comment: job.client_comment,
     offer_id: job.offer_id, lead_id: job.lead_id, track_token: job.track_token, created_at: job.created_at, done_at: job.done_at,
@@ -169,20 +174,20 @@ export async function clientView(env: Env, token: string, L: Lang) {
   const cur = j.stages.find((s) => s.status === 'active') || null;
   return {
     id: j.id, status: j.status, level: j.level, pay: j.pay, date: j.date, window: j.window, lang: j.lang,
-    price: j.price, deposit: j.deposit, extras_total: j.extras_total, total: j.total, paid: j.paid, due: j.due,
-    client: { name: j.client.name },
-    from: j.from ? { address: j.from.address, floor: j.from.floor, lift: j.from.lift } : null,
-    to: j.to ? { address: j.to.address, floor: j.to.floor, lift: j.to.lift } : null,
+    price: j.price, deposit: j.deposit, deposit_paid: j.deposit_paid, extras_total: j.extras_total, total: j.total, paid: j.paid, due: j.due,
+    client: { name: j.client.name }, tg: j.client_tg,
+    from: j.from ? { address: j.from.address, floor: j.from.floor, lift: j.from.lift, client_note: j.from.client_note || null } : null,
+    to: j.to ? { address: j.to.address, floor: j.to.floor, lift: j.to.lift, client_note: j.to.client_note || null } : null,
     crew: (j.crew as Row[]).map((c) => ({ name: String(c.name).split(' ')[0], role: c.role, plate: c.plate || null })),
     stages: j.stages.map((s) => ({ stage: s.stage, key: s.key, status: s.status, started_at: s.started_at, ended_at: s.ended_at })),
     current: cur ? cur.key : null, arrived: seen('arrive')?.status === 'done',
     items: j.items.map((i) => ({ id: i.id, name: i.name, spec: i.spec, qty: i.qty, icon: i.icon, step: i.step, stepNames: i.stepNames })),
     boxes: (j.boxes as Row[]).map((b) => ({ ...b, van_id: undefined })),
-    photos: (j.photos as Row[]).filter((p) => p.visible_to_client && p.kind !== 'signature' && p.kind !== 'odometer' && p.kind !== 'receipt')
+    photos: (j.photos as Row[]).filter((p) => p.visible_to_client && p.kind !== 'signature' && p.kind !== 'odometer' && p.kind !== 'receipt' && p.kind !== 'claim')
       .map((p) => ({ id: p.id, stage: p.stage, kind: p.kind, box_code: p.box_code, item_id: p.item_id, has_thumb: p.has_thumb, taken_at: p.taken_at })),
     changes: j.changes.filter((c) => !c.included).map((c) => ({ id: c.id, title: c.title, qty: c.qty, price: c.price, status: c.status, approved_at: c.approved_at, approved_via: c.approved_via })),
     included: j.changes.filter((c) => c.included).map((c) => ({ title: c.title, qty: c.qty })),
-    rating: j.rating, done_at: j.done_at, rooms: BOX_ROOMS.map((r) => ({ id: r.id, c: r.c, n: r.n[L] })),
+    rating: j.rating, client_comment: j.client_comment, done_at: j.done_at, rooms: BOX_ROOMS.map((r) => ({ id: r.id, c: r.c, n: r.n[L] })),
   };
 }
 

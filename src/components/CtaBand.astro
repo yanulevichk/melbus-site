@@ -1,7 +1,7 @@
 ---
 import { href, type Locale } from '../i18n/routes';
 import { ui } from '../i18n/ui';
-import { brand } from '../config/brand';
+import { brand, has } from '../config/brand';
 interface Props { locale: Locale; title?: string; lead?: string }
 const { locale, title = ui.ctaBand.title[locale], lead = ui.ctaBand.lead[locale] } = Astro.props;
 ---
@@ -13,7 +13,7 @@ const { locale, title = ui.ctaBand.title[locale], lead = ui.ctaBand.lead[locale]
       <p class="t-lead" data-reveal>{lead}</p>
       <div class="cta__btns" data-reveal>
         <a href={href(locale, 'pricing')} class="btn btn--primary" data-magnetic>{ui.cta.quote[locale]}</a>
-        <a href={`https://wa.me/${brand.contact.whatsapp}`} class="btn btn--ghost" target="_blank" rel="noopener">{ui.cta.whatsapp[locale]}</a>
+        {has.whatsapp && <a href={`https://wa.me/${brand.contact.whatsapp}`} class="btn btn--ghost" target="_blank" rel="noopener">{ui.cta.whatsapp[locale]}</a>}
       </div>
     </div>
   </div>

@@ -14,33 +14,39 @@ export interface LMedia { video: string; poster: string; alt: L; caption?: L; sq
 export interface LPage { eyebrow: L; title: L; lead?: L; media?: LMedia; blocks?: LBlock[] }
 
 /** title и description для поиска и превью ссылок; nav — какой пункт меню подсветить */
-export const meta: Record<string, { title: L; description: L; nav?: string }> = {
+/** seo — заголовок вкладки и поиска Google (с городом и сутью); если не задан, берётся title */
+export const meta: Record<string, { title: L; seo?: L; description: L; nav?: string }> = {
   home: {
     title: l('переезды в Варшаве с фиксированной ценой', 'przeprowadzki w Warszawie ze stałą ceną', 'переїзди у Варшаві з фіксованою ціною', 'moving in Warsaw at a fixed price'),
     description: l('Переезды квартир, домов и офисов по Варшаве, Польше и ЕС. Фиксированная цена по видео, без доплат. Фактура VAT, BLIK, карта или наличные, 7 дней в неделю.', 'Przeprowadzki mieszkań, domów i biur w Warszawie, w Polsce i w UE. Stała cena na podstawie wideo, bez dopłat. Faktura VAT, BLIK, karta lub gotówka, 7 dni w tygodniu.', 'Переїзди квартир, будинків і офісів у Варшаві, Польщі та ЄС. Фіксована ціна за відео, без доплат. Фактура VAT, BLIK, картка або готівка, 7 днів на тиждень.', 'Flat, house and office moves in Warsaw, across Poland and the EU. A fixed price from a video, with no extra fees. VAT invoice, BLIK, card or cash, 7 days a week.'),
   },
   services: {
     title: l('Услуги', 'Usługi', 'Послуги', 'Services'),
+    seo: l('Услуги по переезду в Варшаве и рядом', 'Usługi przeprowadzkowe w Warszawie i okolicach', 'Послуги з переїзду у Варшаві та поруч', 'Moving services in Warsaw and nearby'),
     description: l('Переезды квартир, домов и офисов, перевозка и сборка мебели, упаковка и коробки, вывоз старой мебели, уборка.', 'Przeprowadzki mieszkań, domów i biur, transport mebli, pakowanie i kartony, montaż mebli, wywóz starych mebli i sprzątanie.', 'Переїзди квартир, будинків і офісів, перевезення та збирання меблів, пакування й коробки, вивезення старих меблів, прибирання.', 'Flat, house and office moves, furniture transport and assembly, packing and boxes, old furniture removal and cleaning.'),
     nav: 'services',
   },
   pricing: {
     title: l('Цены и расчёт переезда', 'Cennik i wycena przeprowadzki', 'Ціни й розрахунок переїзду', 'Moving prices and quote'),
+    seo: l('Цены на переезд в Варшаве — расчёт онлайн', 'Cennik przeprowadzek w Warszawie — wycena online', 'Ціни на переїзд у Варшаві — розрахунок онлайн', 'Moving prices in Warsaw — online quote'),
     description: l('Отметьте вещи или пришлите видео — цена за весь переезд сразу, и она не изменится. Бус с водителем, перевозка, под ключ.', 'Zaznacz rzeczy albo wyślij wideo — od razu cena za całą przeprowadzkę, która się nie zmieni. Bus z kierowcą (taxi bagażowe), transport, pod klucz.', 'Позначте речі або надішліть відео — ціна за весь переїзд одразу, і вона не зміниться. Бус із водієм, перевезення, під ключ.', 'Pick your things or send a video and get a price for the whole move right away — one that won’t change. Van with a driver, transport, full service.'),
     nav: 'pricing',
   },
   how: {
     title: l('Как мы работаем', 'Jak pracujemy', 'Як ми працюємо', 'How we work'),
+    seo: l('Как проходит переезд и как работает фиксированная цена', 'Przeprowadzka krok po kroku i gwarancja stałej ceny', 'Як проходить переїзд і як працює фіксована ціна', 'How a fixed-price move works, step by step'),
     description: l('Шаги переезда и стандарты бригады MELBUS: перчатки, бахилы, защита дома, порядок в коробках.', 'Etapy przeprowadzki i standardy ekipy MELBUS: rękawice, ochraniacze na buty, ochrona domu, porządek w kartonach.', 'Кроки переїзду та стандарти бригади MELBUS: рукавички, бахіли, захист дому, порядок у коробках.', 'The steps of a MELBUS move and our crew standards: gloves, shoe covers, home protection, neatly labelled boxes.'),
     nav: 'how',
   },
   faq: {
     title: l('Вопросы и ответы', 'Pytania i odpowiedzi', 'Питання й відповіді', 'Questions and answers'),
+    seo: l('Переезд в Варшаве — вопросы и ответы', 'Przeprowadzka w Warszawie — pytania i odpowiedzi', 'Переїзд у Варшаві — питання й відповіді', 'Moving in Warsaw — questions and answers'),
     description: l('Ответы на частые вопросы о переезде с MELBUS.', 'Odpowiedzi na najczęstsze pytania o przeprowadzkę z MELBUS.', 'Відповіді на часті питання про переїзд із MELBUS.', 'Answers to common questions about moving with MELBUS.'),
   },
   contact: {
     title: l('Контакты', 'Kontakt', 'Контакти', 'Contact'),
-    description: l('Телефон, WhatsApp, Telegram и email MELBUS.', 'Telefon, WhatsApp, Telegram i e-mail MELBUS.', 'Телефон, WhatsApp, Telegram і email MELBUS.', 'Contact MELBUS by phone, WhatsApp, Telegram or email.'),
+    seo: l('Контакты — переезды в Варшаве, 7 дней в неделю', 'Kontakt — przeprowadzki Warszawa, 7 dni w tygodniu', 'Контакти — переїзди у Варшаві, 7 днів на тиждень', 'Contact — moving in Warsaw, 7 days a week'),
+    description: l('Закажите переезд по Варшаве и в радиусе 100 км: расчёт онлайн за пару минут, работаем 7 дней в неделю. MELBUS Edhar Lekh, NIP 1133069416.', 'Zamów przeprowadzkę w Warszawie i okolicach do 100 km: wycena online w kilka minut, pracujemy 7 dni w tygodniu. MELBUS Edhar Lekh, NIP 1133069416.', 'Замовте переїзд у Варшаві та в радіусі 100 км: розрахунок онлайн за кілька хвилин, працюємо 7 днів на тиждень. MELBUS Edhar Lekh, NIP 1133069416.', 'Book a move in Warsaw or within 100 km: an online quote in a few minutes, 7 days a week. MELBUS Edhar Lekh, NIP 1133069416.'),
     nav: 'contact',
   },
   terms: {
@@ -115,6 +121,9 @@ export const misc = {
   faqTitle: l('Частые вопросы', 'Najczęstsze pytania', 'Часті питання', 'Frequently asked questions'),
   contactTitle: l('Как связаться', 'Jak się skontaktować', 'Як зв’язатися', 'How to reach us'),
   phone: l('Телефон', 'Telefon', 'Телефон', 'Phone'),
+  contactFormT: l('Заявка на сайте', 'Zgłoszenie na stronie', 'Заявка на сайті', 'Request on the website'),
+  contactFormV: l('Оставьте заявку в форме расчёта — мы перезвоним.', 'Zostaw zgłoszenie w formularzu wyceny — oddzwonimy.', 'Залиште заявку у формі розрахунку — ми передзвонимо.', 'Leave a request in the price form and we will call you back.'),
+  contactFirm: l('Фирма', 'Firma', 'Фірма', 'Company'),
   email: l('Email', 'E-mail', 'Email', 'Email'),
   docs: l('Документы', 'Dokumenty', 'Документи', 'Documents'),
   legalLead: l('Документ готовим вместе с юристом. Скоро здесь появится полный текст.', 'Dokument przygotowujemy wspólnie z prawnikiem. Wkrótce pojawi się tu pełna treść.', 'Документ готуємо разом із юристом. Незабаром тут з’явиться повний текст.', 'We are preparing this document with a lawyer. The full text will appear here soon.'),

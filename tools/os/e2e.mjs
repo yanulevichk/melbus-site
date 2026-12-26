@@ -14,6 +14,18 @@ async function api(j, method, path, body, extraH = {}) {
   return { s: r.status, d };
 }
 const uuid = () => crypto.randomUUID();
+/** события уходят пачками по 8; что сервер не успел обработать (в ответе more: true) — досылается следующим запросом, как это делает приложение */
+async function syncAll(j, events) {
+  const res = new Map(); let rest = [...events];
+  for (let i = 0; i < 60 && rest.length; i++) {
+    const r = await api(j, 'POST', '/api/os/app/sync', { events: rest.slice(0, 8) });
+    const got = (r.d || r).results || [];
+    if (!got.length) break;
+    for (const x of got) res.set(x.id, x);
+    rest = rest.filter((e) => !res.has(e.id));
+  }
+  return events.map((e) => res.get(e.id)).filter(Boolean);
+}
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(new Date());
 
 console.log('1. Первый вход владельца');
@@ -111,9 +123,8 @@ const events = [
   E('handover', { rating: 5, signature: sigPhoto, name: 'Анна', note: 'Спасибо!' }),
   E('day_end', {}, null),
 ];
-r = await api(crew, 'POST', '/api/os/app/sync', { events });
-const res = r.d.results || [];
-ok(res.length === events.length, 'все события обработаны', r);
+const res = await syncAll(crew, events);
+ok(res.length === events.length, 'все события обработаны', res);
 ok(res.filter((x) => !x.ok).map((x) => x.error).join(',') === 'item,box_not_packed', 'ошибки только у плохих событий (вещь, чужая коробка)', res.filter((x) => !x.ok));
 r = await api(crew, 'POST', '/api/os/app/sync', { events: events.slice(0, 3) });
 ok(r.d.results.every((x) => x.dup), 'повтор той же очереди — пропущен', r);
@@ -138,7 +149,7 @@ ok(r.status === 404, 'без токена фото не отдаём', r.status)
 r = await api(null, 'GET', `/api/os/b/MB-ABCDE?k=${token}&lang=ru`);
 ok(r.d.box?.mine && r.d.box.contents === 'Тарелки' && r.d.box.photos.length === 1, 'свой QR: содержимое и фото', r);
 r = await api(null, 'GET', `/api/os/b/MB-ABCDE`);
-ok(r.d.box?.known && !r.d.box.contents, 'чужой QR: только «Коробка MELBUS»', r);
+ok(r.d.box?.known && !r.d.box.contents && !('room' in r.d.box) && !('num' in r.d.box) && !('status' in r.d.box), 'чужой QR: только «Коробка MELBUS» (без комнаты, номера и статуса)', r);
 
 console.log('8. Пульт: заказ, отчёты, часы');
 r = await api(owner, 'GET', `/api/os/crm/jobs/${job}`);

@@ -1,10 +1,13 @@
 /**
- * MELBUS OS — схема базы (Cloudflare D1 / SQLite). Версия 2 · 06.12.2026. Описание системы — docs/crm/SYSTEM.md, API — docs/crm/API.md.
+ * MELBUS OS — схема базы (Cloudflare D1 / SQLite). Версия 4 · 23.12.2026 (этап 2). Описание системы — docs/crm/SYSTEM.md, API — docs/crm/API.md.
  * Таблицы создаются САМИ при первом запросе (ensureSchema в db.ts) — владельцу ничего запускать не нужно.
  * Деньги — в ГРОШАХ (INTEGER, 1 zł = 100). Время — ISO 8601 UTC (TEXT). Дата переезда — YYYY-MM-DD (по Варшаве).
- * Новая версия схемы: только добавлять (CREATE … IF NOT EXISTS, ALTER TABLE … ADD COLUMN в MIGRATIONS) и поднять SCHEMA_V.
+ * Новая версия схемы: только добавлять и поднять SCHEMA_V:
+ *   • новая таблица — CREATE TABLE IF NOT EXISTS в SCHEMA (этот список выполняется при каждом обновлении, он безвреден для старых таблиц);
+ *   • новая колонка в старой таблице — ТОЛЬКО строкой ALTER TABLE … ADD COLUMN в MIGRATIONS (в CREATE старой таблицы её не дописывать,
+ *     иначе на пустой базе колонка создастся дважды и обновление упадёт).
  */
-export const SCHEMA_V = 2;
+export const SCHEMA_V = 4;
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -261,11 +264,155 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_job ON events(job_id, at_server);
 CREATE INDEX IF NOT EXISTS events_lead ON events(lead_id, at_server);
+
+-- ═══ этап 2 (версия 4): Telegram, склад, деньги, выходные, проверка буса, сообщения клиента ═══
+CREATE TABLE IF NOT EXISTS notif_log (
+  key TEXT PRIMARY KEY,
+  kind TEXT,
+  chat TEXT,
+  job_id TEXT, staff_id TEXT,
+  text TEXT,
+  n INTEGER NOT NULL DEFAULT 1,
+  ok INTEGER NOT NULL DEFAULT 0,
+  error TEXT,
+  at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS notif_at ON notif_log(at);
+
+CREATE TABLE IF NOT EXISTS tg_chats (
+  id TEXT PRIMARY KEY,
+  title TEXT,
+  kind TEXT NOT NULL DEFAULT 'group',
+  active INTEGER NOT NULL DEFAULT 1,
+  seen_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS tg_links (
+  code TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('staff','client')),
+  ref_id TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0, reset_at TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS stock_items (
+  id TEXT PRIMARY KEY,
+  code TEXT UNIQUE,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'other' CHECK (kind IN ('box','tape','film','paper','cover','label','wear','tool','other')),
+  unit TEXT NOT NULL DEFAULT 'шт',
+  qty REAL NOT NULL DEFAULT 0,
+  min_qty REAL NOT NULL DEFAULT 0,
+  price INTEGER NOT NULL DEFAULT 0,
+  reusable INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  sort INTEGER NOT NULL DEFAULT 100,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS stock_moves (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL REFERENCES stock_items(id),
+  delta REAL NOT NULL,
+  reason TEXT NOT NULL CHECK (reason IN ('in','job','return','writeoff','count')),
+  job_id TEXT,
+  note TEXT,
+  price INTEGER,
+  by_id TEXT,
+  at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS stock_moves_item ON stock_moves(item_id, at);
+CREATE INDEX IF NOT EXISTS stock_moves_job ON stock_moves(job_id);
+
+CREATE TABLE IF NOT EXISTS cash_handovers (
+  id TEXT PRIMARY KEY,
+  staff_id TEXT NOT NULL REFERENCES staff(id),
+  amount INTEGER NOT NULL,
+  note TEXT,
+  by_id TEXT,
+  at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS cash_staff ON cash_handovers(staff_id);
+
+CREATE TABLE IF NOT EXISTS expenses (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  cat TEXT NOT NULL CHECK (cat IN ('fuel','materials','ads','repair','insurance','other')),
+  amount INTEGER NOT NULL,
+  van_id TEXT, job_id TEXT,
+  note TEXT,
+  by_id TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS expenses_date ON expenses(date);
+CREATE INDEX IF NOT EXISTS expenses_job ON expenses(job_id);
+
+CREATE TABLE IF NOT EXISTS staff_off (
+  id TEXT PRIMARY KEY,
+  staff_id TEXT NOT NULL REFERENCES staff(id),
+  from_date TEXT NOT NULL,
+  to_date TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'off' CHECK (kind IN ('off','vacation','sick')),
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'asked' CHECK (status IN ('asked','ok','no')),
+  decided_by TEXT, decided_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS staff_off_staff ON staff_off(staff_id, from_date);
+
+CREATE TABLE IF NOT EXISTS van_checks (
+  id TEXT PRIMARY KEY,
+  van_id TEXT NOT NULL,
+  staff_id TEXT NOT NULL,
+  job_id TEXT,
+  at TEXT NOT NULL,
+  odo INTEGER, fuel INTEGER,
+  ok_json TEXT, missing_json TEXT,
+  note TEXT
+);
+CREATE INDEX IF NOT EXISTS van_checks_van ON van_checks(van_id, at);
+
+CREATE TABLE IF NOT EXISTS client_msgs (
+  id TEXT PRIMARY KEY,
+  job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'msg' CHECK (kind IN ('msg','reschedule','cancel')),
+  text TEXT,
+  date TEXT,
+  at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  seen_at TEXT, seen_by TEXT
+);
+CREATE INDEX IF NOT EXISTS client_msgs_job ON client_msgs(job_id, at);
 `;
 
-/** Изменения после версии 2: [версия, SQL]. Пример: [3, "ALTER TABLE jobs ADD COLUMN km REAL"] */
+/**
+ * Изменения после версии 2: [версия, SQL]. Одна версия = одна запись (все её команды и отметка версии выполняются одной
+ * транзакцией: либо всё, либо ничего). Команды разделять «;» + перевод строки.
+ */
 export const MIGRATIONS: [number, string][] = [
   [3, 'ALTER TABLE photos ADD COLUMN incident_id TEXT'],  // 06.12.2026: фото повреждения привязано к происшествию
+  // 23.12.2026, этап 2: напоминания по заявкам, заметка и RODO у клиента, Telegram, сроки буса, рекламации, фото клиента,
+  // оплата «из приложения», распаковка коробки клиентом, заметка клиента для бригады
+  [4, `ALTER TABLE leads ADD COLUMN next_at TEXT;
+ALTER TABLE leads ADD COLUMN next_note TEXT;
+ALTER TABLE clients ADD COLUMN note TEXT;
+ALTER TABLE clients ADD COLUMN forgotten_at TEXT;
+ALTER TABLE staff ADD COLUMN tg_chat TEXT;
+ALTER TABLE jobs ADD COLUMN client_tg_chat TEXT;
+ALTER TABLE vans ADD COLUMN insp_until TEXT;
+ALTER TABLE vans ADD COLUMN oc_until TEXT;
+ALTER TABLE vans ADD COLUMN odometer INTEGER;
+ALTER TABLE vans ADD COLUMN service_note TEXT;
+ALTER TABLE incidents ADD COLUMN source TEXT NOT NULL DEFAULT 'crew';
+ALTER TABLE incidents ADD COLUMN status TEXT NOT NULL DEFAULT 'new';
+ALTER TABLE incidents ADD COLUMN amount INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE incidents ADD COLUMN client_text TEXT;
+UPDATE incidents SET status = 'done' WHERE resolved_at IS NOT NULL;
+ALTER TABLE photos ADD COLUMN kind2 TEXT;
+ALTER TABLE payments ADD COLUMN via TEXT;
+ALTER TABLE boxes ADD COLUMN unpacked_at TEXT;
+ALTER TABLE job_addresses ADD COLUMN client_note TEXT`],
 ];
 
 /** разбить SQL на отдельные команды (без комментариев) */
