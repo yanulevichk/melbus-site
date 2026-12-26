@@ -484,7 +484,7 @@ dialog::backdrop { background: rgba(16, 22, 29, .72); }
 .doc__sec h3 { font: 600 12px/1.3 var(--ft); letter-spacing: .04em; text-transform: uppercase; color: var(--m); margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .doc__t { width: 100%; border-collapse: collapse; }
 .doc__t td { padding: 5px 0; vertical-align: top; overflow-wrap: anywhere; }
-.doc__t td.r { text-align: right; white-space: nowrap; padding-left: 12px; font-variant-numeric: tabular-nums; }
+.doc__t td.r { text-align: right; white-space: nowrap; padding-left: 12px; }
 .doc__t small { display: block; color: var(--m); font-size: 13px; }
 .doc__t tr.sum td { border-top: 1px solid var(--line); font-weight: 600; padding-top: 8px; }
 .doc__sig { display: block; max-width: 240px; max-height: 120px; width: auto; height: auto; border-bottom: 1px solid var(--g); margin-bottom: 6px; }

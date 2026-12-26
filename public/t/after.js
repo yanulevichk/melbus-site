@@ -43,7 +43,8 @@
     for (const p of P.payments || []) money.push(row(`${esc(MT.L['pk2_' + p.kind] ? t('pk2_' + p.kind) : t('rowPaid'))}${payName(p.method) ? ` · ${esc(payName(p.method))}` : ''}`, (p.kind === 'refund' ? '+' : '−') + esc(zl(p.amount)), esc(U.fmtDT(p.paid_at))));
     money.push(row(esc(t('rowDue')), esc(zl(P.due)), '', 'sum'));
     const extras = (P.changes || []).map((c) => row(`${esc(c.title)}${qty(c)}`, c.status === 'rejected' ? `<s>${esc(zl(c.sum))}</s>` : esc(zl(c.sum)),
-      esc([MT.L['cs_' + c.status] ? t('cs_' + c.status) : '', c.approved_at ? U.fmtDT(c.approved_at) : '', MT.L['via_' + c.approved_via] ? t('via_' + c.approved_via) : '', c.approved_name || ''].filter(Boolean).join(' · '))));
+      // отказ — просто «отказ»; согласие — как именно согласовано (онлайн, подписью на месте, по телефону), когда и кем
+      esc([c.status !== 'rejected' && MT.L['via_' + c.approved_via] ? t('via_' + c.approved_via) : MT.L['cs_' + c.status] ? t('cs_' + c.status) : '', c.approved_at ? U.fmtDT(c.approved_at) : '', c.approved_name || ''].filter(Boolean).join(' · '))));
     const remarks = (P.remarks || []).length
       ? tbl(P.remarks.map((r) => row(esc(r.text || ''), esc(MT.L['cst_' + r.status] ? t('cst_' + r.status) : ''), esc(U.fmtDT(r.at)))))
       : `<p>${esc(t('pr_noRemarks'))}</p>`;
