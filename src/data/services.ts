@@ -4,6 +4,7 @@
  * media — готовый ролик для первого экрана страницы услуги (public/video).
  */
 import type { L } from '../i18n/text';
+import { HOURLY } from './move';
 import type { Locale } from '../i18n/routes';
 
 export interface Service {
@@ -93,6 +94,26 @@ export const services: Service[] = [
       { ru: 'Плёнка и одеяла для мебели', pl: 'Folia i koce na meble', uk: 'Плівка й ковдри для меблів', en: 'Stretch wrap and blankets for furniture' },
       { ru: 'Пианино и сейфы — ремни, тележки, бригада из 3–4 человек', pl: 'Pianina i sejfy — pasy, wózki, ekipa 3–4 osób', uk: 'Піаніно й сейфи — ремені, візки, бригада з 3–4 осіб', en: 'Pianos and safes: straps, dollies and a crew of 3–4' },
       { ru: 'Сборка на месте, если нужно', pl: 'Montaż na miejscu, jeśli trzeba', uk: 'Збирання на місці, якщо потрібно', en: 'Assembly on site if needed' },
+    ],
+  },
+  {
+    // 26.12.2026: отдельная страница под частый запрос «taxi bagażowe Warszawa» (владелец: «делай»). По-русски — «Бус с водителем».
+    id: 'bus-s-voditelem', group: 'move', icon: 'wheel', media: V.van, img: '/img/services/bus.webp',
+    slug: { ru: 'bus-s-voditelem', pl: 'taxi-bagazowe-bus-z-kierowca', uk: 'bus-z-vodiyem', en: 'van-with-driver' },
+    seo: { ru: 'Бус с водителем в Варшаве — оплата по часам', pl: 'Taxi bagażowe Warszawa — bus z kierowcą na godziny', uk: 'Бус із водієм у Варшаві — вантажне таксі погодинно', en: 'Van with a driver in Warsaw — hourly hire' },
+    title: { ru: 'Бус с водителем', pl: 'Bus z kierowcą', uk: 'Бус із водієм', en: 'Van with a driver' },
+    short: { ru: 'Грузите сами, платите по часам', pl: 'Ładujesz sam, płacisz za godziny', uk: 'Вантажите самі, платите погодинно', en: 'You load, you pay by the hour' },
+    lead: {
+      ru: 'Большой бус с водителем: вы грузите сами, мы везём. Оплата по часам, минимум два часа. Удобно для покупки с OLX, перевозки нескольких вещей или небольшого переезда своими силами.',
+      pl: 'Duży bus z kierowcą, czyli taxi bagażowe: ładujesz sam, my wieziemy. Płacisz za godziny, minimum dwie. Dobre na zakup z OLX, przewóz kilku rzeczy albo małą przeprowadzkę własnymi siłami.',
+      uk: 'Великий бус із водієм, тобто вантажне таксі: вантажите самі, ми веземо. Оплата погодинна, мінімум дві години. Зручно для покупки з OLX, перевезення кількох речей або невеликого переїзду власними силами.',
+      en: 'A large van with a driver: you load, we drive. You pay by the hour, with a two-hour minimum. Handy for an OLX purchase, a few items or a small do-it-yourself move.',
+    },
+    includes: [
+      { ru: `${HOURLY} zł в час, минимум 2 часа`, pl: `${HOURLY} zł za godzinę, minimum 2 godziny`, uk: `${HOURLY} zł за годину, мінімум 2 години`, en: `${HOURLY} zł per hour, 2-hour minimum` },
+      { ru: 'Бус на 13 м³: диван, шкаф, холодильник и коробки за один рейс', pl: 'Bus 13 m³: sofa, szafa, lodówka i kartony w jednym kursie', uk: 'Бус на 13 м³: диван, шафа, холодильник і коробки за один рейс', en: 'A 13 m³ van: a sofa, a wardrobe, a fridge and boxes in one trip' },
+      { ru: 'Ремни и одеяла, чтобы закрепить мебель в бусе', pl: 'Pasy i koce do zabezpieczenia mebli w busie', uk: 'Ремені й ковдри, щоб закріпити меблі в бусі', en: 'Straps and blankets to secure furniture in the van' },
+      { ru: 'Нужны грузчики — выберите пакет «Перевозка» с фиксированной ценой', pl: 'Potrzebujesz ekipy — wybierz pakiet „Transport” ze stałą ceną', uk: 'Потрібні вантажники — оберіть пакет «Перевезення» з фіксованою ціною', en: 'Need movers? Choose the Transport package at a fixed price' },
     ],
   },
   {

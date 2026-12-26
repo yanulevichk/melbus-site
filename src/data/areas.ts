@@ -5,6 +5,7 @@
  * Адрес страницы: pl /przeprowadzki-<id>/, ru /ru/pereezdy-<id>/, uk /uk/pereyizdy-<id>/, en /en/moving-<id>/.
  */
 import type { L } from '../i18n/text';
+import { PLACE, WARSAW, roadKm, KM_FREE, KM_RATE } from './move';
 
 const l = (ru: string, pl: string, uk: string, en: string): L => ({ ru, pl, uk, en });
 
@@ -17,6 +18,26 @@ export interface Area {
   points: [L, L][];
   near: string[];
 }
+
+/**
+ * Пункт «дорога» для городов рядом с Варшавой: сколько км до центра и что входит в цену.
+ * Цифры берутся из формулы цены (move.ts), поэтому не расходятся с формой расчёта.
+ */
+const roadPoint = (place: string): [L, L] => {
+  const km = Math.round(roadKm(PLACE[place], WARSAW));
+  const r = KM_RATE.toFixed(2), rc = r.replace('.', ',');
+  return km <= KM_FREE
+    ? [l('Дорога в цене', 'Dojazd w cenie', 'Дорога в ціні', 'Travel included'),
+       l(`До центра Варшавы около ${km} км. Дорога до ${KM_FREE} км входит в цену, форма считает её по адресам.`,
+         `Do centrum Warszawy jest około ${km} km. Trasa do ${KM_FREE} km jest w cenie — formularz liczy ją według adresów.`,
+         `До центру Варшави близько ${km} км. Дорога до ${KM_FREE} км входить у ціну, форма рахує її за адресами.`,
+         `It is about ${km} km to the centre of Warsaw. The first ${KM_FREE} km are included in the price, and the form works out the route from your addresses.`)]
+    : [l('Дорога по километрам', 'Trasa według kilometrów', 'Дорога за кілометрами', 'Travel by the kilometre'),
+       l(`До центра Варшавы около ${km} км. Первые ${KM_FREE} км входят в цену, дальше — ${rc} zł за километр. Форма считает это по адресам.`,
+         `Do centrum Warszawy jest około ${km} km. Pierwsze ${KM_FREE} km jest w cenie, dalej ${rc} zł za kilometr. Formularz liczy to według adresów.`,
+         `До центру Варшави близько ${km} км. Перші ${KM_FREE} км входять у ціну, далі — ${rc} zł за кілометр. Форма рахує це за адресами.`,
+         `It is about ${km} km to the centre of Warsaw. The first ${KM_FREE} km are included, then it is ${r} zł per kilometre. The form works this out from your addresses.`)];
+};
 
 export const areas: Area[] = [
   {
@@ -129,7 +150,7 @@ export const areas: Area[] = [
       [l('Виллы Старых Белян', 'Wille Starych Bielan', 'Вілли Старих Білян', 'Villas of Old Bielany'),
        l('Тихие улицы с домами: место для буса согласуем так, чтобы не перекрывать соседям выезд.', 'Spokojne uliczki z domami: miejsce dla busa ustalamy tak, żeby nie blokować sąsiadom wyjazdu.', 'Тихі вулиці з будинками: місце для буса погоджуємо так, щоб не перекривати сусідам виїзд.', 'Quiet streets of houses: we place the van so neighbours can still get out of their drives.')],
       [l('На север за город', 'Na północ za miasto', 'На північ за місто', 'North, out of town'),
-       l('Ломянки и окрестности совсем рядом. В калькуляторе такой переезд — «до 50 км».', 'Łomianki i okolice są tuż obok. W kalkulatorze taka przeprowadzka to „do 50 km”.', 'Ломянки й околиці зовсім поруч. У калькуляторі такий переїзд — «до 50 км».', 'Łomianki and the surrounding area are right next door. In the calculator, that’s “up to 50 km”.')],
+       l('Ломянки и окрестности совсем рядом. Дорогу форма считает по адресам, короткий выезд за город входит в цену.', 'Łomianki i okolice są tuż obok. Trasę formularz liczy według adresów, a krótki wyjazd za miasto jest w cenie.', 'Ломянки й околиці зовсім поруч. Дорогу форма рахує за адресами, короткий виїзд за місто входить у ціну.', 'Łomianki and the surrounding area are right next door. The form works out the route from your addresses, and a short trip out of town is included in the price.')],
     ],
     near: ['zoliborz', 'bemowo', 'lomianki', 'bialoleka'],
   },
@@ -186,7 +207,7 @@ export const areas: Area[] = [
       [l('Дома Зацише', 'Domy na Zaciszu', 'Будинки Зацише', 'Houses in Zacisze'),
        l('Тихие улицы с частными домами: больше мебели, техника, вещи из гаража. Всё это учитываем в цене по видео.', 'Spokojne ulice z domami: więcej mebli, sprzęt AGD, rzeczy z garażu. Wszystko uwzględniamy w cenie na podstawie wideo.', 'Тихі вулиці з приватними будинками: більше меблів, техніка, речі з гаража. Усе це враховуємо в ціні за відео.', 'Quiet streets of family houses: more furniture, appliances, things from the garage. We include it all in the price, based on your video.')],
       [l('Рядом Марки и Зомбки', 'Blisko Marek i Ząbek', 'Поруч Марки й Зомбки', 'Close to Marki and Ząbki'),
-       l('Переезд в Марки или Зомбки — короткая дорога. В калькуляторе выбирайте «до 50 км».', 'Przeprowadzka do Marek lub Ząbek to krótka trasa. W kalkulatorze wybierz „do 50 km”.', 'Переїзд до Марок чи Зомбок — коротка дорога. У калькуляторі обирайте «до 50 км».', 'Moving to Marki or Ząbki is a short trip — choose “up to 50 km” in the calculator.')],
+       l('Переезд в Марки или Зомбки — короткая дорога, она входит в цену.', 'Przeprowadzka do Marek lub Ząbek to krótka trasa — jest w cenie.', 'Переїзд до Марок чи Зомбок — коротка дорога, вона входить у ціну.', 'Moving to Marki or Ząbki is a short trip, and it is included in the price.')],
     ],
     near: ['bialoleka', 'praga-poludnie', 'marki', 'zabki'],
   },
@@ -261,8 +282,7 @@ export const areas: Area[] = [
        l('Новый дом — часто и новая мебель. Соберём её, расставим всё по комнатам и вывезем упаковку.', 'Nowy dom to często nowe meble. Złożymy je, ustawimy wszystko w pokojach i wywieziemy opakowania.', 'Новий будинок — часто й нові меблі. Зберемо їх, розставимо все по кімнатах і вивеземо пакування.', 'A new house often means new furniture. We assemble it, arrange everything room by room and take the packaging away.')],
       [l('Пулавская в час пик', 'Puławska w szczycie', 'Пулавська в годину пік', 'Puławska at rush hour'),
        l('Дорога между Варшавой и Пясечно часто стоит в пробках — время выезда выбираем так, чтобы в них не попасть.', 'Trasa między Warszawą a Piasecznem bywa zakorkowana — godzinę wyjazdu dobieramy tak, żeby nie stać w korku.', 'Дорога між Варшавою та Пясечно часто стоїть у заторах — час виїзду обираємо так, щоб у них не потрапити.', 'The road between Warsaw and Piaseczno is often jammed — we time the trip to avoid the queues.')],
-      [l('Зона «до 50 км»', 'Strefa „do 50 km”', 'Зона «до 50 км»', 'The “up to 50 km” zone'),
-       l('В калькуляторе выбирайте «до 50 км» — так ориентир сразу будет с учётом дороги.', 'W kalkulatorze wybierz „do 50 km” — wtedy orientacyjna cena od razu uwzględni dojazd.', 'У калькуляторі обирайте «до 50 км» — так орієнтир одразу враховуватиме дорогу.', 'Choose “up to 50 km” in the calculator so the estimate includes the journey.')],
+      roadPoint('Piaseczno'),
     ],
     near: ['ursynow', 'wilanow', 'mokotow'],
   },
@@ -280,8 +300,7 @@ export const areas: Area[] = [
        l('Заняты в будни? Перевезём вас в субботу или воскресенье — мы работаем 7 дней в неделю.', 'Pracujesz od poniedziałku do piątku? Przeprowadzimy Cię w sobotę lub niedzielę — działamy 7 dni w tygodniu.', 'Зайняті в будні? Перевеземо вас у суботу чи неділю — ми працюємо 7 днів на тиждень.', 'Busy on weekdays? We’ll move you on a Saturday or Sunday. We work 7 days a week.')],
       [l('Дома и кварталы', 'Domy i osiedla', 'Будинки й квартали', 'Houses and estates'),
        l('Дом и квартира — это разный объём вещей и разная бригада. Всё видно на видео, поэтому цену считаем именно для вас.', 'Dom i mieszkanie to różna ilość rzeczy i inna ekipa. Wszystko widać na wideo, więc cenę liczymy dokładnie dla Ciebie.', 'Будинок і квартира — це різний обсяг речей і різна бригада. Усе видно на відео, тож ціну рахуємо саме для вас.', 'A house and a flat mean different amounts to move and different crews. Your video shows it all, so the price is calculated for your move specifically.')],
-      [l('Зона «до 50 км»', 'Strefa „do 50 km”', 'Зона «до 50 км»', 'The “up to 50 km” zone'),
-       l('Переезд между Прушковом и Варшавой в калькуляторе — «до 50 км».', 'Przeprowadzka między Pruszkowem a Warszawą to w kalkulatorze „do 50 km”.', 'Переїзд між Прушковом і Варшавою в калькуляторі — «до 50 км».', 'A move between Pruszków and Warsaw is “up to 50 km” in the calculator.')],
+      roadPoint('Pruszków'),
     ],
     near: ['ochota', 'wola', 'bemowo'],
   },
@@ -299,8 +318,7 @@ export const areas: Area[] = [
        l('Дорога в Варшаву идёт через Белоленку, а в центр — ещё и по мостам. Время выезда подбираем так, чтобы не попасть в утренние и вечерние пробки.', 'Droga do Warszawy prowadzi przez Białołękę, a do centrum — jeszcze przez mosty. Godzinę wyjazdu dobieramy tak, żeby ominąć poranne i popołudniowe korki.', 'Дорога до Варшави йде через Бялоленку, а до центру — ще й мостами. Час виїзду підбираємо так, щоб оминути ранкові й вечірні затори.', 'The way into Warsaw runs through Białołęka, and to the centre over the bridges as well. We time the departure to miss the morning and evening traffic.')],
       [l('Дом у воды', 'Dom nad wodą', 'Будинок біля води', 'A house by the water'),
        l('Садовую мебель, спортивное и водное снаряжение тоже нужно перевезти. Всё это видим на видео и учитываем в цене.', 'Meble ogrodowe, sprzęt sportowy i wodny to też rzeczy do przewiezienia. Wszystko widzimy na wideo i wliczamy w cenę.', 'Садові меблі, спортивне й водне спорядження теж треба перевезти. Усе це бачимо на відео й враховуємо в ціні.', 'Garden furniture, sports and water gear need moving too. We see it all on the video and include it in the price.')],
-      [l('Зона «до 50 км»', 'Strefa „do 50 km”', 'Зона «до 50 км»', 'The “up to 50 km” zone'),
-       l('В калькуляторе для Легионово выбирайте «до 50 км».', 'W kalkulatorze dla Legionowa wybierz „do 50 km”.', 'У калькуляторі для Легіоново обирайте «до 50 км».', 'For Legionowo, choose “up to 50 km” in the calculator.')],
+      roadPoint('Legionowo'),
     ],
     near: ['bialoleka', 'targowek', 'marki'],
   },
@@ -318,8 +336,7 @@ export const areas: Area[] = [
        l('Закрытые территории, шлагбаумы, подземные паркинги. По видео заранее видим, где встанет бус и как пройти к лифту.', 'Zamknięte osiedla, szlabany, garaże podziemne. Na wideo wcześniej widzimy, gdzie stanie bus i jak dojść do windy.', 'Закриті території, шлагбауми, підземні паркінги. За відео заздалегідь бачимо, де стане бус і як пройти до ліфта.', 'Gated estates, barriers, underground car parks. The video shows us in advance where the van will stop and how to reach the lift.')],
       [l('Частные дома', 'Domy jednorodzinne', 'Приватні будинки', 'Family houses'),
        l('Разберём и соберём мебель, упакуем технику и хрупкое — всё в одной фиксированной цене.', 'Rozłożymy i złożymy meble, spakujemy sprzęt i rzeczy delikatne — wszystko w jednej stałej cenie.', 'Розберемо й зберемо меблі, запакуємо техніку та крихке — усе в одній фіксованій ціні.', 'We take furniture apart and put it back together, and pack appliances and fragile items — all for one fixed price.')],
-      [l('Зона «до 50 км»', 'Strefa „do 50 km”', 'Зона «до 50 км»', 'The “up to 50 km” zone'),
-       l('Переезд между Марками и Варшавой в калькуляторе — «до 50 км».', 'Przeprowadzka między Markami a Warszawą to w kalkulatorze „do 50 km”.', 'Переїзд між Марками й Варшавою в калькуляторі — «до 50 км».', 'A move between Marki and Warsaw is “up to 50 km” in the calculator.')],
+      roadPoint('Marki'),
     ],
     near: ['targowek', 'bialoleka', 'zabki'],
   },
@@ -337,8 +354,7 @@ export const areas: Area[] = [
        l('Узкие улицы и мало места у подъезда. Где встанет бус и во сколько мы приедем, решаем заранее, а не на месте.', 'Wąskie ulice i mało miejsca pod klatką. Gdzie stanie bus i o której przyjedziemy, ustalamy wcześniej, a nie na miejscu.', 'Вузькі вулиці й мало місця біля під’їзду. Де стане бус і о котрій ми приїдемо, вирішуємо заздалегідь, а не на місці.', 'Narrow streets and little space outside the door. Where the van will stop and when we’ll arrive is settled in advance, not on the spot.')],
       [l('Лифт в новом доме', 'Winda w nowym bloku', 'Ліфт у новому будинку', 'The lift in a new block'),
        l('Защищаем кабину лифта и холл, чтобы ваш переезд не доставил хлопот соседям и администрации дома.', 'Zabezpieczamy kabinę windy i hol, żeby Twoja przeprowadzka nie była kłopotem dla sąsiadów i wspólnoty.', 'Захищаємо кабіну ліфта й хол, щоб ваш переїзд не завдав клопоту сусідам і адміністрації будинку.', 'We protect the lift car and lobby, so your move causes no trouble for the neighbours or the building management.')],
-      [l('Зона «до 50 км»', 'Strefa „do 50 km”', 'Зона «до 50 км»', 'The “up to 50 km” zone'),
-       l('Переезд между Зомбками и Варшавой в калькуляторе — «до 50 км».', 'Przeprowadzka między Ząbkami a Warszawą to w kalkulatorze „do 50 km”.', 'Переїзд між Зомбками й Варшавою в калькуляторі — «до 50 км».', 'A move between Ząbki and Warsaw is “up to 50 km” in the calculator.')],
+      roadPoint('Ząbki'),
     ],
     near: ['targowek', 'marki', 'praga-poludnie'],
   },
@@ -356,10 +372,195 @@ export const areas: Area[] = [
        l('Несколько этажей, подвал, гараж, сад. Работаем комната за комнатой, а коробки помечаем наклейками с цветом комнаты и QR-кодом.', 'Kilka pięter, piwnica, garaż, ogród. Pracujemy pokój po pokoju, a kartony oznaczamy naklejkami z kolorem pokoju i kodem QR.', 'Кілька поверхів, підвал, гараж, сад. Працюємо кімната за кімнатою, а коробки позначаємо наліпками з кольором кімнати та QR-кодом.', 'Several floors, a cellar, a garage, a garden. We work room by room and label every box with its room colour and a QR code.')],
       [l('Беляны рядом', 'Bielany tuż obok', 'Біляни поруч', 'Right next to Bielany'),
        l('Из Ломянок в северную Варшаву — короткая дорога, обычно всё укладывается в один день.', 'Z Łomianek do północnej Warszawy jest blisko — zwykle wszystko mieści się w jednym dniu.', 'З Ломянок до північної Варшави — коротка дорога, зазвичай усе вкладається в один день.', 'From Łomianki to northern Warsaw is a short drive — usually everything fits into one day.')],
-      [l('Зона «до 50 км»', 'Strefa „do 50 km”', 'Зона «до 50 км»', 'The “up to 50 km” zone'),
-       l('В калькуляторе для Ломянок выбирайте «до 50 км».', 'W kalkulatorze dla Łomianek wybierz „do 50 km”.', 'У калькуляторі для Ломянок обирайте «до 50 км».', 'For Łomianki, choose “up to 50 km” in the calculator.')],
+      roadPoint('Łomianki'),
     ],
     near: ['bielany', 'zoliborz', 'bemowo'],
+  },
+  {
+    id: 'praga-polnoc', kind: 'district',
+    name: l('Прага-Пулноц', 'Praga-Północ', 'Прага-Пулноц', 'Praga-Północ'),
+    loc: l('на Праге-Пулноц', 'na Pradze-Północ', 'на Празі-Пулноц', 'in Praga-Północ'),
+    intro: l(
+      'Прага-Пулноц — довоенные каменицы на Зомбковской, Тарговой и Брестской, а рядом новые дома Порта Прасского и квартала у «Конесера».',
+      'Praga-Północ to przedwojenne kamienice przy Ząbkowskiej, Targowej i Brzeskiej, a obok nowe osiedla Portu Praskiego i okolic Konesera.',
+      'Прага-Пулноц — довоєнні кам’яниці на Зомбковській, Тарговій і Брестській, а поруч нові будинки Порту Празького та кварталу біля «Конесера».',
+      'Praga-Północ is pre-war tenement houses on Ząbkowska, Targowa and Brzeska streets, next to the new flats of Port Praski and the Koneser quarter.'),
+    points: [
+      [l('Каменицы без лифта', 'Kamienice bez windy', 'Кам’яниці без ліфта', 'Tenements with no lift'),
+       l('Высокие этажи, узкие и крутые лестницы, проход через двор. По видео заранее видим путь от двери до буса и берём столько людей, сколько нужно.', 'Wysokie piętra, wąskie i strome klatki, przejście przez podwórko. Z wideo znamy drogę od drzwi do busa i dobieramy liczbę osób.', 'Високі поверхи, вузькі й круті сходи, прохід через двір. З відео заздалегідь бачимо шлях від дверей до буса й беремо стільки людей, скільки треба.', 'High floors, narrow and steep stairs, and a walk through the courtyard. The video shows us the way from your door to the van, so we bring the right number of people.')],
+      [l('Платная парковка', 'Strefa płatnego parkowania', 'Платне паркування', 'Paid parking zone'),
+       l('В зоне платной парковки и на узких улицах место для буса планируем заранее. Если нужно, встаём во дворе по согласованию с администрацией дома.', 'W strefie płatnego parkowania i na wąskich ulicach miejsce na busa planujemy wcześniej. W razie potrzeby stajemy na podwórku po uzgodnieniu z administracją.', 'У зоні платного паркування й на вузьких вулицях місце для буса плануємо заздалегідь. Якщо треба, стаємо у дворі за погодженням з адміністрацією будинку.', 'In the paid parking zone and on narrow streets we plan the van’s spot in advance. If needed, we park in the courtyard by agreement with the building manager.')],
+      [l('Через Вислу', 'Przez Wisłę', 'Через Віслу', 'Across the Vistula'),
+       l('В центр и на Жолибож едем через мост Шлёнско-Домбровский или Гданьский. Это близко, но в часы пик закладываем запас времени.', 'Do Śródmieścia i na Żoliborz jedziemy mostem Śląsko-Dąbrowskim lub Gdańskim. To blisko, ale w godzinach szczytu zostawiamy zapas czasu.', 'До центру й на Жолібож їдемо мостом Шльонсько-Домбровським або Гданським. Це близько, але в години пік закладаємо запас часу.', 'We reach the city centre and Żoliborz over the Śląsko-Dąbrowski or Gdański bridge. It is close, but we allow extra time at rush hour.')],
+    ],
+    near: ['praga-poludnie', 'targowek', 'srodmiescie', 'zoliborz', 'bialoleka'],
+  },
+  {
+    id: 'wawer', kind: 'district',
+    name: l('Вавер', 'Wawer', 'Вавер', 'Wawer'),
+    loc: l('в Вавере', 'w Wawrze', 'у Вавері', 'in Wawer'),
+    intro: l(
+      'Вавер — самый большой по площади район Варшавы: частные дома среди сосен в Анине, Мендзылесе, Радости и Фаленице.',
+      'Wawer to największa powierzchniowo dzielnica Warszawy: domy jednorodzinne wśród sosen w Aninie, Międzylesiu, Radości i Falenicy.',
+      'Вавер — найбільший за площею район Варшави: приватні будинки серед сосен в Аніні, Мендзилесі, Радості й Фалениці.',
+      'Wawer is Warsaw’s largest district by area: family houses among pine trees in Anin, Międzylesie, Radość and Falenica.'),
+    points: [
+      [l('Дом целиком', 'Cały dom', 'Будинок цілком', 'A whole house'),
+       l('Дом — это ещё чердак, гараж и садовая мебель. Список вещей составляем по видео, чтобы в день переезда не было сюрпризов.', 'Dom to także strych, garaż i meble ogrodowe. Listę rzeczy robimy z wideo, żeby w dniu przeprowadzki nie było niespodzianek.', 'Будинок — це ще горище, гараж і садові меблі. Список речей складаємо з відео, щоб у день переїзду не було сюрпризів.', 'A house also means an attic, a garage and garden furniture. We list everything from the video, so there are no surprises on moving day.')],
+      [l('Тихие улицы и ворота', 'Ciche uliczki i bramy', 'Тихі вулиці й ворота', 'Quiet lanes and gates'),
+       l('На узких улицах без тротуаров бус ставим у самых ворот. Длинный проход по участку учитываем заранее.', 'Na wąskich uliczkach bez chodników bus staje przy samej bramie. Dłuższe przejście przez posesję uwzględniamy z góry.', 'На вузьких вулицях без тротуарів бус ставимо біля самих воріт. Довгий прохід ділянкою враховуємо заздалегідь.', 'On narrow lanes with no pavement the van stops right at the gate. A long walk across the plot is taken into account in advance.')],
+      [l('Далеко от центра', 'Daleko od centrum', 'Далеко від центру', 'Far from the centre'),
+       l(`Из Фаленицы до центра больше 20 км. Дорога до ${KM_FREE} км входит в цену, форма считает её по адресам.`, `Z Falenicy do centrum jest ponad 20 km. Trasa do ${KM_FREE} km jest w cenie — formularz liczy ją według adresów.`, `Із Фалениці до центру понад 20 км. Дорога до ${KM_FREE} км входить у ціну, форма рахує її за адресами.`, `From Falenica it is over 20 km to the centre. The first ${KM_FREE} km are included in the price, and the form works out the route from your addresses.`)],
+    ],
+    near: ['praga-poludnie', 'wesola', 'rembertow', 'otwock', 'jozefow'],
+  },
+  {
+    id: 'ursus', kind: 'district',
+    name: l('Урсус', 'Ursus', 'Урсус', 'Ursus'),
+    loc: l('в Урсусе', 'w Ursusie', 'в Урсусі', 'in Ursus'),
+    intro: l(
+      'Урсус — бывший заводской район: новые жилые комплексы на месте тракторного завода, блоки Недзвядека и дома в Чеховицах и на Скорошах.',
+      'Ursus to dawna dzielnica fabryczna: nowe osiedla na terenach po fabryce traktorów, bloki Niedźwiadka oraz domy w Czechowicach i na Skoroszach.',
+      'Урсус — колишній заводський район: нові житлові комплекси на місці тракторного заводу, багатоповерхівки Недзвядека та будинки в Чеховицях і на Скорошах.',
+      'Ursus is a former factory district: new flats on the old tractor plant site, the Niedźwiadek housing estate, and houses in Czechowice and Skorosze.'),
+    points: [
+      [l('Новостройки', 'Nowe osiedla', 'Новобудови', 'New-build estates'),
+       l('В новых домах есть лифт и подземный гараж, но въезд в гараж бывает ниже буса. Встаём у подъезда, а время лифта согласуем с администрацией.', 'W nowych budynkach jest winda i garaż podziemny, ale wjazd bywa niższy niż bus. Stajemy pod klatką, a rezerwację windy ustalamy z administracją.', 'У нових будинках є ліфт і підземний гараж, але в’їзд у гараж буває нижчим за бус. Стаємо біля під’їзду, а час ліфта погоджуємо з адміністрацією.', 'New buildings have a lift and an underground car park, but the entrance is often lower than the van. We park by the entrance and agree lift times with the building manager.')],
+      [l('Железная дорога делит район', 'Tory dzielą dzielnicę', 'Залізниця ділить район', 'The railway splits the district'),
+       l('Пути делят Урсус на две части, а переездов мало. Маршрут выбираем заранее, чтобы не стоять в пробке у виадука.', 'Tory dzielą Ursus na dwie części, a przejazdów jest niewiele. Trasę wybieramy wcześniej, żeby nie stać w korku przy wiadukcie.', 'Колії ділять Урсус на дві частини, а переїздів мало. Маршрут обираємо заздалегідь, щоб не стояти в заторі біля віадука.', 'The tracks cut Ursus in two and there are few crossings. We choose the route in advance so we do not queue at the viaduct.')],
+      [l('Рядом Пястув и Прушков', 'Blisko Piastowa i Pruszkowa', 'Поруч Пястув і Прушкув', 'Close to Piastów and Pruszków'),
+       l('Переезд в соседний Пястув или Прушков — короткая дорога, она входит в цену.', 'Przeprowadzka do sąsiedniego Piastowa lub Pruszkowa to krótka trasa — jest w cenie.', 'Переїзд до сусіднього Пястува чи Прушкува — коротка дорога, вона входить у ціну.', 'A move to neighbouring Piastów or Pruszków is a short trip, and it is included in the price.')],
+    ],
+    near: ['wlochy', 'bemowo', 'ochota', 'pruszkow'],
+  },
+  {
+    id: 'wlochy', kind: 'district',
+    name: l('Влохи', 'Włochy', 'Влохи', 'Włochy'),
+    loc: l('во Влохах', 'we Włochach', 'у Влохах', 'in Włochy'),
+    intro: l(
+      'Влохи — это виллы города-сада в Старых Влохах, блоки Ракова и новые жилые комплексы на Окенче, рядом с аэропортом.',
+      'Włochy to wille miasta-ogrodu w Starych Włochach, bloki Rakowa i nowe osiedla na Okęciu, tuż przy lotnisku.',
+      'Влохи — це вілли міста-саду у Старих Влохах, багатоповерхівки Ракова й нові житлові комплекси на Окенці, поруч з аеропортом.',
+      'Włochy is the garden-city villas of Stare Włochy, the blocks of Raków and new flats in Okęcie, right by the airport.'),
+    points: [
+      [l('Виллы Старых Влох', 'Wille Starych Włoch', 'Вілли Старих Влох', 'Villas of Stare Włochy'),
+       l('Старые дома с узкими лестницами и садом. Крупную мебель при необходимости разбираем, чтобы не задеть стены и перила.', 'Stare domy z wąskimi schodami i ogrodem. Duże meble w razie potrzeby rozkręcamy, żeby nie uszkodzić ścian i poręczy.', 'Старі будинки з вузькими сходами й садом. Великі меблі за потреби розбираємо, щоб не зачепити стіни й поручні.', 'Old houses with narrow stairs and a garden. We take large furniture apart when needed, so walls and banisters stay unmarked.')],
+      [l('Быстрый выезд из города', 'Szybki wyjazd z miasta', 'Швидкий виїзд із міста', 'A quick way out of town'),
+       l('С Окенча сразу выезжаем на S2 и S8, поэтому междугородний переезд начинаем без проезда через центр.', 'Z Okęcia od razu wyjeżdżamy na S2 i S8, więc przeprowadzkę międzymiastową zaczynamy bez przejazdu przez centrum.', 'З Окенця одразу виїжджаємо на S2 і S8, тому міжміський переїзд починаємо без проїзду через центр.', 'From Okęcie we join the S2 and S8 straight away, so a long-distance move starts without crossing the city centre.')],
+      [l('Офисы и склады', 'Biura i magazyny', 'Офіси та склади', 'Offices and warehouses'),
+       l('Во Влохах много офисов и складов. Офис перевозим вечером или в выходные, технику и документы — в отдельных подписанных коробках.', 'We Włochach jest sporo biur i magazynów. Biuro przenosimy wieczorem lub w weekend, a sprzęt i dokumenty wozimy w osobnych, opisanych kartonach.', 'У Влохах багато офісів і складів. Офіс перевозимо ввечері або у вихідні, техніку й документи — в окремих підписаних коробках.', 'Włochy has many offices and warehouses. We move an office in the evening or at the weekend, with equipment and documents in separate labelled boxes.')],
+    ],
+    near: ['ursus', 'ochota', 'mokotow', 'bemowo', 'pruszkow'],
+  },
+  {
+    id: 'rembertow', kind: 'district',
+    name: l('Рембертув', 'Rembertów', 'Рембертув', 'Rembertów'),
+    loc: l('в Рембертуве', 'w Rembertowie', 'у Рембертові', 'in Rembertów'),
+    intro: l(
+      'Рембертув — небольшой зелёный район на востоке Варшавы: частные дома Старого и Нового Рембертува, невысокие блоки и лес вокруг.',
+      'Rembertów to niewielka, zielona dzielnica na wschodzie Warszawy: domy Starego i Nowego Rembertowa, niska zabudowa blokowa i lasy dookoła.',
+      'Рембертув — невеликий зелений район на сході Варшави: приватні будинки Старого й Нового Рембертова, невисокі багатоквартирні будинки та ліс довкола.',
+      'Rembertów is a small, green district in the east of Warsaw: the houses of Stary and Nowy Rembertów, low blocks of flats and woodland all around.'),
+    points: [
+      [l('Невысокие дома без лифта', 'Niskie bloki bez windy', 'Невисокі будинки без ліфта', 'Low blocks with no lift'),
+       l('В трёх- и четырёхэтажных домах лифта обычно нет. Этаж вы указываете в форме, и он сразу входит в цену.', 'W budynkach trzy- i czteropiętrowych windy zwykle nie ma. Piętro podajesz w formularzu i od razu jest ono w cenie.', 'У три- й чотириповерхових будинках ліфта зазвичай немає. Поверх ви вказуєте у формі, і він одразу входить у ціну.', 'Three- and four-storey buildings usually have no lift. You give the floor in the form, and it is included in the price from the start.')],
+      [l('Железнодорожный переезд', 'Przejazd kolejowy', 'Залізничний переїзд', 'The level crossing'),
+       l('Район разделён железной дорогой, и шлагбаум бывает закрыт подолгу. Время приезда называем с запасом.', 'Dzielnicę dzielą tory, a szlaban bywa długo zamknięty. Godzinę przyjazdu podajemy z zapasem.', 'Район розділений залізницею, і шлагбаум буває довго закритий. Час приїзду називаємо із запасом.', 'The railway divides the district and the barrier can stay down for a long time. We give an arrival time with a margin.')],
+      [l('12 км до центра', '12 km do centrum', '12 км до центру', '12 km to the centre'),
+       l('До Средместья около 12 км по улицам Марса и Гроховской. Дорога входит в цену.', 'Do Śródmieścia jest około 12 km ulicami Marsa i Grochowską. Dojazd jest w cenie.', 'До Середмістя близько 12 км вулицями Марса й Гроховською. Дорога входить у ціну.', 'It is about 12 km to the city centre along Marsa and Grochowska streets. Travel is included in the price.')],
+    ],
+    near: ['wesola', 'wawer', 'praga-poludnie', 'targowek', 'zabki'],
+  },
+  {
+    id: 'wesola', kind: 'district',
+    name: l('Весола', 'Wesoła', 'Весола', 'Wesoła'),
+    loc: l('в Весолой', 'w Wesołej', 'у Весолій', 'in Wesoła'),
+    intro: l(
+      'Весола — самый «загородный» район Варшавы: дома среди леса в Старой Милосне, Зелёной и Воле Гжибовской.',
+      'Wesoła to najbardziej „podmiejska” dzielnica Warszawy: domy wśród lasu w Starej Miłosnej, Zielonej i Woli Grzybowskiej.',
+      'Весола — найбільш «заміський» район Варшави: будинки серед лісу у Старій Мілосній, Зеленій і Волі Гжибовській.',
+      'Wesoła is Warsaw’s most suburban district: houses in the woods in Stara Miłosna, Zielona and Wola Grzybowska.'),
+    points: [
+      [l('Дом с участком', 'Dom z działką', 'Будинок із ділянкою', 'A house with a plot'),
+       l('От ворот до двери бывает 30–40 метров. Расстояние от буса вы указываете в форме, и оно сразу учтено в цене.', 'Od bramy do drzwi bywa 30–40 metrów. Odległość od busa podajesz w formularzu i od razu jest ona w cenie.', 'Від воріт до дверей буває 30–40 метрів. Відстань від буса ви вказуєте у формі, і вона одразу врахована в ціні.', 'It can be 30–40 metres from the gate to the door. You give the distance from the van in the form, and it is in the price from the start.')],
+      [l('Таунхаусы Старой Милосны', 'Szeregowce Starej Miłosnej', 'Таунхауси Старої Мілосної', 'Terraced houses in Stara Miłosna'),
+       l('В таунхаусах узкие лестницы на три уровня. Шкафы и кровати разбираем и собираем на месте.', 'W szeregowcach są wąskie schody na trzy poziomy. Szafy i łóżka rozkręcamy i składamy na miejscu.', 'У таунхаусах вузькі сходи на три рівні. Шафи й ліжка розбираємо та збираємо на місці.', 'Terraced houses have narrow stairs over three levels. We take wardrobes and beds apart and put them back together on site.')],
+      [l('Выезд на восток', 'Wyjazd na wschód', 'Виїзд на схід', 'The road east'),
+       l('По Тракту Брестскому и трассе S17 быстро выезжаем и в город, и на восток Польши.', 'Traktem Brzeskim i trasą S17 szybko wyjeżdżamy zarówno do miasta, jak i na wschód Polski.', 'Трактом Брестським і трасою S17 швидко виїжджаємо і в місто, і на схід Польщі.', 'Trakt Brzeski and the S17 take us quickly both into the city and towards eastern Poland.')],
+    ],
+    near: ['rembertow', 'wawer', 'praga-poludnie', 'zabki'],
+  },
+  {
+    id: 'otwock', kind: 'town',
+    name: l('Отвоцк', 'Otwock', 'Отвоцьк', 'Otwock'),
+    loc: l('в Отвоцке', 'w Otwocku', 'в Отвоцьку', 'in Otwock'),
+    intro: l(
+      'Отвоцк стоит в сосновом лесу к юго-востоку от Варшавы и известен деревянными виллами в стиле «свидермайер».',
+      'Otwock leży w sosnowym lesie na południowy wschód od Warszawy i słynie z drewnianych willi w stylu świdermajer.',
+      'Отвоцьк стоїть у сосновому лісі на південний схід від Варшави й відомий дерев’яними віллами у стилі «свідермаєр».',
+      'Otwock stands in a pine forest south-east of Warsaw and is known for its wooden villas in the Świdermajer style.'),
+    points: [
+      [l('Деревянные дома', 'Drewniane domy', 'Дерев’яні будинки', 'Wooden houses'),
+       l('В старых деревянных домах крутые лестницы и узкие двери. Крупные вещи выносим в разобранном виде, а пороги и перила защищаем.', 'W starych drewnianych domach są strome schody i wąskie drzwi. Duże rzeczy wynosimy rozkręcone, a progi i poręcze zabezpieczamy.', 'У старих дерев’яних будинках круті сходи й вузькі двері. Великі речі виносимо розібраними, а пороги й поручні захищаємо.', 'Old wooden houses have steep stairs and narrow doors. We carry large items out in pieces and protect thresholds and banisters.')],
+      [l('Блоки в центре города', 'Bloki w centrum miasta', 'Багатоповерхівки в центрі міста', 'Blocks in the town centre'),
+       l('В четырёхэтажных блоках лифта нет. Этаж вы указываете в форме, и в день переезда цена из-за него не меняется.', 'W czteropiętrowych blokach nie ma windy. Piętro podajesz w formularzu i w dniu przeprowadzki cena się przez nie nie zmienia.', 'У чотириповерхових будинках ліфта немає. Поверх ви вказуєте у формі, і в день переїзду ціна через нього не змінюється.', 'Four-storey blocks have no lift. You give the floor in the form, and the price does not change because of it on moving day.')],
+      roadPoint('Otwock'),
+    ],
+    near: ['jozefow', 'wawer', 'konstancin-jeziorna'],
+  },
+  {
+    id: 'jozefow', kind: 'town',
+    name: l('Юзефув', 'Józefów', 'Юзефув', 'Józefów'),
+    loc: l('в Юзефуве', 'w Józefowie', 'у Юзефові', 'in Józefów'),
+    intro: l(
+      'Юзефув — тихий город между Вавером и Отвоцком: частные дома и небольшие новые комплексы среди сосен, рядом реки Свидер и Висла.',
+      'Józefów to spokojne miasto między Wawrem a Otwockiem: domy jednorodzinne i niewielkie nowe osiedla wśród sosen, obok Świder i Wisła.',
+      'Юзефув — тихе місто між Вавером та Отвоцьком: приватні будинки й невеликі нові комплекси серед сосен, поруч річки Свідер і Вісла.',
+      'Józefów is a quiet town between Wawer and Otwock: family houses and small new developments among pine trees, with the Świder and Vistula rivers nearby.'),
+    points: [
+      [l('Малоэтажные новые дома', 'Niskie nowe budynki', 'Малоповерхові нові будинки', 'Low new buildings'),
+       l('В новых малоэтажных домах лифт есть не всегда. По видео видим лестницу и повороты и заранее решаем, что разбирать.', 'W nowych, niskich budynkach winda jest nie zawsze. Z wideo widzimy schody i zakręty i z góry wiemy, co trzeba rozkręcić.', 'У нових малоповерхових будинках ліфт є не завжди. З відео бачимо сходи й повороти та заздалегідь вирішуємо, що розбирати.', 'New low-rise buildings do not always have a lift. The video shows us the stairs and corners, so we know in advance what to take apart.')],
+      [l('Узкие улицы', 'Wąskie uliczki', 'Вузькі вулиці', 'Narrow lanes'),
+       l('Часть улиц узкая и без асфальта, и после дождя не всегда можно подъехать вплотную к дому. Место для буса уточняем накануне.', 'Część ulic jest wąska i bez asfaltu, więc po deszczu nie zawsze da się podjechać pod sam dom. Miejsce na busa ustalamy dzień wcześniej.', 'Частина вулиць вузька й без асфальту, і після дощу не завжди можна під’їхати впритул до будинку. Місце для буса уточнюємо напередодні.', 'Some lanes are narrow and unpaved, so after rain the van cannot always pull up to the house. We confirm where it will stop the day before.')],
+      roadPoint('Józefów'),
+    ],
+    near: ['otwock', 'wawer', 'konstancin-jeziorna'],
+  },
+  {
+    id: 'konstancin-jeziorna', kind: 'town',
+    name: l('Констанцин-Езёрна', 'Konstancin-Jeziorna', 'Констанцин-Єзьорна', 'Konstancin-Jeziorna'),
+    loc: l('в Констанцине-Езёрне', 'w Konstancinie-Jeziornie', 'у Констанцині-Єзьорні', 'in Konstancin-Jeziorna'),
+    intro: l(
+      'Констанцин-Езёрна — курортный город к югу от Варшавы: старинные виллы в парке, большие дома и закрытые посёлки.',
+      'Konstancin-Jeziorna to uzdrowisko na południe od Warszawy: zabytkowe wille w parku, duże domy i zamknięte osiedla.',
+      'Констанцин-Єзьорна — курортне місто на південь від Варшави: старовинні вілли в парку, великі будинки й закриті селища.',
+      'Konstancin-Jeziorna is a spa town south of Warsaw: historic villas in the park, large houses and gated estates.'),
+    points: [
+      [l('Большие дома', 'Duże domy', 'Великі будинки', 'Large houses'),
+       l('В большом доме много мебели, техники и хрупких вещей. В пакете «Под ключ» мы упаковываем, перевозим и расставляем всё по комнатам.', 'W dużym domu jest dużo mebli, sprzętu i rzeczy delikatnych. W pakiecie „Pod klucz” pakujemy, przewozimy i ustawiamy wszystko w pokojach.', 'У великому будинку багато меблів, техніки й крихких речей. У пакеті «Під ключ» ми пакуємо, перевозимо й розставляємо все по кімнатах.', 'A large house holds a lot of furniture, appliances and fragile things. With the Full service package we pack, move and place everything room by room.')],
+      [l('Закрытые посёлки', 'Osiedla zamknięte', 'Закриті селища', 'Gated estates'),
+       l('Въезд через охрану согласуем заранее: номер буса и время сообщаем накануне переезда.', 'Wjazd przez ochronę ustalamy wcześniej: numer busa i godzinę podajemy dzień przed przeprowadzką.', 'В’їзд через охорону погоджуємо заздалегідь: номер буса й час повідомляємо напередодні переїзду.', 'We arrange entry with security in advance: you get the van’s number plate and arrival time the day before the move.')],
+      roadPoint('Konstancin-Jeziorna'),
+    ],
+    near: ['piaseczno', 'wilanow', 'jozefow', 'mokotow'],
+  },
+  {
+    id: 'grodzisk-mazowiecki', kind: 'town',
+    name: l('Гродзиск-Мазовецкий', 'Grodzisk Mazowiecki', 'Гродзиськ-Мазовецький', 'Grodzisk Mazowiecki'),
+    loc: l('в Гродзиске-Мазовецком', 'w Grodzisku Mazowieckim', 'у Гродзиську-Мазовецькому', 'in Grodzisk Mazowiecki'),
+    intro: l(
+      'Гродзиск-Мазовецкий — город к юго-западу от Варшавы: новые жилые комплексы, блоки и частные дома, до столицы ведут железная дорога и автострада A2.',
+      'Grodzisk Mazowiecki leży na południowy zachód od Warszawy: nowe osiedla, bloki i domy jednorodzinne, a do stolicy prowadzą kolej i autostrada A2.',
+      'Гродзиськ-Мазовецький — місто на південний захід від Варшави: нові житлові комплекси, багатоповерхівки й приватні будинки, до столиці ведуть залізниця й автострада A2.',
+      'Grodzisk Mazowiecki lies south-west of Warsaw: new developments, blocks of flats and family houses, linked to the capital by rail and the A2 motorway.'),
+    points: [
+      [l('Из Варшавы за город', 'Z Warszawy pod miasto', 'З Варшави за місто', 'From Warsaw out of town'),
+       l('Сюда часто переезжают из варшавской квартиры в дом или квартиру побольше. Погрузку в Варшаве и разгрузку в Гродзиске делаем за один день.', 'Często przeprowadzają się tu osoby z warszawskich mieszkań — do domu lub większego mieszkania. Załadunek w Warszawie i rozładunek w Grodzisku robimy jednego dnia.', 'Сюди часто переїжджають із варшавської квартири до будинку чи більшої квартири. Завантаження у Варшаві й розвантаження у Гродзиську робимо за один день.', 'People often move here from a Warsaw flat to a house or a larger flat. We load in Warsaw and unload in Grodzisk on the same day.')],
+      [l('Новые комплексы', 'Nowe osiedla', 'Нові комплекси', 'New developments'),
+       l('В новых домах обычно есть лифт и подъезд для буса. Если нужно занять лифт, время согласуем с администрацией.', 'W nowych budynkach zwykle jest winda i dojazd dla busa. Jeśli trzeba zająć windę, godziny ustalamy z administracją.', 'У нових будинках зазвичай є ліфт і під’їзд для буса. Якщо треба зайняти ліфт, час погоджуємо з адміністрацією.', 'New buildings usually have a lift and access for the van. If we need the lift for a while, we agree the hours with the building manager.')],
+      roadPoint('Grodzisk Mazowiecki'),
+    ],
+    near: ['pruszkow', 'ursus'],
   },
 ];
 

@@ -12,6 +12,8 @@ import MoveForm from '../views/MoveForm.astro';
 import Area from '../views/Area.astro';
 import Areas from '../views/Areas.astro';
 import Offer from '../views/Offer.astro';
+import Guide from '../views/Guide.astro';
+import { guide, guideFaq } from '../content/guide';
 import BoxLabels from '../components/BoxLabels.astro';
 import { offerText } from '../content/offer';
 import { privacy, cookiesBlock } from '../content/legal';
@@ -27,7 +29,7 @@ import { brand, has } from '../config/brand';
 
 export function getStaticPaths() {
   // 18.11.2026: «Калькулятор» и «Заявка» слиты в «Цены и расчёт» (pricing) — старые адреса ведут туда (public/_redirects)
-  const keys: PageKey[] = ['home', 'services', 'pricing', 'how', 'faq', 'contact', 'terms', 'privacy', 'cookies', 'complaints', 'lux', 'areas', 'offer', ...services.map((s) => `service:${s.id}` as PageKey), ...areas.map((a) => `area:${a.id}` as PageKey)];
+  const keys: PageKey[] = ['home', 'services', 'pricing', 'how', 'faq', 'contact', 'terms', 'privacy', 'cookies', 'complaints', 'lux', 'areas', 'offer', 'cost', ...services.map((s) => `service:${s.id}` as PageKey), ...areas.map((a) => `area:${a.id}` as PageKey)];
   return enabledLocales.flatMap((locale) => keys.map((key) => ({
     params: { path: href(locale, key).replace(/^\/|\/$/g, '') || undefined },
     props: { locale, key },
@@ -44,6 +46,7 @@ const m = svc ? { title: svc.title[L], seo: svc.seo[L], description: svc.lead[L]
   : area ? { title: areaText.title[L](area.name[L]), description: areaText.description[L](area.loc[L]), nav: undefined }
   : key === 'areas' ? { title: areaText.hub.metaTitle[L], description: areaText.hub.metaDesc[L], nav: undefined }
   : key === 'offer' ? { title: offerText.metaTitle[L], description: offerText.metaDesc[L], nav: undefined }
+  : key === 'cost' ? { title: guide.metaTitle[L], description: guide.metaDesc[L], nav: 'pricing' }
   : { title: mm.title[L], seo: mm.seo?.[L], description: mm.description[L], nav: mm.nav };
 const legal = ['terms', 'privacy', 'cookies', 'complaints'].includes(key);
 const faq = faqFor(L);
@@ -58,7 +61,8 @@ const areaSchema = area ? [
     { '@type': 'ListItem', position: 3, name: area.name[L], item: abs(key) },
   ] },
 ] : [];
-const faqSchema = key === 'faq' || key === 'home' || key === 'lux' ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: L, mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : [];
+const faqList = key === 'cost' ? guideFaq(L) : faq;
+const faqSchema = key === 'faq' || key === 'home' || key === 'lux' || key === 'cost' ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: L, mainEntity: faqList.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : [];
 
 // тексты страницы на нужном языке
 const pg = pages[key];
@@ -74,6 +78,7 @@ const simple = pg && { eyebrow: pg.eyebrow[L], title: pg.title[L], lead: pg.lead
   {area && <Area locale={locale} area={area} />}
   {key === 'areas' && <Areas locale={locale} />}
   {key === 'offer' && <Offer locale={locale} />}
+  {key === 'cost' && <Guide locale={locale} />}
 
   {/* 05.12.2026: «Маркировка коробок» перенесена с главной — после блока гарантий */}
   {key === 'how' && simple && <Simple locale={locale} {...simple} midAfter={2}><BoxLabels slot="mid" locale={locale} /></Simple>}

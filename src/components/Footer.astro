@@ -4,6 +4,7 @@ import { brand, has } from '../config/brand';
 import { ui } from '../i18n/ui';
 import { href, type Locale } from '../i18n/routes';
 import { areaText } from '../content/areas';
+import { guide } from '../content/guide';
 import { services } from '../data/services';
 const { locale } = Astro.props as { locale: Locale };
 const year = new Date().getFullYear();
@@ -26,6 +27,7 @@ const year = new Date().getFullYear();
         <span class="t-eyebrow">MELBUS</span>
         <a href={href(locale, 'pricing')}>{ui.nav.pricing[locale]}</a>
         <a href={href(locale, 'how')}>{ui.nav.how[locale]}</a>
+        <a href={href(locale, 'cost')}>{guide.nav[locale]}</a>
         <a href={href(locale, 'areas')}>{areaText.hub.eyebrow[locale]}</a>
         <a href={href(locale, 'faq')}>{ui.nav.faq[locale]}</a>
         <a href={href(locale, 'contact')}>{ui.nav.contact[locale]}</a>
