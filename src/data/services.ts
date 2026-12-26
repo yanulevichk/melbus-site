@@ -13,6 +13,8 @@ export interface Service {
   /** 3D-иконка: public/img/icons/<icon>.webp (tools/icons/cut-icons.py) */
   icon: string;
   title: L;
+  /** заголовок вкладки и поиска Google: услуга + город */
+  seo: L;
   short: L;
   lead: L;
   includes: L[];
@@ -40,6 +42,7 @@ export const services: Service[] = [
   {
     id: 'pereezd-kvartiry', group: 'move', icon: 'block', media: V.film, img: '/img/services/kvartira.webp',
     slug: { ru: 'pereezd-kvartiry', pl: 'przeprowadzka-mieszkania', uk: 'pereyizd-kvartyry', en: 'flat-moving' },
+    seo: { ru: 'Переезд квартиры в Варшаве — фиксированная цена', pl: 'Przeprowadzka mieszkania w Warszawie — stała cena', uk: 'Переїзд квартири у Варшаві — фіксована ціна', en: 'Flat moving in Warsaw — fixed price' },
     title: { ru: 'Переезд квартиры', pl: 'Przeprowadzka mieszkania', uk: 'Переїзд квартири', en: 'Flat move' },
     short: { ru: 'Студии и 2–4 комнаты', pl: 'Kawalerki i 2–4 pokoje', uk: 'Студії та 2–4 кімнати', en: 'Studios and 2–4-room flats' },
     lead: { ru: 'Снимите квартиру на видео — в течение 2 часов пришлём цену, которая не изменится. Упакуем, перевезём, соберём мебель и расставим всё по местам.', pl: 'Nagraj mieszkanie telefonem — w ciągu 2 godzin wyślemy cenę, która się nie zmieni. Spakujemy, przewieziemy, skręcimy meble i ustawimy wszystko na swoje miejsca.', uk: 'Зніміть квартиру на відео — протягом 2 годин надішлемо ціну, яка не зміниться. Запакуємо, перевеземо, зберемо меблі й розставимо все по місцях.', en: 'Film your flat — within 2 hours we’ll send a price that won’t change. We pack, move, reassemble the furniture and put everything in its place.' },
@@ -53,6 +56,7 @@ export const services: Service[] = [
   {
     id: 'pereezd-doma', group: 'move', icon: 'house', media: V.load, img: '/img/services/dom.webp',
     slug: { ru: 'pereezd-doma', pl: 'przeprowadzka-domu', uk: 'pereyizd-budynku', en: 'house-moving' },
+    seo: { ru: 'Переезд дома в Варшаве и пригороде', pl: 'Przeprowadzka domu w Warszawie i okolicach', uk: 'Переїзд будинку у Варшаві та передмісті', en: 'House moving in Warsaw and nearby' },
     title: { ru: 'Переезд дома', pl: 'Przeprowadzka domu', uk: 'Переїзд будинку', en: 'House move' },
     short: { ru: 'С гаражом, подвалом и садом', pl: 'Z garażem, piwnicą i ogrodem', uk: 'З гаражем, підвалом і садом', en: 'Garage, cellar and garden included' },
     lead: { ru: 'Пройдитесь по дому с телефоном — гараж, подвал и чердак тоже покажите. Цену пришлём в течение 2 часов, и она не изменится. Если вещей много, приедут сразу несколько бусов.', pl: 'Przejdź się po domu z telefonem — pokaż też garaż, piwnicę i strych. Cenę wyślemy w ciągu 2 godzin i się nie zmieni. Gdy rzeczy jest dużo, przyjedzie od razu kilka busów.', uk: 'Пройдіться будинком із телефоном — гараж, підвал і горище теж покажіть. Ціну надішлемо протягом 2 годин, і вона не зміниться. Якщо речей багато, приїдуть одразу кілька бусів.', en: 'Walk through the house with your phone and show us the garage, cellar and attic too. We’ll send a price within 2 hours, and it won’t change. If there’s a lot to move, several vans come at once.' },
@@ -66,6 +70,7 @@ export const services: Service[] = [
   {
     id: 'pereezd-ofisa', group: 'move', icon: 'desk', media: V.van, img: '/img/services/ofis.webp',
     slug: { ru: 'pereezd-ofisa', pl: 'przeprowadzka-biura', uk: 'pereyizd-ofisu', en: 'office-moving' },
+    seo: { ru: 'Переезд офиса и фирмы в Варшаве', pl: 'Przeprowadzka biura i firmy w Warszawie', uk: 'Переїзд офісу й фірми у Варшаві', en: 'Office and company moves in Warsaw' },
     title: { ru: 'Переезд офиса', pl: 'Przeprowadzka biura', uk: 'Переїзд офісу', en: 'Office move' },
     short: { ru: 'Ночью и в выходные', pl: 'W nocy i w weekendy', uk: 'Уночі та у вихідні', en: 'Nights and weekends' },
     lead: { ru: 'Снимите рабочие места, шкафы и технику — цену пришлём в течение 2 часов. Переедем ночью или в выходные, чтобы утром все работали на новом месте.', pl: 'Nagraj stanowiska pracy, szafy i sprzęt — cenę wyślemy w ciągu 2 godzin. Przeprowadzimy się w nocy lub w weekend, żeby rano wszyscy pracowali już w nowym miejscu.', uk: 'Зніміть робочі місця, шафи й техніку — ціну надішлемо протягом 2 годин. Переїдемо вночі або у вихідні, щоб уранці всі працювали на новому місці.', en: 'Film the desks, cabinets and equipment — we’ll send a price within 2 hours. We move at night or over the weekend, so everyone is working at the new place by morning.' },
@@ -79,6 +84,7 @@ export const services: Service[] = [
   {
     id: 'perevozka-mebeli', group: 'move', icon: 'sofa', media: V.gloves, img: '/img/services/mebel.webp',
     slug: { ru: 'perevozka-mebeli', pl: 'transport-mebli', uk: 'perevezennya-mebliv', en: 'furniture-transport' },
+    seo: { ru: 'Перевозка мебели в Варшаве с заносом', pl: 'Transport mebli w Warszawie z wniesieniem', uk: 'Перевезення меблів у Варшаві із занесенням', en: 'Furniture transport in Warsaw, carried in' },
     title: { ru: 'Мебель и отдельные вещи', pl: 'Meble i pojedyncze rzeczy', uk: 'Меблі та окремі речі', en: 'Furniture and single items' },
     short: { ru: 'Диван с OLX, шкаф, пианино', pl: 'Sofa z OLX, szafa, pianino', uk: 'Диван з OLX, шафа, піаніно', en: 'A sofa from OLX, a wardrobe, a piano' },
     lead: { ru: 'Один диван, шкаф или пианино: заберём из магазина, у продавца с OLX или из старой квартиры и занесём в нужную комнату.', pl: 'Jedna sofa, szafa czy pianino: odbierzemy ze sklepu, od sprzedawcy z OLX albo ze starego mieszkania i wniesiemy do właściwego pokoju.', uk: 'Один диван, шафа чи піаніно: заберемо з магазину, у продавця з OLX або зі старої квартири й занесемо до потрібної кімнати.', en: 'One sofa, a wardrobe or a piano: we collect it from the shop, an OLX seller or your old flat and carry it into the right room.' },
@@ -92,6 +98,7 @@ export const services: Service[] = [
   {
     id: 'mezhdugorodnie', group: 'move', icon: 'road', media: V.van, img: '/img/services/mezhgorod.webp',
     slug: { ru: 'mezhdugorodnie', pl: 'przeprowadzki-miedzymiastowe', uk: 'mizhmiski-pereyizdy', en: 'long-distance-moves' },
+    seo: { ru: 'Междугородние переезды из Варшавы по Польше', pl: 'Przeprowadzki międzymiastowe z Warszawy po Polsce', uk: 'Міжміські переїзди з Варшави по Польщі', en: 'Long-distance moves from Warsaw across Poland' },
     title: { ru: 'По Польше и в страны ЕС', pl: 'Po Polsce i do krajów UE', uk: 'Польщею та до країн ЄС', en: 'Across Poland and the EU' },
     short: { ru: 'Краков, Гданьск, Берлин', pl: 'Kraków, Gdańsk, Berlin', uk: 'Краків, Гданськ, Берлін', en: 'Kraków, Gdańsk, Berlin' },
     lead: { ru: 'Из Варшавы в Краков, Гданьск или Берлин — один бус и одна бригада от двери до двери. Без перегрузок и чужих грузов по пути.', pl: 'Z Warszawy do Krakowa, Gdańska czy Berlina — jeden bus i jedna ekipa od drzwi do drzwi. Bez przeładunków i doładunków po drodze.', uk: 'З Варшави до Кракова, Гданська чи Берліна — один бус і одна бригада від дверей до дверей. Без перевантажень і чужих вантажів у дорозі.', en: 'From Warsaw to Kraków, Gdańsk or Berlin: one van and one crew, door to door. No reloading and no other cargo on the way.' },

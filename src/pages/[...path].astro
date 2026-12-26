@@ -40,11 +40,11 @@ const L = locale;
 const svc = key.startsWith('service:') ? serviceById(key.slice(8))! : null;
 const area = key.startsWith('area:') ? areaById(key.slice(5))! : null;
 const mm = meta[key];
-const m = svc ? { title: svc.title[L], description: svc.lead[L], nav: 'services' }
+const m = svc ? { title: svc.title[L], seo: svc.seo[L], description: svc.lead[L], nav: 'services' }
   : area ? { title: areaText.title[L](area.name[L]), description: areaText.description[L](area.loc[L]), nav: undefined }
   : key === 'areas' ? { title: areaText.hub.metaTitle[L], description: areaText.hub.metaDesc[L], nav: undefined }
   : key === 'offer' ? { title: offerText.metaTitle[L], description: offerText.metaDesc[L], nav: undefined }
-  : { title: mm.title[L], description: mm.description[L], nav: mm.nav };
+  : { title: mm.title[L], seo: mm.seo?.[L], description: mm.description[L], nav: mm.nav };
 const legal = ['terms', 'privacy', 'cookies', 'complaints'].includes(key);
 const faq = faqFor(L);
 const abs = (k: PageKey) => new URL(href(L, k), brand.site).href;
@@ -66,7 +66,7 @@ const blk = (b: LBlock): Block => ({ type: b.type, eyebrow: b.eyebrow?.[L], titl
 const med = (x?: LMedia): MediaProps | undefined => x && { video: x.video, poster: x.poster, alt: x.alt[L], caption: x.caption?.[L], square: x.square };
 const simple = pg && { eyebrow: pg.eyebrow[L], title: pg.title[L], lead: pg.lead?.[L], media: med(pg.media), blocks: (pg.blocks ?? []).map(blk) };
 ---
-<Base locale={locale} pageKey={key} title={m.title} description={m.description} nav={m.nav} schema={[...faqSchema, ...areaSchema]} noindex={key === 'lux' || key === 'offer'} theme="lux">
+<Base locale={locale} pageKey={key} title={(m as { seo?: string }).seo || m.title} description={m.description} nav={m.nav} schema={[...faqSchema, ...areaSchema]} noindex={key === 'lux' || key === 'offer'} theme="lux">
   {/* 12.11.2026: люкс-версия стала главной; /lux/ — та же страница (noindex) */}
   {(key === 'home' || key === 'lux') && <HomeLux locale={locale} />}
   {key === 'services' && <Services locale={locale} />}
