@@ -720,6 +720,16 @@ ok(r.s === 404, 'чужой токен — 404', r);
 r = await os(null, 'POST', `t/${tokA}/rate`, { rating: 4, comment: 'Добре' });
 ok(r.d.ok, 'оценка клиента', r);
 
+// временный сбой в середине пачки: события того же заказа ждут, другие — идут (сбой подставной, только с OS_TEST=1)
+{
+  const a = E('van_check', { van: 'v_nope', ok: [], __fail: true }, null), b = E('van_check', { van: 'v_nope', ok: [] }, null), c = E('stage_start', { stage: 1 }, jobA);
+  r = await os(lead, 'POST', 'app/sync', { events: [a, b, c] });
+  const res = (id) => r.d.results.find((x) => x.id === id);
+  ok(res(a.id)?.error === 'server' && !res(b.id) && !!res(c.id) && r.d.more === true, 'сбой в пачке: событие — «повторить», следующее той же очереди ждёт, другой заказ идёт, more: true', r.d);
+  r = await os(lead, 'POST', 'app/sync', { events: [{ ...a, p: { van: 'v_nope', ok: [] } }, b] });
+  ok(r.d.results.length === 2 && r.d.results.every((x) => x.error && x.error !== 'server') && r.d.more === false, 'повтор после сбоя: оба события обработаны по порядку', r.d);
+}
+
 console.log('10. Бусы: сроки');
 r = await os(owner, 'PATCH', `crm/vans/${van}`, { insp_until: day(5), service_note: 'Замена масла на 130 000' });
 ok(r.d.ok, 'бус: правка только переданных полей', r);

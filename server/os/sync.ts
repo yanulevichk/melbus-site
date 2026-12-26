@@ -49,10 +49,14 @@ export async function sync(env: Env, me: Staff, list: Ev[]): Promise<{ results: 
   const mine = new Set(office || !jobs.length ? jobs : (await db.prepare('SELECT job_id FROM assignments WHERE staff_id = ?1 AND job_id IN (SELECT value FROM json_each(?2))').bind(me.id, JSON.stringify(jobs)).all<{ job_id: string }>()).results.map((r) => r.job_id));
   const log: unknown[][] = [];
   let more = false, done = 0;
+  // После временного сбоя события ТОГО ЖЕ заказа в этой пачке не трогаем (ответа на них нет, more: true): иначе зависимое
+  // событие (погрузка коробки после неудавшейся упаковки) получило бы отказ навсегда. Телефон пришлёт их снова по порядку.
+  const held = new Set<string>();
   for (const { e, id, type, job } of evs) {
     if (!id) { out.push({ id: String(e.id || ''), ok: false, error: 'bad_id' }); continue; }
     if (!TYPES.includes(type)) { out.push({ id, ok: false, error: 'bad_type' }); continue; }
     if (dup.has(id)) { const err = dup.get(id); out.push(err ? { id, ok: false, dup: true, error: err } : { id, ok: true, dup: true }); continue; }
+    if (held.has(job || '-')) { more = true; continue; }
     // бюджет: хотя бы одно событие берём всегда, дальше — пока запрос не подошёл к пределу
     if (done && env.Q && env.Q.n + env.Q.pending * 4 >= STOP_AT) { more = true; break; }
     const at = isoOr(e.at, nowIso());
@@ -62,10 +66,14 @@ export async function sync(env: Env, me: Staff, list: Ev[]): Promise<{ results: 
     done++;
     try {
       if (job) { if (!mine.has(job)) no('job'); } else if (!NO_JOB.includes(type)) no('job');
+      if (env.OS_TEST === '1' && (p as Record<string, unknown>).__fail) throw new Error('test: временный сбой');   // только в проверке
       await apply(env, me, id, type, job, at, geo, p);
     } catch (err) {
       if (err instanceof Perm) error = err.message;
-      else { console.error('sync', type, err instanceof Error ? err.message : err); out.push({ id, ok: false, error: 'server' }); continue; } // временная ошибка — телефон повторит
+      else {   // временная ошибка — телефон повторит; остальные события этого заказа ждут
+        console.error('sync', type, err instanceof Error ? err.message : err);
+        out.push({ id, ok: false, error: 'server' }); held.add(job || '-'); more = true; continue;
+      }
     }
     dup.set(id, error);   // то же событие дважды в одной пачке — второй раз пропускаем
     log.push([id, job, type, me.id, at, geo.lat, geo.lng, geo.acc, JSON.stringify(p).slice(0, 8000), error]);
