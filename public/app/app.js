@@ -236,10 +236,11 @@
   // лист снизу; тот же лист перерисовывается на месте (без повторной анимации), черновики (U.bx, U.inc…) не трогаем
   function sheet(html, cls = '') {
     const cur = ov.querySelector('section.sheet');
-    if (cur && cur.dataset.cls === cls) { cur.innerHTML = html; return cur; }
+    if (cur && cur.dataset.cls === cls) { cur.innerHTML = html; bindFiles(cur); return cur; }
     ov.querySelectorAll('.sheet, .sheet-bg').forEach((e) => e.remove());
     ov.insertAdjacentHTML('beforeend', `<div class="sheet-bg" data-act="sheet-close"></div><section class="sheet ${cls}" data-cls="${cls}" role="dialog" aria-modal="true">${html}</section>`);
     U.lockT = Date.now() + 320;
+    bindFiles(ov);
     return ov.querySelector('section.sheet');
   }
   function closeSheet() {
@@ -1053,6 +1054,7 @@
     const r = route();
     const prev = scr.querySelector('.view'), keep = anim === false && prev ? prev.scrollTop : 0;
     scr.innerHTML = (VIEWS[r.name] || vToday)(r);
+    bindFiles(scr);
     updateNet();
     const view = scr.querySelector('.view');
     if (view) {
@@ -1379,7 +1381,7 @@
     if (b.classList.contains('is-off')) { buzz(false); return; }
     const a = b.dataset.act, v = b.dataset.v, now = Date.now();
     // второе касание сразу после перехода на экран или открытия листа — случайное: главная кнопка стоит там же, где прежняя
-    if (now < U.lockT && b.closest('.dock, .sheet, .done')) return;
+    if (now < U.lockT && b.closest('.dock, .sheet, .sheet-bg, .done')) return;
     if (ONCE.has(a)) { if (now - (U.last[a] || 0) < 700) return; U.last[a] = now; }
     const r = route(), jid = r.id || U.sc?.job || curJobId();
     switch (a) {
@@ -1697,6 +1699,15 @@
     } finally { U.busy = false; }
   }
 
+  // Пока открыта камера, экран мог перерисоваться (пришли свежие данные) — и поле выбора файла уже не на странице.
+  // Поэтому слушаем само поле: снимок не теряется, даже если его «родной» экран заменён.
+  function bindFiles(root) {
+    root.querySelectorAll('input[type=file]').forEach((inp) => {
+      if (inp._bound) return;
+      inp._bound = true;
+      inp.addEventListener('change', (e) => { e.stopPropagation(); onChange(e); });
+    });
+  }
   // фото: камера / галерея → сжатие → очередь
   async function onChange(e) {
     const inp = e.target;
