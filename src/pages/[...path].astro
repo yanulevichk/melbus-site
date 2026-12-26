@@ -61,8 +61,8 @@ const areaSchema = area ? [
     { '@type': 'ListItem', position: 3, name: area.name[L], item: abs(key) },
   ] },
 ] : [];
-const faqList = key === 'cost' ? guideFaq(L) : faq;
-const faqSchema = key === 'faq' || key === 'home' || key === 'lux' || key === 'cost' ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: L, mainEntity: faqList.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : [];
+const faqList = key === 'cost' ? guideFaq(L) : svc?.faq ? svc.faq.map(([q, a]) => [q[L], a[L]] as [string, string]) : faq;
+const faqSchema = key === 'faq' || key === 'home' || key === 'lux' || key === 'cost' || svc?.faq ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: L, mainEntity: faqList.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : [];
 
 // тексты страницы на нужном языке
 const pg = pages[key];

@@ -4,7 +4,7 @@
  * media — готовый ролик для первого экрана страницы услуги (public/video).
  */
 import type { L } from '../i18n/text';
-import { HOURLY } from './move';
+import { HOURLY, KM_FREE, KM_RATE, ZONE_KM } from './move';
 import type { Locale } from '../i18n/routes';
 
 export interface Service {
@@ -22,6 +22,10 @@ export interface Service {
   media: { video: string; poster: string };
   /** картинка карточки на странице «Услуги» */
   img: string;
+  /** свои вопросы и ответы на странице услуги (и в разметке FAQPage для Google) */
+  faq?: [L, L][];
+  /** куда ведёт кнопка «Рассчитать»: добавка к адресу формы, напр. '?lvl=1' */
+  formQuery?: string;
 }
 
 const V = {
@@ -114,6 +118,29 @@ export const services: Service[] = [
       { ru: 'Бус на 13 м³: диван, шкаф, холодильник и коробки за один рейс', pl: 'Bus 13 m³: sofa, szafa, lodówka i kartony w jednym kursie', uk: 'Бус на 13 м³: диван, шафа, холодильник і коробки за один рейс', en: 'A 13 m³ van: a sofa, a wardrobe, a fridge and boxes in one trip' },
       { ru: 'Ремни и одеяла, чтобы закрепить мебель в бусе', pl: 'Pasy i koce do zabezpieczenia mebli w busie', uk: 'Ремені й ковдри, щоб закріпити меблі в бусі', en: 'Straps and blankets to secure furniture in the van' },
       { ru: 'Нужны грузчики — выберите пакет «Перевозка» с фиксированной ценой', pl: 'Potrzebujesz ekipy — wybierz pakiet „Transport” ze stałą ceną', uk: 'Потрібні вантажники — оберіть пакет «Перевезення» з фіксованою ціною', en: 'Need movers? Choose the Transport package at a fixed price' },
+    ],
+    formQuery: '?lvl=1',
+    faq: [
+      [{ ru: 'Сколько стоит бус с водителем в Варшаве?', pl: 'Ile kosztuje taxi bagażowe w Warszawie?', uk: 'Скільки коштує бус із водієм у Варшаві?', en: 'How much is a van with a driver in Warsaw?' },
+       { ru: `${HOURLY} zł в час с VAT, минимум 2 часа, то есть от ${HOURLY * 2} zł. Первые ${KM_FREE} км между адресами входят в цену, дальше — ${KM_RATE.toFixed(2).replace('.', ',')} zł за километр.`,
+         pl: `${HOURLY} zł za godzinę z VAT, minimum 2 godziny, czyli od ${HOURLY * 2} zł. Pierwsze ${KM_FREE} km między adresami jest w cenie, dalej ${KM_RATE.toFixed(2).replace('.', ',')} zł za kilometr.`,
+         uk: `${HOURLY} zł за годину з VAT, мінімум 2 години, тобто від ${HOURLY * 2} zł. Перші ${KM_FREE} км між адресами входять у ціну, далі — ${KM_RATE.toFixed(2).replace('.', ',')} zł за кілометр.`,
+         en: `${HOURLY} zł per hour including VAT, with a 2-hour minimum, so from ${HOURLY * 2} zł. The first ${KM_FREE} km between addresses are included, then it is ${KM_RATE.toFixed(2)} zł per kilometre.` }],
+      [{ ru: 'Водитель помогает грузить?', pl: 'Czy kierowca pomaga w załadunku?', uk: 'Водій допомагає вантажити?', en: 'Does the driver help with loading?' },
+       { ru: 'В этом пакете грузите вы. Водитель ведёт бус и закрепляет вещи ремнями. Если нужна бригада, выберите пакет «Перевозка»: цена будет фиксированной.',
+         pl: 'W tym pakiecie ładujesz samodzielnie. Kierowca prowadzi busa i zabezpiecza rzeczy pasami. Jeśli potrzebujesz ekipy, wybierz pakiet „Transport” — cena będzie stała.',
+         uk: 'У цьому пакеті вантажите ви. Водій веде бус і закріплює речі ременями. Якщо потрібна бригада, оберіть пакет «Перевезення»: ціна буде фіксованою.',
+         en: 'With this package you do the loading. The driver drives the van and secures your things with straps. If you need a crew, choose the Transport package: the price will be fixed.' }],
+      [{ ru: 'Что поместится в бус?', pl: 'Co zmieści się w busie?', uk: 'Що поміститься в бус?', en: 'What fits in the van?' },
+       { ru: 'Кузов — 13 м³. Это диван, шкаф, холодильник, стиральная машина и около 20 коробок за один рейс или вещи из небольшой студии.',
+         pl: 'Przestrzeń ładunkowa ma 13 m³. To sofa, szafa, lodówka, pralka i około 20 kartonów w jednym kursie albo rzeczy z małej kawalerki.',
+         uk: 'Кузов — 13 м³. Це диван, шафа, холодильник, пральна машина й близько 20 коробок за один рейс або речі з невеликої студії.',
+         en: 'The load space is 13 m³. That is a sofa, a wardrobe, a fridge, a washing machine and about 20 boxes in one trip, or the contents of a small studio.' }],
+      [{ ru: 'Где вы работаете и как оплатить?', pl: 'Gdzie działacie i jak zapłacić?', uk: 'Де ви працюєте і як оплатити?', en: 'Where do you work and how do I pay?' },
+       { ru: `Варшава и до ${ZONE_KM} км вокруг, 7 дней в неделю. Оплата после перевозки: BLIK, карта или наличные. Выставляем фактуру VAT.`,
+         pl: `Warszawa i okolice do ${ZONE_KM} km, 7 dni w tygodniu. Płatność po przewozie: BLIK, karta lub gotówka. Wystawiamy fakturę VAT.`,
+         uk: `Варшава й до ${ZONE_KM} км довкола, 7 днів на тиждень. Оплата після перевезення: BLIK, картка або готівка. Виставляємо фактуру VAT.`,
+         en: `Warsaw and up to ${ZONE_KM} km around it, 7 days a week. You pay after the job by BLIK, card or cash. We issue a VAT invoice.` }],
     ],
   },
   {
