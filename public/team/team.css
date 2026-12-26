@@ -786,6 +786,8 @@ hr { border: 0; border-top: 1px solid var(--line2); margin: 8px 0; }
 .al__grp { margin: 14px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .al__grp:first-child { margin-top: 0; }
 .al--ok { --c: var(--tape); }
+[data-todo] .al, [data-attn] .al { grid-template-columns: 44px minmax(0, 1fr); align-items: start; }
+[data-todo] .al .acts, [data-attn] .al .acts { grid-column: 2; justify-content: flex-start; }
 .al b small { font-weight: 500; color: var(--muted); }
 /* «Что настроить» — первый запуск */
 .setup { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; }
@@ -915,6 +917,7 @@ hr { border: 0; border-top: 1px solid var(--line2); margin: 8px 0; }
   .ph__act { width: 100%; }
   .ph { margin-bottom: 18px; }
   .next li { min-height: 44px; }
+  button.lnk, .card__h a.lnk { min-height: 44px; display: inline-flex; align-items: center; }
   .tgs__r .facts .btn, .set .facts .btn { flex: 1 1 auto; }
   .sec-h { margin-top: 22px; }
 }
