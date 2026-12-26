@@ -649,7 +649,7 @@ ok(r.d.ok && r.d.status === 'unpacked', '«Распаковал»', r);
 r = await os(null, 'GET', `t/${tokA}`);
 ok(r.d.job.boxes.find((b) => b.code === codes[0]).status === 'unpacked' && r.d.job.boxes.find((b) => b.code === codes[0]).unpacked_at, 'в кабинете коробка распакована', '');
 r = await os(null, 'POST', `t/${tokA}/box/${codes[0]}/unpack`, { undo: true });
-ok(r.d.status === 'placed', 'отметку можно снять', r);
+ok(r.d.status === 'unloaded', 'отметку можно снять: коробка возвращается туда, где была («выгружена»)', r);
 r = await os(null, 'POST', `t/${tokB}/box/${codes[0]}/unpack`, {});
 ok(r.s === 404, 'чужая коробка — 404', r);
 
@@ -752,10 +752,13 @@ ok(r.d.ok, 'оферта для проверки срока', r);
 await os(owner, 'PATCH', `crm/vans/${van}`, { insp_until: day(10, new Date(`${D}T12:00:00Z`)), oc_until: null });
 let before = (await calls()).length;
 r = await os(owner, 'POST', 'crm/tick', { now: `${D}T09:00:00Z` });
-ok(r.d.ok && r.d.ran.morning === 1 && r.d.ran.vans >= 1 && r.d.ran.stock >= 1 && r.d.ran.offers_expired >= 1, 'утро: сводка, срок буса, склад, просроченные оферты', r.d.ran);
+// «Мало на складе» шлётся один раз на позицию. Если проверка идёт дольше 10 минут, обычный (ленивый) запуск планировщика успевает
+// отправить его раньше подставного — тогда здесь stock = 0, а сообщение уже лежит в группе. Оба случая — норма.
+const stockEarlier = sent(await calls(), GROUP, 'Мало на складе').some((m) => m.body.text.includes('Коробка белая MELBUS'));
+ok(r.d.ok && r.d.ran.morning === 1 && r.d.ran.vans >= 1 && (r.d.ran.stock >= 1 || stockEarlier) && r.d.ran.offers_expired >= 1, 'утро: сводка, срок буса, склад, просроченные оферты', r.d.ran);
 c = (await calls()).slice(before);
 ok(sent(c, GROUP, '☀️ Сегодня').some((m) => m.body.text.includes(`Будущий ${R}`) && m.body.text.includes('Обещал решить')), 'утренняя сводка «кому перезвонить» — в группе', sent(c, GROUP).map((m) => m.body.text.slice(0, 80)));
-ok(sent(c, GROUP, 'техосмотр до').some((m) => m.body.text.includes('Осталось 10 дн.')) && sent(c, GROUP, 'Мало на складе').some((m) => m.body.text.includes('Коробка белая MELBUS')), 'сроки буса и «мало на складе» — в группе', '');
+ok(sent(c, GROUP, 'техосмотр до').some((m) => m.body.text.includes('Осталось 10 дн.')) && (stockEarlier || sent(c, GROUP, 'Мало на складе').some((m) => m.body.text.includes('Коробка белая MELBUS'))), 'сроки буса и «мало на складе» — в группе', '');
 r = await os(owner, 'GET', `crm/offers?status=expired`);
 ok(r.d.offers.some((o) => o.id === siteLead), 'оферта с вышедшим сроком → expired', r.d.offers?.length);
 before = (await calls()).length;

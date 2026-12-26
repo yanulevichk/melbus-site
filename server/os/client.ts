@@ -119,11 +119,12 @@ export async function clientUnpack(env: Env, token: string, code: string, b: Row
   const job = await jobByToken(env, token);
   code = code.toUpperCase();
   if (!BOX_RE.test(code)) fail(404, 'not_found');
-  const bx = await env.DB!.prepare('SELECT status FROM boxes WHERE code = ? AND job_id = ?').bind(code, job).first<{ status: string }>();
+  const bx = await env.DB!.prepare('SELECT status, placed_at FROM boxes WHERE code = ? AND job_id = ?').bind(code, job).first<{ status: string; placed_at: string | null }>();
   if (!bx) fail(404, 'not_found');
   if (bool(b.undo)) {
-    if (bx!.status === 'unpacked') await env.DB!.prepare("UPDATE boxes SET status = 'placed', unpacked_at = NULL WHERE code = ?").bind(code).run();
-    return { status: bx!.status === 'unpacked' ? 'placed' : bx!.status };
+    const back = bx!.placed_at ? 'placed' : 'unloaded';   // куда вернуть: бригада занесла в комнату — «в комнате», иначе «выгружена»
+    if (bx!.status === 'unpacked') await env.DB!.prepare('UPDATE boxes SET status = ?, unpacked_at = NULL WHERE code = ?').bind(back, code).run();
+    return { status: bx!.status === 'unpacked' ? back : bx!.status };
   }
   if (bx!.status === 'free' || bx!.status === 'packed' || bx!.status === 'returned') fail(409, 'box_not_delivered');
   await env.DB!.batch([
@@ -206,12 +207,14 @@ export async function box(env: Env, code: string, tokens: string[], L: Lang) {
   const b = await env.DB!.prepare(`SELECT b.*, j.track_token, j.date FROM boxes b LEFT JOIN jobs j ON j.id = b.job_id WHERE b.code = ?`).bind(code).first<Record<string, unknown>>();
   if (!b) return { code, known: false };
   const room = BOX_ROOMS.find((r) => r.id === b.room);
-  const pub = { code, known: true, used: !!b.job_id, room: room ? { id: room.id, c: room.c, n: room.n[L] } : null, num: b.num, status: b.status };
+  // чужому — только «коробка MELBUS, занята или нет»: комнату, номер и где она сейчас видит один владелец (26.12.2026)
+  const pub = { code, known: true, used: !!b.job_id };
   if (!b.track_token || !tokens.includes(String(b.track_token))) return pub;
   const photos = (await env.DB!.prepare("SELECT id, has_thumb, taken_at FROM photos WHERE job_id = ? AND box_code = ? AND visible_to_client = 1 ORDER BY taken_at")
     .bind(b.job_id, code).all()).results;
-  return { ...pub, mine: true, job: b.job_id, token: b.track_token, contents: b.contents, fragile: !!b.fragile, first_night: !!b.first_night,
-    packed_at: b.packed_at, loaded_at: b.loaded_at, unloaded_at: b.unloaded_at, placed_at: b.placed_at, photos };
+  return { ...pub, mine: true, room: room ? { id: room.id, c: room.c, n: room.n[L] } : null, num: b.num, status: b.status,
+    job: b.job_id, token: b.track_token, contents: b.contents, fragile: !!b.fragile, first_night: !!b.first_night,
+    packed_at: b.packed_at, loaded_at: b.loaded_at, unloaded_at: b.unloaded_at, placed_at: b.placed_at, unpacked_at: b.unpacked_at, photos };
 }
 
 /* ---------- фото ---------- */

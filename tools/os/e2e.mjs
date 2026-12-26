@@ -149,7 +149,7 @@ ok(r.status === 404, 'без токена фото не отдаём', r.status)
 r = await api(null, 'GET', `/api/os/b/MB-ABCDE?k=${token}&lang=ru`);
 ok(r.d.box?.mine && r.d.box.contents === 'Тарелки' && r.d.box.photos.length === 1, 'свой QR: содержимое и фото', r);
 r = await api(null, 'GET', `/api/os/b/MB-ABCDE`);
-ok(r.d.box?.known && !r.d.box.contents, 'чужой QR: только «Коробка MELBUS»', r);
+ok(r.d.box?.known && !r.d.box.contents && !('room' in r.d.box) && !('num' in r.d.box) && !('status' in r.d.box), 'чужой QR: только «Коробка MELBUS» (без комнаты, номера и статуса)', r);
 
 console.log('8. Пульт: заказ, отчёты, часы');
 r = await api(owner, 'GET', `/api/os/crm/jobs/${job}`);

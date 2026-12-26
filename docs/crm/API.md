@@ -122,7 +122,7 @@ payments[…], incidents[…]`.
 | GET | `t/<token>?lang=` | `{ job }`: `id,status,level,pay,date,window,price,deposit,extras_total,total,paid,due,client{name},from{address,floor,lift},to{…}, crew[{name (только имя),role,plate}], stages[{stage,key,status,started_at,ended_at}], current, arrived, items[{id,name,spec,qty,icon,step,stepNames}], boxes[…], photos[{id,stage,kind,box_code,item_id,has_thumb,taken_at}], changes[{id,title,qty,price,status,…}] (доп. работы), included[{title,qty}], rating, done_at, rooms[{id,c,n}]` + поля этапа 2 — см. [Кабинет клиента](#кабинет-клиента-этап-2) |
 | POST | `t/<token>/change/<cid>` | `{ approve: bool, agree: true (при approve), name? }` — согласие на доп. работу по ссылке |
 | POST | `t/<token>/rate` | `{ rating:1..5, comment? }` |
-| GET | `b/<code>?k=tok1,tok2&lang=` | QR коробки: всем — `{code, known, used, room{id,c,n}, num, status}`; со своим токеном — ещё `mine:true, job, token, contents, fragile, first_night, packed_at…, photos[]` |
+| GET | `b/<code>?k=tok1,tok2&lang=` | QR коробки: чужому — только `{code, known, used}`; со своим токеном — ещё `mine:true, room{id,c,n}, num, status, job, token, contents, fragile, first_night, packed_at…, unpacked_at, photos[]` |
 
 QR на наклейке: `https://<сайт>/b/<code>` (страница `public/b/index.html`, правило в `_redirects`).
 
