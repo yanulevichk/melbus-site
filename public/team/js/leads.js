@@ -43,13 +43,33 @@
     const inn = T.formModal({
       title: 'Почему заявка потеряна?',
       sub: 'Причина попадёт в отчёт — так видно, что улучшать.',
-      body: `<div class="reasons">${T.LOST.map((r) => `<button class="btn" type="button" data-reason="${esc(r)}">${esc(r)}</button>`).join('')}</div>
-        <label class="fld"><span>Или своими словами</span><input name="reason" maxlength="300" placeholder="Например: нашли машину у знакомых"></label>`,
+      body: `<div class="reasons">${(T.S.meta?.lost || []).filter((r) => r.id !== 'other').map((r) => `<button class="btn" type="button" data-reason="${esc(r.id)}">${esc(MOS.t(r.t, 'ru'))}</button>`).join('')}</div>
+        <input type="hidden" name="rid">
+        <label class="fld"><span>Другое — своими словами</span><input name="reason" maxlength="300" placeholder="Например: нашли машину у знакомых"></label>`,
       submit: 'Отметить потерянной', danger: true,
-      onSubmit: async (d) => { if (!d.reason) T.bad('Выберите причину или напишите свою.'); await patch(id, { status: 'lost', lost_reason: d.reason }); T.toast('Заявка отмечена потерянной'); T.counts(); done?.(); },
+      onSubmit: async (d) => { const why = d.rid || d.reason; if (!why) T.bad('Выберите причину или напишите свою.'); await patch(id, { status: 'lost', lost_reason: why, next_at: '' }); T.toast('Заявка отмечена потерянной'); T.counts(); done?.(); },
     });
-    T.$$('[data-reason]', inn).forEach((b) => b.addEventListener('click', () => { T.$('[name=reason]', inn).value = b.dataset.reason; T.$('form', inn).requestSubmit(); }));
+    T.$$('[data-reason]', inn).forEach((b) => b.addEventListener('click', () => { T.$('[name=rid]', inn).value = b.dataset.reason; T.$('form', inn).requestSubmit(); }));
   };
+
+  /* ---------- когда перезвонить ---------- */
+  const CB = [[0, 'Сегодня'], [1, 'Завтра'], [3, 'Через 3 дня'], [7, 'Через неделю']];
+  T.cbChip = (l) => {
+    if (!l.next_at) return '';
+    const d = T.daysTo(l.next_at);
+    return `<span class="cb ${d < 0 ? 'cb--late' : d === 0 ? 'cb--due' : ''}" title="${esc(l.next_note || '')}">${ico('bell')}${d < 0 ? `звонок ${T.inDays(d)}` : `перезвонить ${d === 0 ? 'сегодня' : d === 1 ? 'завтра' : T.day(l.next_at, false)}`}${l.next_note ? `<span>· ${esc(l.next_note)}</span>` : ''}</span>`;
+  };
+  const cbSave = (id, next_at, next_note) => patch(id, { next_at, ...(next_note !== undefined ? { next_note } : {}) });
+  const cbMsg = (d) => (d ? `Напомним ${T.rel(d) || T.day(d, false)}` : 'Напоминание снято');
+  /** быстрый перенос звонка из любого списка */
+  T.callbackPop = (anchor, l, done) => T.pop(anchor, `<p class="pop__h"><b>${esc(l.name || 'Заявка')}</b>Когда перезвонить</p>
+    ${CB.map(([n, t]) => `<button type="button" data-cbd="${n}">${t}</button>`).join('')}
+    <label>В другой день<input type="date" data-cbdate min="${esc(T.S.today)}"></label>
+    ${l.next_at ? '<button type="button" data-cbd="x">Позвонил — снять напоминание</button>' : ''}`, (p) => {
+    const go = async (d) => { T.closePop(); if (await T.act(null, () => cbSave(l.id, d), cbMsg(d))) (done || T.refresh)(); };
+    T.$$('[data-cbd]', p).forEach((b) => b.addEventListener('click', () => go(b.dataset.cbd === 'x' ? '' : T.addDays(T.S.today, +b.dataset.cbd))));
+    T.$('[data-cbdate]', p).addEventListener('change', (e) => { if (e.target.value) go(e.target.value); });
+  });
 
   /** заказ без оферты: клиент согласился по телефону */
   T.leadJob = (l) => {
@@ -114,11 +134,14 @@
       <label class="fld"><span>Язык клиента</span><select name="lang">${Object.entries(T.LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
       <label class="fld"><span>Желаемая дата</span><input name="wish_date" type="date"></label>
       <label class="fld"><span>Маршрут</span><input name="route" maxlength="200" placeholder="Mokotów → Bemowo"></label>
-      <label class="fld wide"><span>Заметка</span><textarea name="note" rows="3" maxlength="2000" placeholder="Что везём, этажи, пожелания"></textarea></label>`,
+      <label class="fld wide"><span>Заметка</span><textarea name="note" rows="3" maxlength="2000" placeholder="Что везём, этажи, пожелания"></textarea></label>
+      <label class="fld"><span>Когда перезвонить</span><select name="cb"><option value="">Не напоминать</option>${CB.map(([n, t]) => `<option value="${n}">${t}</option>`).join('')}</select></label>
+      <label class="fld"><span>О чём напомнить</span><input name="next_note" maxlength="200" placeholder="Например: пришлёт видео"></label>`,
     submit: 'Добавить',
     onSubmit: async (d) => {
       if (!d.name && !d.phone) T.bad('Укажите имя или телефон.');
-      const r = await T.api('POST', 'crm/leads', { name: d.name, phone: d.phone, source: d.source, lang: d.lang, wish_date: d.wish_date || null, route: d.route, note: d.note });
+      const r = await T.api('POST', 'crm/leads', { name: d.name, phone: d.phone, source: d.source, lang: d.lang, wish_date: d.wish_date || null, route: d.route, note: d.note,
+        ...(d.cb !== '' ? { next_at: T.addDays(T.S.today, +d.cb), next_note: d.next_note } : {}) });
       T.toast(`Заявка <b>${esc(d.name || d.phone)}</b> добавлена`);
       T.counts();
       location.hash = `#/lead/${encodeURIComponent(r.id)}`;
@@ -127,7 +150,8 @@
 
   /* ---------- канбан ---------- */
   let leads = [], srcF = 'all', qF = '';
-  const match = (l) => (srcF === 'all' || l.source === srcF) && (!qF || [l.name, l.phone, l.id, l.route, l.note].some((x) => String(x || '').toLowerCase().includes(qF)));
+  const isDue = (l) => !!l.next_at && l.next_at <= T.S.today && !['won', 'lost'].includes(l.status);
+  const match = (l) => (srcF === 'all' || (srcF === 'due' ? isDue(l) : l.source === srcF)) && (!qF || [l.name, l.phone, l.id, l.route, l.note].some((x) => String(x || '').toLowerCase().includes(qF)));
   function card(l, i) {
     const [a, b] = (l.route || '').split(' → ');
     return `<article class="lc ${l.status === 'lost' ? 'is-lost' : ''}" data-lead="${esc(l.id)}" tabindex="0" style="--i:${Math.min(i, 12)}">
@@ -136,8 +160,10 @@
       <b class="lc__name">${esc(l.name || T.phone(l.phone) || l.id)}</b>
       ${l.route ? `<p class="lc__rt">${T.route(a, b)}</p>` : ''}
       <div class="lc__meta">${l.estimate ? `<span>≈ ${T.zl(l.estimate)}</span>` : ''}${l.wish_date ? `<span title="Желаемая дата">${ico('schedule')}${T.dm(l.wish_date)}</span>` : ''}<span class="muted" title="Заявка пришла ${esc(T.dtFull(l.created_at))}">${ico('clock')}${T.dt(l.created_at)}</span></div>
+      ${['won', 'lost'].includes(l.status) ? '' : T.cbChip(l)}
       ${l.note && l.status !== 'lost' ? `<p class="lc__note">${esc(l.note)}</p>` : ''}
-      ${l.lost_reason ? `<p class="lc__reason">${esc(l.lost_reason)}</p>` : ''}
+      ${l.lost_reason ? `<p class="lc__reason">${esc(T.lostReason(l.lost_reason))}</p>` : ''}
+      ${Number(l.client_jobs) ? `<span class="lc__tag">${ico('star')}уже был клиентом: ${l.client_jobs} ${T.plural(l.client_jobs, 'заказ', 'заказа', 'заказов')}</span>` : ''}
       ${l.offers ? `<span class="lc__tag">${ico('offers')}Оферта · ${esc((T.OFFER_ST[l.offer_status] || [l.offer_status || ''])[0])}</span>` : ''}
     </article>`;
   }
@@ -156,9 +182,11 @@
     async render() {
       leads = (await T.api('GET', 'crm/leads')).leads;
       const srcs = ['all', ...Object.keys(T.SRC).filter((s) => leads.some((l) => l.source === s))];
+      const due = leads.filter(isDue).length;
+      if (srcF === 'due' && !due) srcF = 'all';
       return `${T.head('Все каналы в одной ленте', 'Заявки', `<button class="btn btn--tape" type="button" data-act="new-lead">${ico('plus')}Новая заявка</button>`)}
       <div class="tools"><label class="sf">${ico('search')}<input data-lq type="search" placeholder="Имя, телефон, номер, район" value="${esc(qF)}" aria-label="Найти заявку"></label>
-        <div class="chips">${srcs.map((s) => `<button class="chip ${s === srcF ? 'on' : ''}" type="button" data-src="${s}">${s === 'all' ? 'Все' : esc(T.SRC[s])} <em>${s === 'all' ? leads.length : leads.filter((l) => l.source === s).length}</em></button>`).join('')}</div></div>
+        <div class="chips">${srcs.map((s) => `<button class="chip ${s === srcF ? 'on' : ''}" type="button" data-src="${s}">${s === 'all' ? 'Все' : esc(T.SRC[s])} <em>${s === 'all' ? leads.length : leads.filter((l) => l.source === s).length}</em></button>`).join('')}${due ? `<button class="chip ${srcF === 'due' ? 'on' : ''}" type="button" data-src="due">${ico('bell')}Пора звонить <em>${due}</em></button>` : ''}</div></div>
       <p class="hint">Перетащите карточку в другую колонку мышью. На телефоне — кнопка ${ico('dots', 'i--in')} на карточке. Клик — карточка заявки.</p>
       <div class="kb" id="kb">${board()}</div>`;
     },
@@ -170,7 +198,8 @@
       kb.addEventListener('click', (e) => {
         const b = e.target.closest('[data-lead-move]'); if (!b) return;
         const l = by(b.dataset.leadMove);
-        T.pop(b, `<p class="pop__h">Перенести в</p>${T.LEAD_ST.map(([k, t]) => `<button type="button" ${k === l.status ? 'disabled' : ''} data-to="${k}">${t}</button>`).join('')}<a class="pop__a" href="#/lead/${encodeURIComponent(l.id)}">Открыть заявку</a>`, (p) => {
+        T.pop(b, `<p class="pop__h">Перенести в</p>${T.LEAD_ST.map(([k, t]) => `<button type="button" ${k === l.status ? 'disabled' : ''} data-to="${k}">${t}</button>`).join('')}<button type="button" data-cbopen>Когда перезвонить…</button><a class="pop__a" href="#/lead/${encodeURIComponent(l.id)}">Открыть заявку</a>`, (p) => {
+          T.$('[data-cbopen]', p).addEventListener('click', () => T.callbackPop(b, l));
           T.$$('[data-to]', p).forEach((x) => x.addEventListener('click', () => { T.closePop(); moveLead(l, x.dataset.to, T.refresh); }));
         });
       });
@@ -194,7 +223,7 @@
       const [a, b] = (l.route || '').split(' → ');
       const lines = l.lines || [];
       const lv = l.move?.level;
-      const won = l.status === 'won', lost = l.status === 'lost';
+      const won = l.status === 'won', lost = l.status === 'lost', st = l.client_stats || {};
       return `<div class="jh">
         <div class="jh__top"><a href="#/leads" class="back">${ico('back')}Заявки</a><div class="jh__st"><span class="src src--${esc(l.source)}">${esc(T.SRC[l.source] || l.source)}</span>${T.lang(l.lang)}</div></div>
         <div class="jh__main">
@@ -203,11 +232,12 @@
           <div class="jh__price"><small>Расчёт формы · с VAT</small><b data-drum>${l.estimate ? T.zl(l.estimate) : '—'}</b><span>${l.wish_date ? `переезд ${esc(T.day(l.wish_date))}` : 'дата не указана'}</span></div>
         </div>
         <div class="seg ${lost ? 'seg--lost' : ''}" role="group" aria-label="Статус заявки">${T.LEAD_ST.map(([k, t]) => `<button type="button" data-st="${k}" class="${k === l.status ? 'on' : ''}" aria-pressed="${k === l.status}">${t}</button>`).join('')}</div>
-        ${lost && l.lost_reason ? `<p class="bad-t">Причина: ${esc(l.lost_reason)}</p>` : ''}
+        ${lost && l.lost_reason ? `<p class="bad-t">Причина: ${esc(T.lostReason(l.lost_reason))}</p>` : ''}
+        ${st.jobs || st.leads ? `<p><a class="lc__tag" href="#/client/${encodeURIComponent(l.client_id)}">${ico('star')}${st.jobs ? `Уже был клиентом: ${st.jobs} ${T.plural(st.jobs, 'заказ', 'заказа', 'заказов')}${st.jobs_done ? `, выполнено ${st.jobs_done}` : ''}` : `Обращался раньше: ещё ${st.leads} ${T.plural(st.leads, 'заявка', 'заявки', 'заявок')}`} — открыть историю</a></p>` : ''}
         <div class="jh__act">
           <a class="btn btn--tape" href="${esc(T.offerFormUrl(l))}" data-offer-link>${ico('offers')}Сделать оферту</a>
           ${won ? '' : `<button class="btn" type="button" data-job>${ico('jobs')}Заказ без оферты</button>`}
-          ${l.phone ? `<a class="btn" href="${T.tel(l.phone)}">${ico('phone')}Позвонить</a><a class="btn" href="${esc(T.wa(l.phone))}" target="_blank" rel="noopener">${ico('chat')}WhatsApp</a>` : ''}
+          ${T.contactBtns(l.phone, { lead: l.id })}
           <button class="btn" type="button" data-client>${ico('edit')}Клиент</button>
           ${lost ? '' : `<button class="btn btn--bad" type="button" data-lost>${ico('x')}Потеряна</button>`}
         </div>
@@ -228,6 +258,11 @@
           <section class="card"><div class="card__h"><h2>Маршрут и дата</h2></div>
             ${l.route ? `<p style="margin-bottom:14px">${T.route(a, b)}</p>` : '<p class="muted" style="margin-bottom:14px">Маршрут не указан.</p>'}
             <form class="tools" data-wish style="margin:0"><label class="fld" style="flex:1 1 180px"><span>Желаемая дата переезда</span><input type="date" name="wish" value="${esc(l.wish_date || '')}"></label><button class="btn" type="submit" style="align-self:end">Сохранить</button></form></section>
+          ${won || lost ? '' : `<section class="card" id="cb"><div class="card__h"><h2>Когда перезвонить</h2>${T.cbChip({ ...l, next_note: '' }) || '<span class="muted">напоминания нет</span>'}</div>
+            <form data-cb><div class="presets">${CB.map(([n, t]) => `<button class="chip ${l.next_at === T.addDays(T.S.today, n) ? 'on' : ''}" type="button" data-cbd="${n}">${t}</button>`).join('')}<input type="date" name="next_at" value="${esc(l.next_at || '')}" aria-label="Другая дата"></div>
+              <label class="fld" style="margin-top:12px"><span>О чём напомнить</span><input name="next_note" maxlength="200" value="${esc(l.next_note || '')}" placeholder="Например: обещал прислать видео"></label>
+              <div class="facts" style="margin-top:12px">${l.next_at ? '<button class="btn" type="button" data-cb-clear>Снять напоминание</button>' : ''}<button class="btn" type="submit">Сохранить</button></div></form>
+            <p class="hint">В этот день заявка появится на «Сегодня» в списке «Сделать сегодня» и в утренней сводке в Telegram.</p></section>`}
           <section class="card note-ed"><div class="card__h"><h2>Заметка</h2></div>
             <form data-note><textarea name="note" maxlength="2000" aria-label="Заметка к заявке" placeholder="Что важно знать: этажи, пожелания, когда перезвонить">${esc(l.note || '')}</textarea><footer><button class="btn" type="submit">Сохранить заметку</button></footer></form></section>
           <section class="card"><div class="card__h"><h2>Видео клиента</h2>${vids.length ? `<span class="cnt">${vids.length}</span>` : ''}</div>
@@ -250,6 +285,14 @@
           <label class="fld"><span>Язык (сообщения, оферта)</span><select name="lang">${Object.entries(T.LANGS).map(([k, v]) => `<option value="${k}" ${k === l.lang ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`,
         onSubmit: async (d) => { await patch(l.id, { client: d }); T.toast('Клиент сохранён'); T.refresh(); },
       }));
+      const cbf = T.$('[data-cb]');
+      if (cbf) {
+        const save = async (d, btn) => { if (await T.act(btn, () => cbSave(l.id, d, cbf.next_note.value.trim()), cbMsg(d))) T.refresh(); };
+        T.$$('[data-cbd]', cbf).forEach((b) => b.addEventListener('click', () => save(T.addDays(T.S.today, +b.dataset.cbd), b)));
+        cbf.next_at.addEventListener('change', () => { if (cbf.next_at.value) save(cbf.next_at.value, null); });
+        cbf.addEventListener('submit', (e) => { e.preventDefault(); if (!cbf.next_at.value && cbf.next_note.value.trim()) { T.toast('Выберите день, когда перезвонить', { bad: true }); return; } save(cbf.next_at.value || '', T.$('button[type=submit]', cbf)); });
+        T.$('[data-cb-clear]', cbf)?.addEventListener('click', (e) => save('', e.currentTarget));
+      }
       T.$('[data-wish]')?.addEventListener('submit', async (e) => { e.preventDefault(); const btn = T.$('button', e.target); if (await T.act(btn, () => patch(l.id, { wish_date: e.target.wish.value || null }), 'Дата сохранена')) T.refresh(); });
       T.$('[data-note]')?.addEventListener('submit', async (e) => { e.preventDefault(); const btn = T.$('button', e.target); await T.act(btn, () => patch(l.id, { note: e.target.note.value }), 'Заметка сохранена'); });
     },

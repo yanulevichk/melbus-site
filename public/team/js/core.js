@@ -52,7 +52,7 @@
   const fDMY = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
   const fWd = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', weekday: 'short' });
   const fTime = new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
-  const clean = (s) => s.replace(/\.$/, '').replace(/ /g, ' ');
+  const clean = (s) => s.replace(/\./g, '').replace(/ /g, ' ');
   T.rel = (ymd) => { if (!ymd) return ''; const t = T.S.today || T.ymd(); return ymd === t ? 'сегодня' : ymd === T.addDays(t, 1) ? 'завтра' : ymd === T.addDays(t, -1) ? 'вчера' : ''; };
   /** «23 дек, ср» (или «сегодня, 23 дек») */
   T.day = (ymd, rel = true) => { if (!ymd) return 'без даты'; const r = rel && T.rel(ymd); const dm = clean(fDM.format(D(ymd))); return r ? `${r}, ${dm}` : `${dm}, ${clean(fWd.format(D(ymd)))}`; };
