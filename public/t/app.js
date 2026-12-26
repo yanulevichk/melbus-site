@@ -4,6 +4,9 @@
  * Данные: GET /api/os/t/<токен>?lang= (docs/crm/API.md, раздел «Клиент»); согласие на доп. работу — POST t/<токен>/change/<cid>;
  * оценка — POST t/<токен>/rate. Пока переезд идёт — обновление каждые 30 с и при возвращении на вкладку.
  * Тексты — /t/i18n.js (4 языка), помощники — /t/ui.js, «живой» слой — /os/os.js.
+ * Этап 2 (23.12.2026, docs/crm/STAGE2.md §12): порядок блоков зависит от состояния заказа (orderFor); контакты и реквизиты фирмы —
+ * GET public (только заданное); блоки этапа 2 лежат в /t/plan.js (оплата, подготовка, заметка, сообщения), /t/boxes.js (поиск и
+ * распаковка), /t/after.js (протокол, отзыв, сообщение о проблеме, Telegram) и подключаются через window.MTA (FN, ACT, FORM, HELP, VIEW).
  */
 (() => {
   'use strict';
@@ -22,7 +25,7 @@
   document.title = t('title');
 
   const S = {
-    token: '', job: null, meta: null, at: 0, net: 'ok', loading: null, lastFetch: 0, timer: 0,
+    token: '', sub: '', job: null, meta: null, pub: null, ui: {}, at: 0, net: 'ok', loading: null, lastFetch: 0, timer: 0,
     built: '', sec: {}, nums: {}, pct: 0, liveT: '', seenImg: new Set(),
     flash: {}, rateN: 0, rateSent: 0, roomOpen: {}, photosAll: false, openBox: '', hintT: 0,
   };
@@ -41,6 +44,15 @@
   const okColor = (c) => (/^#[0-9a-f]{6}$/i.test(String(c || '')) ? c : '#64748B');
   const boxStatus = (s) => (s === 'returned' ? 'unpacked' : U.BOX_ORDER.includes(s) ? s : 'packed');
   const nowIso = () => new Date().toISOString();
+  const cachedPub = () => { try { return JSON.parse(U.ls.get('mos-public-v1') || 'null'); } catch (e) { return null; } };
+  /** контакты и реквизиты фирмы: только то, что владелец задал в настройках (иначе полей нет — блоки скрыты) */
+  const pub = () => S.pub || {};
+  /** сколько задатка ещё не внесено */
+  const depOwe = (j) => (j.deposit > 0 ? Math.max(0, j.deposit - (j.deposit_paid ?? j.paid ?? 0)) : 0);
+  /** этап жизни заказа: before (до дня переезда) · today (день переезда, бригада ещё не начала) · day (идёт) · after · cancelled */
+  const group = (j) => { const st = sk(j); return st === 'cancelled' ? 'cancelled' : st === 'done' ? 'after' : st === 'in_progress' ? 'day' : (U.validYmd(j.date) && U.dayDiff(j.date) <= 0 ? 'today' : 'before'); };
+  /* точки расширения для файлов этапа 2 */
+  const ACT = {}, FORM = [], HELP = [], AFTER = [], VIEW = {};
 
   /* шаги для клиента: без пропущенных и без «Возврата на базу» (вместо него — «Готово») */
   const visStages = (j) => (j.stages || []).filter((s) => s.status !== 'skipped' && s.key !== 'back');
@@ -107,11 +119,13 @@
     const st = sk(j), w = j.window ? t('arrivalW', { w: j.window }) : '';
     const o = { T: '', D: '', left: '', right: '', pulse: 'still', bar: false };
     if (st === 'cancelled') { o.T = t('h_cancelled'); o.D = t('nowCancelD'); }
-    else if (st === 'booked') {
-      const owe = Math.max(0, (j.deposit || 0) - (j.paid || 0));
-      if (j.deposit > 0 && owe > 0) { o.T = t('nowDepositT'); o.D = t('nowDepositD', { d: zl(owe) }); } else { o.T = t('nowPrepT'); o.D = t('nowWaitD'); }
+    else if (st === 'booked' || st === 'confirmed') {
+      const owe = depOwe(j);
+      if (group(j) === 'today') { o.T = t('nowTodayT'); o.D = t('nowTodayD'); }
+      else if (st === 'booked' && owe > 0) { o.T = t('nowDepositT'); o.D = t(pub().pay ? 'nowDepositD' : 'nowDepositD0', { d: zl(owe) }); }
+      else { o.T = t(st === 'booked' ? 'nowPrepT' : 'nowReadyT'); o.D = t('nowWaitD'); }
       o.left = U.countdown(j.date); o.right = w;
-    } else if (st === 'confirmed') { o.T = t('nowReadyT'); o.D = t('nowWaitD'); o.left = U.countdown(j.date); o.right = w; }
+    }
     else if (st === 'done') { o.T = t('nowDoneT'); o.D = t('nowDoneD'); o.pulse = 'done'; o.bar = true; o.left = j.done_at ? U.fmtTime(j.done_at) : ''; }
     else {
       const p = phase(j), b = boxStats(j), v = visStages(j);
@@ -136,6 +150,14 @@
       ${o.D ? `<div class="now__d">${esc(o.D)}</div>` : ''}
       ${o.bar ? `<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i data-w="${pct}"></i></div>` : ''}
       ${o.left || o.right ? `<div class="now__meta"><span>${esc(o.left)}</span><span>${esc(o.right)}</span></div>` : ''}</div>`;
+  }
+  /* быстрые действия под карточкой «сейчас»: позвонить (если телефон задан в настройках фирмы) и написать менеджеру */
+  function quickHtml() {
+    const p = pub(), b = [];
+    if (p.phone_href) b.push(`<a class="btn btn--ghost" href="${esc(p.phone_href)}">${I.phone}<span>${esc(t('call'))}</span></a>`);
+    if (ACT['go-msg']) b.push(`<button type="button" class="btn btn--ghost" data-act="go-msg">${I.msg}<span>${esc(t(b.length ? 'write' : 'msgBtn'))}</span></button>`);
+    else if (p.whatsapp) b.push(`<a class="btn btn--ghost" href="${esc(p.whatsapp)}" target="_blank" rel="noopener">${I.wa}<span>WhatsApp</span></a>`);
+    return b.length ? `<div class="acts">${b.join('')}</div>` : '';
   }
   function barHtml() {
     if (S.net === 'ok') return '';
@@ -286,8 +308,10 @@
 
   function addrHtml(j) {
     if (!j.from && !j.to) return '';
+    // заметку клиента для бригады до начала переезда показывает (и даёт править) блок «Заметка для бригады»; потом — здесь, только чтение
+    const ro = !FN.note || !['booked', 'confirmed'].includes(sk(j));
     const row = (a, k, n) => (a ? `<div class="addr__row"><span class="addr__pin" aria-hidden="true">${n}</span><div><small>${esc(t(k))}</small><b>${esc(a.address)}</b>
-      <small>${esc(U.floorText(a))}${a.floor ? ` · ${esc(t(a.lift ? 'lift' : 'noLift'))}` : ''}</small></div></div>` : '');
+      <small>${esc(U.floorText(a))}${a.floor ? ` · ${esc(t(a.lift ? 'lift' : 'noLift'))}` : ''}</small>${ro && a.client_note ? `<small class="addr__note">${esc(t('noteYours', { n: a.client_note }))}</small>` : ''}</div></div>` : '');
     return `<h2>${esc(t('addrH'))}</h2><div class="card addr">${row(j.from, 'from', 'A')}${row(j.to, 'to', 'B')}</div>`;
   }
 
@@ -308,7 +332,7 @@
       <div class="money__tot">${due > 0 || !j.paid ? `<span>${esc(t('rowDue'))}</span><span class="money__big" data-num="due">${esc(zl(due))}</span>` : `<span class="note-ok">${I.check}${esc(t('paidAll'))}</span>`}</div>
       ${hist.length ? `<div class="extras"><p class="dlg__h" style="margin:0">${esc(t('rowExtras'))}</p>${hist.map((c) => `<div class="extras__row"><span>${esc(c.title)}${c.qty > 1 ? ` × ${esc(c.qty)}` : ''}</span>
         <span class="chip chip--${esc(c.status)}">${esc(t('cs_' + c.status) || c.status)} · ${c.status === 'rejected' ? `<s>${esc(zl(c.price * c.qty))}</s>` : esc(zl(c.price * c.qty))}</span></div>`).join('')}</div>` : ''}
-      ${due > 0 ? `<p class="small muted">${esc(t(hourly ? 'hourlyNote' : 'payNote'))}</p>` : ''}</div>`;
+      ${due > 0 ? `<p class="small muted">${esc(t(hourly ? 'hourlyNote' : 'payCrewP'))}</p>` : ''}</div>`;
   }
 
   function inclHtml(j) {
@@ -317,28 +341,66 @@
     return `<h2>${esc(t('inclH'))}</h2><div class="card"><ul class="incl">${inc.map((x) => `<li>${I.check}<span>${esc(x.title)}${x.qty > 1 ? ` × ${esc(x.qty)}` : ''}</span></li>`).join('')}</ul></div>`;
   }
 
+  /* «Связь с MELBUS»: контакты из настроек фирмы (только заданные) + части из других файлов (сообщения, Telegram) */
+  function helpHtml(j) {
+    const p = pub();
+    const rows = [
+      p.phone_href ? `<a class="contact" href="${esc(p.phone_href)}">${I.phone}<span><b>${esc(t('call'))}</b><small>${esc(p.phone || '')}</small></span>${I.chev}</a>` : '',
+      p.whatsapp ? `<a class="contact" href="${esc(p.whatsapp)}" target="_blank" rel="noopener">${I.wa}<span><b>${esc(t('waRow'))}</b></span>${I.chev}</a>` : '',
+      p.email ? `<a class="contact" href="mailto:${esc(p.email)}">${I.mail}<span><b>${esc(p.email)}</b></span>${I.chev}</a>` : '',
+    ].join('');
+    const parts = HELP.map((fn) => fn(j)).join('');
+    if (!rows && !parts) return '';
+    return `<h2>${esc(t('helpH'))}</h2>${rows ? `<div class="card contacts">${rows}</div>` : ''}${parts}`;
+  }
+
   function footHtml(j) {
     return `${j.pay !== 'hourly' && sk(j) !== 'cancelled' ? `<p>${esc(t('guarantee'))}</p>` : ''}${footBasic()}`;
   }
 
   /* ---------- сборка страницы переезда (секции перерисовываются, только если изменились) ---------- */
-  const SECS = [['head', headHtml], ['now', nowHtml], ['bar', barHtml], ['ask', askHtml], ['rate', rateHtml], ['tl', tlHtml], ['boxes', boxesHtml],
-    ['items', itemsHtml], ['photos', photosHtml], ['crew', crewHtml], ['addr', addrHtml], ['money', moneyHtml], ['incl', inclHtml], ['foot', footHtml]];
-  const BODY = ['ask', 'rate', 'tl', 'boxes', 'items', 'photos', 'crew', 'addr', 'money', 'incl'];
+  const FN = { head: headHtml, now: nowHtml, quick: quickHtml, bar: barHtml, ask: askHtml, rate: rateHtml, tl: tlHtml, boxes: boxesHtml, items: itemsHtml,
+    photos: photosHtml, crew: crewHtml, addr: addrHtml, money: moneyHtml, incl: inclHtml, help: helpHtml, foot: footHtml };
+  const FIXED = ['head', 'now', 'quick', 'bar'];
+  /** порядок блоков: сверху — самое важное для текущего состояния (до дня переезда · в день · идёт · после) */
+  function orderFor(j) {
+    const g = group(j), owe = depOwe(j) > 0;
+    if (g === 'cancelled') return ['help'];
+    if (g === 'after') return ['ask', 'prot', 'money', 'rate', 'boxes', 'claim', 'tl', 'photos', 'items', 'crew', 'addr', 'incl', 'help'];
+    if (g === 'day') return ['ask', 'tl', 'crew', 'boxes', 'items', 'photos', 'addr', 'money', 'incl', 'claim', 'help'];
+    const tail = ['addr', 'items', 'boxes', 'incl', ...(owe ? [] : ['money']), 'help'];
+    return g === 'today' ? ['ask', ...(owe ? ['money'] : []), 'crew', 'note', 'prep', 'tl', ...tail] : ['ask', ...(owe ? ['money'] : []), 'prep', 'note', 'tl', 'crew', ...tail];
+  }
+  /* то, что человек печатает, не пропадает при перерисовке блока (пришли свежие данные): поля с data-keep */
+  function keepRead() {
+    const m = {};
+    app.querySelectorAll('[data-keep]').forEach((el) => { m[el.dataset.keep] = { v: el.value, f: document.activeElement === el, a: el.selectionStart, b: el.selectionEnd }; });
+    return m;
+  }
+  function keepWrite(m) {
+    app.querySelectorAll('[data-keep]').forEach((el) => {
+      const k = m[el.dataset.keep];
+      if (!k) return;
+      if (el.value !== k.v) el.value = k.v;
+      if (k.f && document.activeElement !== el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(k.a, k.b); } catch (e) { /* поле даты */ } }
+    });
+  }
 
   function renderMove() {
     const j = S.job;
-    if (!j || !S.meta) return;
-    const key = `${S.token}|${MT.lang}`, fresh = S.built !== key;
+    if (!j || !S.meta || S.sub) return;
+    const order = orderFor(j).filter((id) => FN[id]);
+    const key = `${S.token}|${MT.lang}|${order.join()}`, fresh = S.built !== key;
+    const kept = keepRead();
     if (fresh) {
-      app.innerHTML = `<header class="hero"><div class="in"><div id="s-head"></div><div id="s-now"></div><div id="s-bar"></div></div></header>
-        <main class="sheet"><div class="in">${BODY.map((id) => `<section class="sec" id="s-${id}" hidden></section>`).join('')}</div></main>
+      app.innerHTML = `<header class="hero"><div class="in"><div id="s-head"></div><div id="s-now"></div><div id="s-quick"></div><div id="s-bar"></div></div></header>
+        <main class="sheet"><div class="in">${order.map((id) => `<section class="sec" id="s-${id}" hidden></section>`).join('')}</div></main>
         <footer class="foot"><div class="in" id="s-foot"></div></footer><p class="sr" aria-live="polite" id="live"></p>`;
       S.built = key; S.sec = {}; S.pct = 0; S.nums = {};
     }
     const changed = [];
-    for (const [id, fn] of SECS) {
-      const el = $('#s-' + id), html = fn(j);
+    for (const id of [...FIXED, ...order, 'foot']) {
+      const el = $('#s-' + id), html = FN[id](j) || '';
       if (S.sec[id] === html) continue;
       const had = !!S.sec[id];
       S.sec[id] = html;
@@ -346,7 +408,9 @@
       el.hidden = !html;
       if (html) changed.push({ id, el, had });
     }
+    keepWrite(kept);
     after(changed, fresh);
+    for (const fn of AFTER) fn(j, fresh);
   }
 
   function after(changed, fresh) {
@@ -432,24 +496,30 @@
   }
 
   /* ---------- загрузка ---------- */
+  /** контакты и реквизиты фирмы (GET public); без сети — последний сохранённый ответ */
+  const loadPub = () => MOS.api('GET', 'public').then((p) => { const { ok, ...rest } = p; U.ls.set('mos-public-v1', JSON.stringify(rest)); return rest; })
+    .catch(() => S.pub || cachedPub() || {});
   function load() {
     if (S.loading) return S.loading;
     const token = S.token, lng = MT.lang;
     S.loading = (async () => {
       try {
-        const [meta, d] = await Promise.all([MOS.meta().catch(() => S.meta || cachedMeta()), MOS.api('GET', `t/${token}?lang=${lng}`)]);
+        const [meta, d, pb] = await Promise.all([MOS.meta().catch(() => S.meta || cachedMeta()), MOS.api('GET', `t/${token}?lang=${lng}`), loadPub()]);
         if (token !== S.token) return;
+        S.pub = pb;
         S.lastFetch = Date.now();
         S.meta = meta || S.meta;
         S.job = d.job; S.at = Date.now(); S.net = 'ok';
         U.ls.set(`mos-t-job-${token}`, JSON.stringify({ job: d.job, at: S.at }));
         U.moves.save({ token, id: d.job.id, date: d.job.date, from: d.job.from?.address || '', to: d.job.to?.address || '', lang: lng, status: d.job.status });
+        if (S.sub) return;
         if (S.meta) renderMove(); else renderState('error');
       } catch (e) {
         if (token !== S.token) return;
         S.lastFetch = Date.now();
-        if (e && e.code === 'not_found') { U.moves.remove(token); S.job = null; renderNotFound(); return; }
+        if (e && e.code === 'not_found') { U.moves.remove(token); S.job = null; S.sub = ''; renderNotFound(); return; }
         S.net = e && e.code === 'offline' ? 'offline' : 'error';
+        if (S.sub) return;
         if (S.job && S.meta) renderMove(); else renderState(S.net);
       } finally {
         S.loading = null;
@@ -461,7 +531,7 @@
   function schedule() {
     clearTimeout(S.timer);
     const j = S.job;
-    if (!S.token || !j) return;
+    if (!S.token || !j || S.sub) return;
     // идёт переезд — каждые 30 с; в день переезда до старта — раз в минуту (бригада вот-вот выедет)
     const ms = sk(j) === 'in_progress' ? 30000 : (U.validYmd(j.date) && U.dayDiff(j.date) === 0 && ['booked', 'confirmed'].includes(sk(j)) ? 60000 : 0);
     if (S.net !== 'ok' && !ms) { S.timer = setTimeout(tick, 30000); return; }
@@ -470,25 +540,46 @@
   function tick() { if (document.visibilityState === 'visible') load(); else schedule(); }
 
   /* ---------- маршрутизация по # ---------- */
-  function openMove(token) {
+  function useToken(token) {
     if (S.token !== token) {
-      Object.assign(S, { job: null, at: 0, net: 'ok', built: '', flash: {}, rateN: 0, rateSent: 0, roomOpen: {}, photosAll: false, openBox: '', liveT: '' });
+      Object.assign(S, { job: null, at: 0, net: 'ok', built: '', flash: {}, rateN: 0, rateSent: 0, roomOpen: {}, photosAll: false, openBox: '', liveT: '', ui: {} });
       try { const c = JSON.parse(U.ls.get(`mos-t-job-${token}`) || 'null'); if (c && c.job) { S.job = c.job; S.at = c.at || 0; } } catch (e) { /* пусто */ }
     }
     S.token = token;
     if (!U.moves.get(token)) U.moves.save({ token, lang: MT.lang });   // запомнить сразу (и для страницы коробки)
     S.meta = S.meta || cachedMeta();
+    S.pub = S.pub || cachedPub();
+  }
+  function openMove(token) {
+    useToken(token);
     if (S.job && S.meta) renderMove(); else renderLoading();
     load();
   }
+  /* адрес: #<токен> — переезд; #<токен>/<вид> — отдельная страница внутри кабинета (протокол приёмки) */
   function route() {
     clearTimeout(S.timer);
     if (boxDlg.open) boxDlg.close();
-    const h = decodeURIComponent(location.hash.replace(/^#/, '')).trim().toLowerCase();
-    if (!h) { S.token = ''; S.job = null; renderList(); return; }
-    if (!U.TOKEN_RE.test(h)) { S.token = ''; S.job = null; renderNotFound(); return; }
-    openMove(h);
+    let h = '';
+    try { h = decodeURIComponent(location.hash.replace(/^#/, '')).trim().toLowerCase(); } catch (e) { h = '!'; }
+    const [tok, sub = ''] = h.split('/');
+    if (!h) { S.token = ''; S.job = null; S.sub = ''; renderList(); return; }
+    if (!U.TOKEN_RE.test(tok)) { S.token = ''; S.job = null; S.sub = ''; renderNotFound(); return; }
+    if (sub && VIEW[sub]) { useToken(tok); S.sub = sub; S.built = ''; VIEW[sub](tok); if (!S.job) load(); return; }
+    S.sub = '';
+    openMove(tok);
   }
+  /** кнопка на время отправки выключена и пишет «Отправляем…» — двойное нажатие не отправит дважды */
+  async function busy(btn, work) {
+    if (!btn || btn.dataset.busy) return;
+    const lab = btn.innerHTML;
+    btn.dataset.busy = '1'; btn.disabled = true;
+    if (!btn.dataset.quiet) btn.textContent = t('sending');
+    try { await work(); } finally { if (btn.isConnected) { delete btn.dataset.busy; btn.disabled = false; btn.innerHTML = lab; } }
+  }
+  /** понятный текст ошибки: нет сети · слишком часто · своё по коду · «не получилось» */
+  const errText = (e, map = {}) => (e && map[e.code]) || t(e && e.code === 'offline' ? 'errOffline' : e && e.code === 'limit' ? (pub().phone_href ? 'errLimitCall' : 'errLimit') : 'errSend');
+  const showErr = (form, text) => { const el = form && form.querySelector('[data-err]'); if (el) { el.textContent = text || ''; el.hidden = !text; } };
+  const scrollToSec = (id) => { const el = $('#s-' + id); if (el) el.scrollIntoView({ behavior: U.reduce() ? 'auto' : 'smooth', block: 'start' }); };
 
   /* ---------- действия ---------- */
   async function decide(form, approve) {
@@ -554,17 +645,29 @@
     if (x === MT.lang) return;
     U.setLang(x);
     document.title = t('title');
+    if (S.sub) { route(); return; }
     if (S.token && S.job && S.meta) { renderMove(); load(); } else route();
   }
 
   document.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-lang], [data-box], [data-ph], [data-act], [data-star]');
+    const el = e.target.closest('[data-lang], [data-box], [data-ph], [data-act], [data-star], [data-copy]');
     if (!el) { if (e.target === boxDlg) boxDlg.close(); return; }
     if (el.dataset.lang) return switchLang(el.dataset.lang);
     if (el.dataset.box) return openBox(el.dataset.box);
     if (el.dataset.ph) return openPhoto(el);
     if (el.dataset.star) { S.rateN = Number(el.dataset.star); applyStars(); const f = el.closest('form'); if (f) f.querySelector('[data-err]').hidden = true; return; }
+    if (el.dataset.copy) {
+      U.copyText(el.dataset.copy).then((ok) => {
+        if (!ok) return;
+        const sp = el.querySelector('span');
+        el.classList.add('is-ok'); if (sp) sp.textContent = t('copied');
+        U.toast(t('copied'));
+        setTimeout(() => { el.classList.remove('is-ok'); if (sp) sp.textContent = t('copy'); }, 2200);
+      });
+      return;
+    }
     const a = el.dataset.act;
+    if (ACT[a]) return ACT[a](el, e);
     if (a === 'decline') return decide(el.closest('form'), false);
     if (a === 'dlg-close') return boxDlg.close();
     if (a === 'retry') { if (S.token) { if (!S.job) renderLoading(); load(); } else route(); return; }
@@ -576,7 +679,8 @@
   document.addEventListener('submit', (e) => {
     const f = e.target;
     if (f.matches('form.ask')) { e.preventDefault(); decide(f, true); }
-    else if (f.matches('[data-rate]')) { e.preventDefault(); rate(f); }
+    else if (f.matches('[data-rate]') && !FORM.some(([sel]) => sel === '[data-rate]')) { e.preventDefault(); rate(f); }
+    else for (const [sel, fn] of FORM) if (f.matches(sel)) { e.preventDefault(); fn(f, e.submitter); return; }
   });
   document.addEventListener('change', (e) => { if (e.target.name === 'agree') { const err = e.target.closest('form')?.querySelector('[data-err]'); if (err) err.hidden = true; } });
   document.addEventListener('toggle', (e) => { const d = e.target; if (d.matches && d.matches('details.room')) S.roomOpen[d.dataset.room] = d.open; }, true);
@@ -612,5 +716,10 @@
     addEventListener('load', () => { navigator.serviceWorker.register('/t/sw.js', { scope: '/t/' }).catch(() => {}); });
   }
 
-  U.fontsReady.then(route);
+  window.MTA = { S, U, I, t, zl, mt, esc, $, app, boxDlg, NO, sk, group, depOwe, pub, FN, ACT, FORM, HELP, AFTER, VIEW, render: renderMove, load, route, busy, errText, showErr,
+    scrollToSec, rooms, roomOf, boxStats, boxStatus, okColor, okIcon, firstName, levelName, roleName, stageLabel, visStages, stageTime, sortedPhotos, photoCap,
+    topRow, footBasic, renderShell, applyStars, nowIso };
+
+  // запуск — после того как выполнятся все файлы этапа 2 (они идут следом и регистрируют свои блоки в MTA)
+  document.addEventListener('DOMContentLoaded', () => U.fontsReady.then(route));
 })();
