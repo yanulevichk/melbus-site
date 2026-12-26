@@ -592,7 +592,7 @@ a { color: inherit; }
 .lst__r b { display: block; font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lst__r small { display: block; color: var(--muted); font-size: 12px; }
 .lst__r > span:last-child { font: 400 16px var(--display); letter-spacing: -.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.lst__r > .badge { font: 600 12px var(--text); letter-spacing: 0; }
+.lst__r > span.badge:last-child { font: 600 12px var(--text); letter-spacing: 0; }
 .minus { color: var(--muted); }
 .fld input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; }
 

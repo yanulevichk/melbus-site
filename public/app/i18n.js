@@ -660,6 +660,17 @@ window.I18N = {
     uk: 'Сьогодні перевірку вже надіслано о {t}. Якщо щось змінилося — надішліть ще раз.', en: 'Today’s check was sent at {t}. If something has changed, send it again.',
   },
 
+  van_need_kit: {
+    ru: 'Отметьте снаряжение — или нажмите «Всё на месте»', pl: 'Zaznacz wyposażenie — albo naciśnij „Wszystko jest”',
+    uk: 'Позначте спорядження — або натисніть «Усе на місці»', en: 'Tick the equipment — or tap “All there”',
+  },
+  in_rooms: { ru: 'в комнатах', pl: 'w pokojach', uk: 'у кімнатах', en: 'in rooms' },
+  box_placed: { ru: '{box} — в комнате', pl: '{box} — w pokoju', uk: '{box} — у кімнаті', en: '{box} — in its room' },
+  place_hint: {
+    ru: 'В комнате отсканируйте коробку ещё раз — клиент увидит, что она на месте.', pl: 'W pokoju zeskanuj karton jeszcze raz — klient zobaczy, że jest na miejscu.',
+    uk: 'У кімнаті відскануйте коробку ще раз — клієнт побачить, що вона на місці.', en: 'Scan the box again in its room — the client will see it’s in place.',
+  },
+
   /* материалы */
   mat_t: { ru: 'Материалы', pl: 'Materiały', uk: 'Матеріали', en: 'Materials' },
   mat_h: { ru: 'Сколько ушло материалов', pl: 'Ile zeszło materiałów', uk: 'Скільки пішло матеріалів', en: 'Materials used' },
