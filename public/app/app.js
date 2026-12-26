@@ -261,7 +261,8 @@
   /* ---------- шапка, полоска связи, вкладки ---------- */
   function bar(title, sub = '', backBtn = true) {
     const d = dayState();
-    const clock = d.state === 'running' || d.state === 'break'
+    // часы дня в шапке — если хватает места: с длинным заголовком («Стандарты MELBUS») их не показываем
+    const clock = (d.state === 'running' || d.state === 'break') && !(backBtn && String(title).replace(/<[^>]*>/g, '').length > 13)
       ? `<span class="clock${d.state === 'break' ? ' is-pause' : ''}"><i></i><span data-clockm>${hmm(d.worked())}</span></span>` : '';   // в шапке — без секунд (место для заголовка)
     return `<header class="bar">${backBtn ? `<button class="ib" data-act="back" aria-label="${t('back')}">${ic('back')}</button>` : '<span class="bar__gap"></span>'}
       <div class="bar__t">${title}${sub ? `<small>${sub}</small>` : ''}</div>${clock}<button class="ib" data-act="menu" aria-label="${t('menu')}">${ic('more')}</button></header><div data-net></div>`;

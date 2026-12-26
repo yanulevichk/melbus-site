@@ -629,6 +629,24 @@ async function screenCheck(p, name, lang) {
     ok('водитель: в «Ещё» есть проверка буса, наличных нет', (await R.has('.rowb[data-act="go-van"]')) && !(await R.has('.rowb[data-v="cash"]')));
     await R.synced();
     await d.close();
+    // новый сотрудник без заказов: сбой сервера → ошибка с «Повторить»; затем пустые состояния
+    const np = `64${u}4`;
+    await api(owner, 'POST', 'crm/staff', { name: 'Nowy Pakowacz', phone: np, role: 'packer', secret: '9753', lang: 'en' });
+    const e = await br.newContext(ctxOpt(360, 640)), z = await e.newPage(), Z = H(z);
+    await z.route('**/api/os/app/jobs*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false,"error":"server"}' }));
+    await Z.login(np, '9753', 'en');
+    await Z.see('.empty--err');
+    ok('сбой сервера: «Не получилось загрузить» и кнопка «Повторить»', await Z.has('[data-act="retry"][data-v="list"]'));
+    await screenCheck(z, 'ошибка загрузки', 'en');
+    await z.unroute('**/api/os/app/jobs*');
+    watch(z, 'empty');
+    await Z.tap('[data-act="retry"]');
+    await Z.see('[data-empty="today"]');
+    ok('«Повторить» загрузило данные; у нового сотрудника — «Сегодня заказов нет»', !(await Z.has('.empty--err')));
+    await screenCheck(z, 'пусто · Сегодня', 'en');
+    await Z.tap('.tab[data-v="time"]'); await Z.tap('[data-act="time-tab"][data-v="week"]', { wait: 150 }); await Z.see('[data-empty="week"]'); await screenCheck(z, 'пусто · Неделя', 'en');
+    await Z.tap('.tab[data-v="more"]'); await Z.tap('.rowb[data-v="off"]'); await Z.see('.empty img'); await screenCheck(z, 'пусто · выходные', 'en');
+    await e.close();
   });
 
   /* ═════════ 6. каждый экран: 4 языка × 2 ширины ═════════ */
