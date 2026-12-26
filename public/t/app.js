@@ -449,8 +449,10 @@
       }
       // цифры докручиваются от прежних значений
       app.querySelectorAll('[data-num]').forEach((n) => {
-        const k = n.dataset.num, prev = S.nums[k], now = n.textContent.trim();
-        if (prev && prev !== now && !n.dataset.osDrum) OS.drum(n, now, prev);
+        // у уже «прокрученного» числа настоящий текст — в data-os-text (в textContent лежат ленты цифр): иначе при «уменьшить движение»
+        // каждая перерисовка удесятеряла бы ленты, и страница зависала
+        const k = n.dataset.num, prev = S.nums[k], now = (n.dataset.osText || n.textContent).trim();
+        if (prev && prev !== now) OS.drum(n, now, prev);
       });
     }
     app.querySelectorAll('[data-num]').forEach((n) => { S.nums[n.dataset.num] = n.dataset.osText || n.textContent.trim(); });
