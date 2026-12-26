@@ -566,6 +566,36 @@ def sheet_label():
     return sheet('11-nakleyka', 'Наклейка комнаты с QR', '99 × 57 мм · цветная полоса = комната · номер коробки · код и QR', b, h=420)
 
 
+# ---------------------------------------------------------------- стартовый комплект: готовые вещи без канта
+def plain(fragment):
+    """Тот же эскиз без бирюзового канта — так выглядит готовая вещь со склада, на которую наносят только логотип."""
+    fragment = re.sub(r'<path d="[^"]*" fill="none" stroke="#14DCD5"[^>]*/>', '', fragment)
+    return fragment.replace(f'fill="{T}"', f'fill="{SV}"')
+
+
+def sheet_kit():
+    k = .5
+    items = [
+        ('Футболка', plain(tee()) + logo('melbus-dark', 222, 120, 37)),
+        ('Футболка, спина', plain(tee(True)) + logo('melbus-dark', 148, 96, 104)),
+        ('Поло', plain(tee(polo=True)) + logo('melbus-dark', 222, 124, 37)),
+        ('Кофта на молнии', plain(hoodie()) + logo('melbus-dark', 224, 118, 34)),
+        ('Софтшелл', plain(hoodie(hood=False, soft=True)) + logo('melbus-dark', 118, 118, 34)),
+        ('Жилет тёплый', plain(hoodie(hood=False, vest=True)) + logo('melbus-dark', 124, 78, 34)),
+        ('Штаны', plain(pants())),
+        ('Шорты', plain(pants(short=True))),
+        ('Кепка', plain(cap()) + logo('mark-dark', 174, 66, 52)),
+        ('Шапка', plain(beanie()) + logo('mark-dark', 186, 160, 28)),
+    ]
+    b = ''
+    for i, (name, frag) in enumerate(items):
+        col, row = i % 5, i // 5
+        x, y = 44 + col * 224, 118 + row * 290
+        dy = 30 if name in ('Кепка', 'Шапка') else 0
+        b += g(x, y + dy, frag, k) + text(x + 100, y + 246, name, 13, G, 600, 'middle')
+    return sheet('00-komplekt-start', 'Стартовый комплект', 'Готовые вещи графитового цвета со склада + наш логотип. Кант появится при своём пошиве от 30–50 штук на модель', b, w=1180, h=720, legend=[(CLOTH, 'графит'), (T, 'логотип: бирюза и белый')])
+
+
 # ---------------------------------------------------------------- магнитные таблички на бус
 def magnet(x, y, w, h, kind, k):
     """Табличка на графитовом фоне. k — пикселей в 1 см. kind: door | side | rear | phone"""
@@ -725,7 +755,7 @@ def print_files():
 
 
 if __name__ == '__main__':
-    made = [sheet_tee(), sheet_polo(), sheet_hoodie(), sheet_soft(), sheet_vest(), sheet_pants(), sheet_shorts(), sheet_small(), sheet_tape(), sheet_box(), sheet_label(), sheet_van()]
+    made = [sheet_kit(), sheet_tee(), sheet_polo(), sheet_hoodie(), sheet_soft(), sheet_vest(), sheet_pants(), sheet_shorts(), sheet_small(), sheet_tape(), sheet_box(), sheet_label(), sheet_van()]
     print('\n'.join(made))
     for n, w, h, t_ in print_files():
         print(f'print/{n}.svg  {w}×{h} мм  {t_}')
