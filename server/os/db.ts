@@ -133,9 +133,43 @@ export async function rateLimit(env: Env, key: string, max: number, seconds: num
   if ((r?.n || 1) > max) fail(429, 'limit');
 }
 
+/* ---------- бюджет обращений к базе ---------- */
+/**
+ * Cloudflare (бесплатный тариф) даёт 50 обращений к базе на один запрос. Считаем каждую команду, в том числе каждую команду пакета
+ * (batch) — по самому строгому счёту. LIMIT оставляет запас. Счётчик ставится на запрос не всегда (см. router.ts):
+ * в проверке (OS_TEST=1 — тогда он уходит в заголовке x-db-q), у приёма событий бригады и у планировщика — им он нужен, чтобы остановиться вовремя.
+ */
+export const LIMIT = 45;
+export type Budget = NonNullable<Env['Q']>;
+/** обёртка базы: каждая подготовленная команда = одно обращение (в этом коде команда готовится ровно под одно выполнение) */
+export function counted(db: D1Database, q: Budget): D1Database {
+  return {
+    prepare: (sql: string) => { q.n++; return db.prepare(sql); },
+    batch: (list: D1PreparedStatement[]) => db.batch(list),
+    exec: (sql: string) => { q.n++; return db.exec(sql); },
+    dump: () => db.dump(),
+  } as unknown as D1Database;
+}
+/** сколько обращений ещё можно сделать в этом запросе (с учётом отложенных сообщений, которые ещё не отправлены) */
+export const budgetLeft = (env: Env, cap = LIMIT) => (env.Q ? cap - env.Q.n - env.Q.pending * LATER_COST : Infinity);
+/** запас на одно отложенное сообщение Telegram: прочитать получателя, записать в журнал, отметить результат */
+const LATER_COST = 4;
+
+/** функции сайта вне /api/os (заявка, оферта): в проверке (OS_TEST=1) — тот же счётчик и заголовок x-db-q; в работе — ничего лишнего */
+export async function measured(env: Env, run: (env: Env) => Promise<Response>): Promise<Response> {
+  if (env.OS_TEST !== '1' || !env.DB) return run(env);
+  const q: Budget = { n: 0, pending: 0, tasks: null };
+  const res = await run(Object.assign(Object.create(env), { DB: counted(env.DB, q), Q: q }) as Env);
+  res.headers.set('x-db-q', String(q.n));
+  return res;
+}
+
 /** доделать после ответа (Telegram и т. п.): не задерживает и не ломает запрос пользователя */
 export function later(env: Env, work: () => Promise<unknown>) {
-  const p = (async () => { try { await work(); } catch (e) { console.error('later', e instanceof Error ? e.message : e); } })();
+  const q = env.Q;
+  if (q) q.pending++;
+  const p = (async () => { try { await work(); } catch (e) { console.error('later', e instanceof Error ? e.message : e); } finally { if (q) q.pending--; } })();
+  if (q?.tasks) q.tasks.push(p);   // в проверке ответ ждёт отложенную работу, чтобы счётчик в заголовке был полным
   if (env.CTX) env.CTX.waitUntil(p);
   return p;
 }

@@ -9,7 +9,7 @@ import {
   BOX_ROOMS, STAGES, ITEM_STEPS, INCIDENTS, PAY_METHODS, ROLES, JOB_STATUS, flow,
   LOST, VAN_KIT, STOCK_KINDS, STOCK_REASONS, EXPENSE_CATS, OFF_KINDS, OFF_STATUS, INC_STATUS, INC_SOURCE, MSG,
 } from '../../src/data/os';
-import { HttpError, ensureSchema, ok, body, fail, ID_RE, lang, dateOr, warsawDate, warsawStart } from './db';
+import { HttpError, ensureSchema, ok, body, fail, counted, ID_RE, lang, dateOr, warsawDate, warsawStart, type Budget } from './db';
 import { whoami, need, login, logout, setupOwner, OFFICE, type Staff } from './auth';
 import { loadJob, canSee } from './jobs';
 import { sync, type Ev } from './sync';
@@ -89,7 +89,7 @@ on('GET', 'app/job/:id', async ({ env, me, p, q }) => {
 on('POST', 'app/sync', async ({ env, req, me }) => {
   const s = await me();
   const b = await body<{ events?: Ev[] }>(req);
-  return ok({ results: await sync(env, s, Array.isArray(b.events) ? b.events : []) });
+  return ok(await sync(env, s, Array.isArray(b.events) ? b.events : []));
 });
 on('PUT', 'app/photo/:id', async ({ env, req, me, p, q }) => ok(await cl.photoPut(env, await me(), p[0], q, req)));
 on('GET', 'app/hours', async ({ env, me, q }) => {
@@ -216,11 +216,22 @@ on('POST', 'crm/staff/:id/day_end', office(async ({ env, req, s, p }) => { await
 
 /** адреса, куда пишут не наши страницы (Telegram): заголовка x-mos у них нет, проверка своя */
 const NO_CSRF = ['tg/hook'];
-
 export async function handle(req: Request, base: Env, path: string, ctx?: { waitUntil(p: Promise<unknown>): void }) {
   const url = new URL(req.url);
-  // на время запроса: адрес сайта (ссылки в сообщениях) и «доделать после ответа» (Telegram, планировщик)
-  const env: Env = Object.assign(Object.create(base), { ORIGIN: url.origin, CTX: ctx });
+  const test = base.OS_TEST === '1';
+  // планировщик едет на чтении с входом и на сообщении от Telegram; тяжёлые отчёты и выгрузки его не несут
+  const mayTick = path === 'tg/hook' || (req.method === 'GET' && !/^crm\/(reports|export)/.test(path) && /(?:^|;\s*)mos=/.test(req.headers.get('cookie') || ''));
+  const forceTick = test && req.headers.get('x-test-tick') === '1';   // только проверка: выполнить планировщик на этом запросе
+  const Q: Budget | undefined = base.DB ? { n: 0, pending: 0, tasks: test ? [] : null } : undefined;   // счётчик обращений к базе — всегда (он дешёвый); заголовок x-db-q — только в проверке
+  // на время запроса: адрес сайта (ссылки в сообщениях), «доделать после ответа» (Telegram, планировщик), счётчик обращений к базе
+  const env: Env = Object.assign(Object.create(base), { ORIGIN: url.origin, CTX: ctx }, Q ? { DB: counted(base.DB!, Q), Q } : {});
+  /** в проверке (OS_TEST=1): дождаться отложенной работы и отдать число обращений к базе в заголовке x-db-q */
+  const done = async (res: Response) => {
+    if (!test || !Q) return res;
+    for (let i = 0; i < 20 && Q.tasks!.length; i++) await Promise.all(Q.tasks!.splice(0));
+    try { res.headers.set('x-db-q', String(Q.n)); return res; }
+    catch { const h = new Headers(res.headers); h.set('x-db-q', String(Q.n)); return new Response(res.body, { status: res.status, headers: h }); }
+  };
   try {
     if (req.method !== 'GET' && req.method !== 'HEAD' && !NO_CSRF.includes(path)) {
       if (req.headers.get('x-mos') !== '1') fail(403, 'csrf');
@@ -235,18 +246,17 @@ export async function handle(req: Request, base: Env, path: string, ctx?: { wait
       let cached: Staff | null = null;
       const res = await h({ env, req, q: url.searchParams, p: hit.slice(1).map(decodeURIComponent),
         me: async () => (cached ||= await need(env, req)) });
-      // ленивый планировщик: чтение с входом или сообщение от Telegram, не чаще раза в 10 минут, после ответа.
-      // Тяжёлые запросы (приём событий и фото, отчёты, выгрузки) его не запускают: у Cloudflare ограничено число обращений к базе за запрос.
-      if (path === 'tg/hook' || (req.method === 'GET' && !/^crm\/(reports|export)/.test(path) && /(?:^|;\s*)mos=/.test(req.headers.get('cookie') || ''))) {
-        const t = tickIfDue(env);
-        if (t && ctx) ctx.waitUntil(t);
+      // ленивый планировщик: не чаще раза в 10 минут, после ответа, и только на то, что осталось от бюджета этого запроса
+      if (mayTick || forceTick) {
+        const t = tickIfDue(env, forceTick);
+        if (t) { if (test) Q?.tasks?.push(t); if (ctx) ctx.waitUntil(t); }
       }
-      return res;
+      return await done(res);
     }
     return fail(404, 'no_route');
   } catch (e) {
-    if (e instanceof HttpError) return new Response(JSON.stringify({ ok: false, error: e.code, ...(e.detail ? { detail: e.detail } : {}) }), { status: e.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+    if (e instanceof HttpError) return done(new Response(JSON.stringify({ ok: false, error: e.code, ...(e.detail ? { detail: e.detail } : {}) }), { status: e.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } }));
     console.error('os', path, e instanceof Error ? e.message : e);
-    return new Response(JSON.stringify({ ok: false, error: 'server' }), { status: 500, headers: { 'content-type': 'application/json; charset=utf-8' } });
+    return done(new Response(JSON.stringify({ ok: false, error: 'server' }), { status: 500, headers: { 'content-type': 'application/json; charset=utf-8' } }));
   }
 }

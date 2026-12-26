@@ -191,7 +191,8 @@ export async function jobWriteOff(env: Env, me: Staff, job: string, b: Row) {
   if (st.length) {
     st.push(db.prepare('INSERT INTO events(id, job_id, type, actor, payload) VALUES(?,?,?,?,?)').bind(crypto.randomUUID(), job, 'materials_written', me.id, JSON.stringify({ n: touched.length })));
     await db.batch(st);
-    for (const id of touched) await relow(env, id);
+    // остаток вернулся выше минимума → напоминание «мало на складе» сможет прийти снова (одной командой на все позиции)
+    await db.prepare(`DELETE FROM notif_log WHERE key IN (SELECT 'stock:' || i.id FROM stock_items i WHERE i.qty >= i.min_qty AND i.id IN (SELECT value FROM json_each(?)))`).bind(JSON.stringify(touched)).run();
   }
   return { moves: touched.length, at: nowIso() };
 }

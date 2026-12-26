@@ -2,13 +2,14 @@
  * POST /api/quote — заявка с сайта → сообщение в Telegram команде MELBUS.
  * Ответ: { ok: true, id: "M-261112-K4F2" } или { ok: false, error: "phone" | "spam" | "send" }.
  */
+import { measured } from '../../server/os/db';
 import { json, rand, KEY_RE, type Env } from '../../server/env';
 import { check, quoteMessage, teamOfferUrl, type QuotePayload } from '../../server/message';
 import { sendTelegram } from '../../server/telegram';
 import { videoLink } from '../../server/sign';
 import { leadFromSite } from '../../server/os/bridge';
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<Env> = ({ request, env: base }) => measured(base, async (env) => {
   let p: QuotePayload;
   try { p = await request.json(); } catch { return json({ ok: false, error: 'bad_request' }, 400); }
   const bad = check(p);
@@ -30,4 +31,4 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     if (!saved) return json({ ok: false, error: 'send' }, 502); // заявка сохранена в базе — клиенту всё равно «принято»
   }
   return json({ ok: true, id });
-};
+});

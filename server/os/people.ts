@@ -142,32 +142,49 @@ function overlap(a: { window: string | null; plan_hours: number | null }, b: { w
   return sa < eb && sb < ea;
 }
 export interface Warn { kind: 'off' | 'busy' | 'van_busy' | 'inactive'; staff_id?: string; van_id?: string; name: string; job_id?: string; text: string }
-export async function crewWarnings(env: Env, jobId: string, crew: { staff_id: string; van_id: string | null }[]): Promise<Warn[]> {
+type Slot = { window: string | null; plan_hours: number | null };
+/** всё для назначения бригады одним пакетом чтения: заказ, сотрудники, бусы, кто назначен сейчас, выходные и другие заказы в этот день */
+export async function crewContext(env: Env, jobId: string) {
   const db = env.DB!;
-  const j = await db.prepare('SELECT date, window, plan_hours FROM jobs WHERE id = ?').bind(jobId).first<{ date: string | null; window: string | null; plan_hours: number | null }>();
-  if (!j?.date || !crew.length) return [];
-  const [off, other, st, vn] = await db.batch([
-    db.prepare("SELECT o.staff_id, o.kind, o.status, o.from_date, o.to_date FROM staff_off o WHERE o.status IN ('ok','asked') AND o.from_date <= ?1 AND o.to_date >= ?1").bind(j.date),
-    db.prepare(`SELECT a.staff_id, a.van_id, x.id, x.window, x.plan_hours FROM assignments a JOIN jobs x ON x.id = a.job_id WHERE x.date = ? AND x.id != ? AND x.status NOT IN ('cancelled','done','closed')`).bind(j.date, jobId),
-    db.prepare('SELECT id, name, active FROM staff'),
+  const DAY = '(SELECT date FROM jobs WHERE id = ?1)';
+  const [jb, st, vn, was, off, other] = await db.batch([
+    db.prepare(`SELECT j.date, j.window, j.plan_hours, a.address AS addr, b.address AS addr_to FROM jobs j
+        LEFT JOIN job_addresses a ON a.job_id = j.id AND a.kind = 'from' LEFT JOIN job_addresses b ON b.job_id = j.id AND b.kind = 'to' WHERE j.id = ?1`).bind(jobId),
+    db.prepare('SELECT id, name, active, tg_chat IS NOT NULL AS tg FROM staff'),
     db.prepare('SELECT id, name, plate FROM vans'),
+    db.prepare('SELECT staff_id FROM assignments WHERE job_id = ?1').bind(jobId),
+    db.prepare(`SELECT o.staff_id, o.kind, o.status, o.from_date, o.to_date FROM staff_off o WHERE o.status IN ('ok','asked') AND o.from_date <= ${DAY} AND o.to_date >= ${DAY}`).bind(jobId),
+    db.prepare(`SELECT a.staff_id, a.van_id, x.id, x.window, x.plan_hours FROM assignments a JOIN jobs x ON x.id = a.job_id WHERE x.date = ${DAY} AND x.id != ?1 AND x.status NOT IN ('cancelled','done','closed')`).bind(jobId),
   ]);
-  const name = new Map((st.results as { id: string; name: string }[]).map((s) => [s.id, s.name]));
-  const van = new Map((vn.results as { id: string; name: string; plate: string }[]).map((v) => [v.id, `${v.name} (${v.plate})`]));
+  const job = (jb.results[0] as { date: string | null; window: string | null; plan_hours: number | null; addr: string | null; addr_to: string | null } | undefined) || null;
+  return {
+    job,
+    staff: new Map((st.results as { id: string; name: string; active: number; tg: number }[]).map((s) => [s.id, s])),
+    vans: new Map((vn.results as { id: string; name: string; plate: string }[]).map((v) => [v.id, `${v.name} (${v.plate})`])),
+    was: new Set((was.results as { staff_id: string }[]).map((x) => x.staff_id)),
+    off: off.results as { staff_id: string; kind: string; status: string; from_date: string; to_date: string }[],
+    other: other.results as ({ staff_id: string; van_id: string | null; id: string } & Slot)[],
+    vars: { job: jobId, date: dmy(job?.date), window: job?.window || '', from: job?.addr || '', to: job?.addr_to || '' },
+  };
+}
+/** предупреждения (не запрещаем): выходной в этот день, другой заказ с пересекающимся временем, занятый бус */
+export function crewWarnings(c: Awaited<ReturnType<typeof crewContext>>, crew: { staff_id: string; van_id: string | null }[]): Warn[] {
+  const j = c.job;
+  if (!j?.date || !crew.length) return [];
   const out: Warn[] = [];
   const kinds: Record<string, string> = { off: 'выходной', vacation: 'отпуск', sick: 'больничный' };
-  for (const c of crew) {
-    const n = name.get(c.staff_id) || '—';
-    for (const o of off.results as { staff_id: string; kind: string; status: string; from_date: string; to_date: string }[]) if (o.staff_id === c.staff_id)
-      out.push({ kind: 'off', staff_id: c.staff_id, name: n, text: `${n}: ${kinds[o.kind] || 'выходной'} ${dmy(o.from_date)}${o.to_date !== o.from_date ? ` – ${dmy(o.to_date)}` : ''}${o.status === 'asked' ? ' (просьба ещё не согласована)' : ''}` });
-    for (const x of other.results as { staff_id: string; id: string; window: string | null; plan_hours: number | null }[]) if (x.staff_id === c.staff_id && overlap(j, x))
-      out.push({ kind: 'busy', staff_id: c.staff_id, name: n, job_id: x.id, text: `${n} уже стоит на заказе ${x.id}${x.window ? ` (${x.window})` : ''} в этот день` });
+  for (const m of crew) {
+    const n = c.staff.get(m.staff_id)?.name || '—';
+    for (const o of c.off) if (o.staff_id === m.staff_id)
+      out.push({ kind: 'off', staff_id: m.staff_id, name: n, text: `${n}: ${kinds[o.kind] || 'выходной'} ${dmy(o.from_date)}${o.to_date !== o.from_date ? ` – ${dmy(o.to_date)}` : ''}${o.status === 'asked' ? ' (просьба ещё не согласована)' : ''}` });
+    for (const x of c.other) if (x.staff_id === m.staff_id && overlap(j, x))
+      out.push({ kind: 'busy', staff_id: m.staff_id, name: n, job_id: x.id, text: `${n} уже стоит на заказе ${x.id}${x.window ? ` (${x.window})` : ''} в этот день` });
   }
   const seen = new Set<string>();
-  for (const v of [...new Set(crew.map((c) => c.van_id).filter(Boolean) as string[])])
-    for (const x of other.results as { van_id: string | null; id: string; window: string | null; plan_hours: number | null }[]) if (x.van_id === v && overlap(j, x) && !seen.has(`${v}|${x.id}`)) {
+  for (const v of [...new Set(crew.map((m) => m.van_id).filter(Boolean) as string[])])
+    for (const x of c.other) if (x.van_id === v && overlap(j, x) && !seen.has(`${v}|${x.id}`)) {
       seen.add(`${v}|${x.id}`);
-      out.push({ kind: 'van_busy', van_id: v, name: van.get(v) || 'Бус', job_id: x.id, text: `${van.get(v) || 'Бус'} уже занят на заказе ${x.id}${x.window ? ` (${x.window})` : ''} в этот день` });
+      out.push({ kind: 'van_busy', van_id: v, name: c.vans.get(v) || 'Бус', job_id: x.id, text: `${c.vans.get(v) || 'Бус'} уже занят на заказе ${x.id}${x.window ? ` (${x.window})` : ''} в этот день` });
     }
   return out;
 }

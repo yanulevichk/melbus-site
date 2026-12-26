@@ -8,9 +8,9 @@ import type { Env } from '../env';
 import { BOX_MAT, route } from '../../src/data/move';
 import { STAGES } from '../../src/data/os';
 import { cleanMove, type MovePayload } from '../move';
-import { fail, rid, str, int, dateOr, warsawDate, warsawRange, ID_RE } from './db';
+import { fail, rid, str, int, dateOr, json, warsawDate, warsawRange, ID_RE } from './db';
 import type { Staff } from './auth';
-import { loadJob, type JobFull } from './jobs';
+import type { JobFull } from './jobs';
 import { rates, type Rates } from './settings';
 import { materialCosts } from './stock';
 import { sessions } from './people';
@@ -42,27 +42,65 @@ export async function loadCosts(env: Env): Promise<Costs> {
 /** км между адресами заказа (по форме «Что у вас дома»); адреса не из подсказок → null */
 export const routeKm = (move: MovePayload | null) => { try { const r = move ? route(cleanMove(move)) : null; return r ? Math.round(r.ab) : null; } catch { return null; } };
 
+/** то, что нужно для план/факта одного заказа (из полной карточки или из сводного запроса по многим заказам) */
+export interface Facts {
+  id: string; total: number; paid: number; plan_hours: number | null; vans_needed: number | null; route_km: number | null;
+  t0: string | null; t1: string | null; crew: { staff_id: string; van_id: string | null }[]; boxes: number;
+}
+export function factsOf(j: JobFull): Facts {
+  const t = j.stages.flatMap((s) => [s.started_at, s.ended_at]).filter(Boolean).map((x) => Date.parse(String(x)));
+  return { id: String(j.id), total: j.total, paid: j.paid, plan_hours: j.plan_hours as number | null, vans_needed: j.vans_needed as number | null, route_km: j.route_km,
+    t0: t.length >= 2 ? new Date(Math.min(...t)).toISOString() : null, t1: t.length >= 2 ? new Date(Math.max(...t)).toISOString() : null,
+    crew: (j.crew as Row[]).map((c) => ({ staff_id: String(c.staff_id), van_id: (c.van_id as string | null) || null })), boxes: (j.boxes as Row[]).length };
+}
+
 /**
  * План / факт: время от первого шага до последнего × люди. Прибыль = выручка без VAT − люди − материалы − топливо − расходы заказа.
  * Материалы: фактическое списание со склада × закупочная цена; списаний нет — расчётно (коробки × BOX_MAT).
  * Топливо: fuel_km × (км маршрута + km_per_job_extra) × бусов.
  */
-export function planFact(j: JobFull, c: Costs) {
-  const t = j.stages.flatMap((s) => [s.started_at, s.ended_at]).filter(Boolean).map((x) => Date.parse(String(x)));
-  const hours = t.length >= 2 ? (Math.max(...t) - Math.min(...t)) / 3.6e6 : 0;
-  const crew = j.crew as Row[];
-  const labour = Math.round(hours * crew.reduce((s, x) => s + (c.cost.get(String(x.staff_id)) ?? c.rates.staff_cost_hour), 0));
-  const boxes = (j.boxes as Row[]).length;
-  const fact = c.mat.has(String(j.id));
-  const material = fact ? c.mat.get(String(j.id))! : boxes * BOX_MAT * 100;
-  const vans = Math.max(1, new Set(crew.map((x) => x.van_id).filter(Boolean)).size || Number(j.vans_needed) || 1);
+export function planFact(j: Facts, c: Costs) {
+  const hours = j.t0 && j.t1 ? Math.max(0, Date.parse(j.t1) - Date.parse(j.t0)) / 3.6e6 : 0;
+  const labour = Math.round(hours * j.crew.reduce((s, x) => s + (c.cost.get(x.staff_id) ?? c.rates.staff_cost_hour), 0));
+  const fact = c.mat.has(j.id);
+  const material = fact ? c.mat.get(j.id)! : j.boxes * BOX_MAT * 100;
+  const vans = Math.max(1, new Set(j.crew.map((x) => x.van_id).filter(Boolean)).size || Number(j.vans_needed) || 1);
   const fuel = Math.round(c.rates.fuel_km * ((j.route_km || 0) + c.rates.km_per_job_extra) * vans);
-  const expenses = c.exp.get(String(j.id)) || 0;
+  const expenses = c.exp.get(j.id) || 0;
   // MELBUS — плательщик VAT: прибыль считаем от выручки без VAT (услуги переезда — 23 %)
   const net = Math.round(j.total / (1 + VAT));
-  return { plan_hours: j.plan_hours, fact_hours: Math.round(hours * 100) / 100, people: crew.length, boxes, vans, revenue: j.total, revenue_net: net, paid: j.paid,
+  return { plan_hours: j.plan_hours, fact_hours: Math.round(hours * 100) / 100, people: j.crew.length, boxes: j.boxes, vans, revenue: j.total, revenue_net: net, paid: j.paid,
     labour, material, material_fact: fact, fuel, expenses, profit: net - labour - material - fuel - expenses };
 }
+
+/**
+ * Заказы периода сразу с фактами для план/факта — двумя запросами на любое число заказов (раньше на каждый заказ читалась вся карточка;
+ * у Cloudflare ограничено число обращений к базе за запрос). where — условие на статус.
+ */
+async function jobsWithFacts(env: Env, from: string, to: string, where: string) {
+  const db = env.DB!;
+  const [jb, cr] = await db.batch([
+    db.prepare(`SELECT j.id, j.date, j.status, j.level, j.price, j.extras_total, j.plan_hours, j.vans_needed, j.rating, j.move_json, c.name AS client, c.phone,
+        a.address AS addr_from, b.address AS addr_to,
+        (SELECT ${PAID} FROM payments p WHERE p.job_id = j.id AND p.status = 'paid') AS paid,
+        (SELECT MIN(COALESCE(s.started_at, s.ended_at)) FROM stages s WHERE s.job_id = j.id) AS t0,
+        (SELECT MAX(COALESCE(s.ended_at, s.started_at)) FROM stages s WHERE s.job_id = j.id) AS t1,
+        (SELECT COUNT(*) FROM boxes x WHERE x.job_id = j.id) AS boxes
+      FROM jobs j JOIN clients c ON c.id = j.client_id
+      LEFT JOIN job_addresses a ON a.job_id = j.id AND a.kind = 'from' LEFT JOIN job_addresses b ON b.job_id = j.id AND b.kind = 'to'
+      WHERE j.date BETWEEN ? AND ? AND ${where} ORDER BY j.date, j.id LIMIT 2000`).bind(from, to),
+    db.prepare(`SELECT a.job_id, a.staff_id, a.van_id FROM assignments a JOIN jobs j ON j.id = a.job_id WHERE j.date BETWEEN ? AND ? AND ${where}`).bind(from, to),
+  ]);
+  const crew = new Map<string, { staff_id: string; van_id: string | null }[]>();
+  for (const c of cr.results as { job_id: string; staff_id: string; van_id: string | null }[]) crew.set(c.job_id, [...(crew.get(c.job_id) || []), { staff_id: c.staff_id, van_id: c.van_id }]);
+  return (jb.results as Row[]).map((j) => {
+    const total = Number(j.price) + Number(j.extras_total), paid = Number(j.paid);
+    const facts: Facts = { id: String(j.id), total, paid, plan_hours: j.plan_hours as number | null, vans_needed: j.vans_needed as number | null,
+      route_km: routeKm(json<MovePayload | null>(j.move_json as string, null)), t0: j.t0 as string | null, t1: j.t1 as string | null, crew: crew.get(String(j.id)) || [], boxes: Number(j.boxes) };
+    return { j, total, paid, due: Math.max(0, total - paid), facts };
+  });
+}
+
 /** менеджеру — без себестоимости и прибыли */
 export const pfFor = (me: Staff, pf: ReturnType<typeof planFact>) => {
   if (owner(me)) return pf;
@@ -74,19 +112,16 @@ export const pfFor = (me: Staff, pf: ReturnType<typeof planFact>) => {
 export async function reports(env: Env, me: Staff, q: Q) {
   const { from, to, range } = period(q);
   const db = env.DB!;
-  const [jr, ld, pay, oth] = await db.batch([
-    db.prepare("SELECT id FROM jobs WHERE date BETWEEN ? AND ? AND status IN ('in_progress','done','closed') ORDER BY date").bind(from, to),
+  const [ld, pay, oth] = await db.batch([
     db.prepare('SELECT status, source, COUNT(*) AS n FROM leads WHERE created_at >= ? AND created_at < ? GROUP BY status, source').bind(...range),
     db.prepare(`SELECT method, COALESCE(SUM(CASE WHEN kind = 'refund' THEN -amount ELSE amount END), 0) AS s FROM payments WHERE status = 'paid' AND paid_at >= ? AND paid_at < ? GROUP BY method`).bind(...range),
     db.prepare('SELECT COALESCE(SUM(amount), 0) AS s FROM expenses WHERE job_id IS NULL AND date BETWEEN ? AND ?').bind(from, to),
   ]);
   const costs = await loadCosts(env);
   const rows: Row[] = [], active: Row[] = [];
-  for (const r of jr.results as Row[]) {
-    const j = await loadJob(env, String(r.id), 'ru');
-    if (!j) continue;
-    const pf = planFact(j, costs);
-    const base = { id: j.id, date: j.date, status: j.status, level: j.level, client: j.client.name, rating: j.rating };
+  for (const { j, facts } of await jobsWithFacts(env, from, to, "j.status IN ('in_progress','done','closed')")) {
+    const pf = planFact(facts, costs);
+    const base = { id: j.id, date: j.date, status: j.status, level: j.level, client: j.client, rating: j.rating };
     // прибыль и средний чек — только по завершённым; заказ в работе — отдельной строкой, без прибыли
     if (j.status === 'in_progress') active.push({ ...base, plan_hours: pf.plan_hours, fact_hours: pf.fact_hours, people: pf.people, revenue: pf.revenue, paid: pf.paid });
     else rows.push({ ...base, ...pfFor(me, pf) });
@@ -137,20 +172,12 @@ export async function norms(env: Env, q: Q) {
 const CREW_ROLES = "('lead','mover','packer','driver')";
 /** наличные у сотрудников: принято в приложении минус сдано менеджеру */
 export async function cashBalances(env: Env, staffId?: string) {
-  const db = env.DB!;
-  const w = staffId ? 'AND s.id = ?' : '';
-  const [tk, hd] = await db.batch([
-    db.prepare(`SELECT s.id AS staff_id, s.name, COALESCE(SUM(p.amount), 0) AS taken FROM payments p JOIN staff s ON s.id = p.taken_by
-        WHERE p.method = 'cash' AND p.status = 'paid' AND p.kind != 'refund' AND (p.via = 'app' OR (p.via IS NULL AND s.role IN ${CREW_ROLES})) ${w} GROUP BY s.id`).bind(...(staffId ? [staffId] : [])),
-    db.prepare(`SELECT s.id AS staff_id, s.name, COALESCE(SUM(h.amount), 0) AS handed FROM cash_handovers h JOIN staff s ON s.id = h.staff_id WHERE 1=1 ${w} GROUP BY s.id`).bind(...(staffId ? [staffId] : [])),
-  ]);
-  const m = new Map<string, { staff_id: string; name: string; taken: number; handed: number; left: number }>();
-  for (const r of tk.results as { staff_id: string; name: string; taken: number }[]) m.set(r.staff_id, { staff_id: r.staff_id, name: r.name, taken: Number(r.taken), handed: 0, left: 0 });
-  for (const r of hd.results as { staff_id: string; name: string; handed: number }[]) {
-    const x = m.get(r.staff_id) || { staff_id: r.staff_id, name: r.name, taken: 0, handed: 0, left: 0 };
-    x.handed = Number(r.handed); m.set(r.staff_id, x);
-  }
-  return [...m.values()].map((x) => ({ ...x, left: x.taken - x.handed })).sort((a, b) => b.left - a.left);
+  const rows = (await env.DB!.prepare(`SELECT * FROM (SELECT s.id AS staff_id, s.name,
+        (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.taken_by = s.id AND p.method = 'cash' AND p.status = 'paid' AND p.kind != 'refund'
+          AND (p.via = 'app' OR (p.via IS NULL AND s.role IN ${CREW_ROLES}))) AS taken,
+        (SELECT COALESCE(SUM(h.amount), 0) FROM cash_handovers h WHERE h.staff_id = s.id) AS handed
+      FROM staff s ${staffId ? 'WHERE s.id = ?' : ''}) WHERE taken > 0 OR handed > 0`).bind(...(staffId ? [staffId] : [])).all<{ staff_id: string; name: string; taken: number; handed: number }>()).results;
+  return rows.map((x) => ({ staff_id: x.staff_id, name: x.name, taken: Number(x.taken), handed: Number(x.handed), left: Number(x.taken) - Number(x.handed) })).sort((a, b) => b.left - a.left);
 }
 
 export async function finance(env: Env, me: Staff, q: Q) {
@@ -319,17 +346,14 @@ export async function exportCsv(env: Env, me: Staff, file: string, q: Q) {
       rows.map((l) => [l.id, day(l.created_at), l.status, l.source, l.name, l.phone, l.lang, l.estimate == null ? '' : money(l.estimate), l.wish_date, l.route, l.lost_reason, l.next_at, l.note]));
   }
   // jobs: все заказы периода; прибыль и себестоимость — только владельцу
-  const ids = (await db.prepare("SELECT id FROM jobs WHERE date BETWEEN ? AND ? AND status != 'cancelled' ORDER BY date").bind(from, to).all<{ id: string }>()).results;
   const costs = await loadCosts(env);
   const head = ['Заказ', 'Дата', 'Статус', 'Клиент', 'Телефон', 'Пакет', 'Откуда', 'Куда', 'Цена, zł', 'Доп. работы, zł', 'Итого, zł', 'Оплачено, zł', 'К оплате, zł', 'План, ч', 'Факт, ч', 'Людей', 'Оценка'];
   if (owner(me)) head.push('Люди, zł', 'Материалы, zł', 'Топливо, zł', 'Расходы, zł', 'Прибыль, zł');
   const rows: unknown[][] = [];
-  for (const { id } of ids) {
-    const j = await loadJob(env, id, 'ru');
-    if (!j) continue;
-    const pf = planFact(j, costs), fin = ['done', 'closed'].includes(String(j.status));
-    const r: unknown[] = [j.id, j.date, j.status, j.client.name, j.client.phone, j.level, (j.from as Row | null)?.address, (j.to as Row | null)?.address, money(j.price), money(j.extras_total), money(j.total),
-      money(j.paid), money(j.due), j.plan_hours == null ? '' : hoursC(j.plan_hours), hoursC(pf.fact_hours), pf.people, j.rating];
+  for (const { j, total, paid, due, facts } of await jobsWithFacts(env, from, to, "j.status != 'cancelled'")) {
+    const pf = planFact(facts, costs), fin = ['done', 'closed'].includes(String(j.status));
+    const r: unknown[] = [j.id, j.date, j.status, j.client, j.phone, j.level, j.addr_from, j.addr_to, money(j.price), money(j.extras_total), money(total),
+      money(paid), money(due), j.plan_hours == null ? '' : hoursC(j.plan_hours), hoursC(pf.fact_hours), pf.people, j.rating];
     if (owner(me)) r.push(...(fin ? [money(pf.labour), money(pf.material), money(pf.fuel), money(pf.expenses), money(pf.profit)] : ['', '', '', '', '']));
     rows.push(r);
   }

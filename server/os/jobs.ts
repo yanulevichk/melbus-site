@@ -60,31 +60,29 @@ export async function createJob(env: Env, x: JobIn, actor: string) {
   const hasAsm = S.list.some((e) => asmOn(e, S.level, S.asmAll) || (ITEM[e.id]?.kind === 'ward' && e.cond === 'fix'));
   const def = (e: typeof S.from) => ({ address: e.place, floor: e.floor, lift: e.lift, house: e.house, door: e.door });
   const from = addr(x.from, def(S.from)), to = addr(x.to, def(S.to));
+  // строки вещей, включённых работ и шагов вставляются одной командой каждая (json_each): число обращений к базе не зависит от числа вещей
+  const X = (i: number) => `json_extract(value, '$[${i}]')`;
   const st: D1PreparedStatement[] = [
     db.prepare(`INSERT INTO jobs(id, offer_id, lead_id, client_id, level, pay, lang, date, window, price, deposit, plan_hours, crew_size, vans_needed,
         boxes_planned, move_json, notes, track_token) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(id, x.offer_id || null, x.lead_id || null, clientId, S.level, x.pay === 'hourly' || S.level === 1 ? 'hourly' : 'fixed', jobLang,
         dateOr(x.date), str(x.window, 40) || null, price, deposit, r.empty ? null : Math.round(r.dur * 10) / 10, r.crew || null, r.buses || null,
         S.boxes, JSON.stringify(x.move || {}), str(x.notes, 2000) || null, rid(24)),
-    db.prepare('INSERT INTO job_addresses(job_id, kind, address, floor, lift, house, door, access_notes) VALUES(?,?,?,?,?,?,?,?)')
-      .bind(id, 'from', from.address, from.floor, from.lift, from.house, from.door, from.access_notes),
-    db.prepare('INSERT INTO job_addresses(job_id, kind, address, floor, lift, house, door, access_notes) VALUES(?,?,?,?,?,?,?,?)')
-      .bind(id, 'to', to.address, to.floor, to.lift, to.house, to.door, to.access_notes),
+    db.prepare('INSERT INTO job_addresses(job_id, kind, address, floor, lift, house, door, access_notes) VALUES(?,?,?,?,?,?,?,?), (?,?,?,?,?,?,?,?)')
+      .bind(id, 'from', from.address, from.floor, from.lift, from.house, from.door, from.access_notes, id, 'to', to.address, to.floor, to.lift, to.house, to.door, to.access_notes),
   ];
-  if (S.level > 1) for (const e of S.list) {
+  const items = S.level > 1 ? S.list.map((e) => {
     const sp = specOf(e), on = asmOn(e, S.level, S.asmAll);
-    st.push(db.prepare('INSERT INTO job_items(id, job_id, item_key, entry_json, qty, asm, plan_min) VALUES(?,?,?,?,?,?,?)')
-      .bind(`i_${rid(10)}`, id, e.id, JSON.stringify(e), e.n, on ? 1 : 0, Math.round((sp.c + (on ? sp.a : 0)) * e.n)));
-  }
-  for (const ex of EXTRAS) {
-    const n = S.extras[ex.id] || 0;
-    if (n) st.push(db.prepare("INSERT INTO job_changes(id, job_id, extra_key, title, qty, price, included, status, approved_via) VALUES(?,?,?,?,?,0,1,'approved','offer')")
-      .bind(`x_${rid(10)}`, id, ex.id, ex.name.ru, n));
-  }
-  for (const f of ['kitchen', 'ahead', 'unpack'] as Flag[]) if (S[f]) st.push(
-    db.prepare("INSERT INTO job_changes(id, job_id, extra_key, title, qty, price, included, status, approved_via) VALUES(?,?,?,?,1,0,1,'approved','offer')")
-      .bind(`x_${rid(10)}`, id, f, FLAG_TITLE[f].ru));
-  for (const n of flow(S.level, hasAsm)) st.push(db.prepare('INSERT INTO stages(job_id, stage) VALUES(?,?)').bind(id, n));
+    return [`i_${rid(10)}`, e.id, JSON.stringify(e), e.n, on ? 1 : 0, Math.round((sp.c + (on ? sp.a : 0)) * e.n)];
+  }) : [];
+  if (items.length) st.push(db.prepare(`INSERT INTO job_items(id, job_id, item_key, entry_json, qty, asm, plan_min)
+      SELECT ${X(0)}, ?1, ${X(1)}, ${X(2)}, ${X(3)}, ${X(4)}, ${X(5)} FROM json_each(?2) ORDER BY key`).bind(id, JSON.stringify(items)));
+  const included: unknown[][] = [];
+  for (const ex of EXTRAS) { const n = S.extras[ex.id] || 0; if (n) included.push([`x_${rid(10)}`, ex.id, ex.name.ru, n]); }
+  for (const f of ['kitchen', 'ahead', 'unpack'] as Flag[]) if (S[f]) included.push([`x_${rid(10)}`, f, FLAG_TITLE[f].ru, 1]);
+  if (included.length) st.push(db.prepare(`INSERT INTO job_changes(id, job_id, extra_key, title, qty, price, included, status, approved_via)
+      SELECT ${X(0)}, ?1, ${X(1)}, ${X(2)}, ${X(3)}, 0, 1, 'approved', 'offer' FROM json_each(?2) ORDER BY key`).bind(id, JSON.stringify(included)));
+  st.push(db.prepare('INSERT INTO stages(job_id, stage) SELECT ?1, value FROM json_each(?2)').bind(id, JSON.stringify(flow(S.level, hasAsm))));
   st.push(logEvent(env, { job: id, lead: x.lead_id, type: 'job_created', actor, payload: { offer: x.offer_id || null, price } }));
   if (x.lead_id) st.push(db.prepare("UPDATE leads SET status = 'won', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").bind(x.lead_id));
   await db.batch(st);

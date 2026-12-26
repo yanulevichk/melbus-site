@@ -61,17 +61,17 @@ export async function sendTelegram(env: Env, html: string, chatId?: string | num
   if (!env.TELEGRAM_BOT_TOKEN) throw new Error('telegram_not_configured');
   const chat = String(chatId || (await teamChat(env)) || '');
   if (!chat) throw new Error('telegram_not_configured');
-  const key = opt.key || `m:${crypto.randomUUID()}`;
-  let logged = false;
-  if (env.DB) {
+  const kind = opt.kind || (chatId ? 'direct' : 'team');
+  let claimed = false;
+  if (env.DB && opt.key) {
     try {
-      // с ключом: вторая отправка пропускается; неудачную пробуем ещё (до 3 раз)
+      // с ключом: сначала «занимаем» ключ — вторая отправка пропускается; неудачную пробуем ещё (до 3 раз)
       const r = await env.DB.prepare(`INSERT INTO notif_log(key, kind, chat, job_id, staff_id, text) VALUES(?,?,?,?,?,?)
           ON CONFLICT(key) DO UPDATE SET n = n + 1, at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE notif_log.ok = 0 AND notif_log.n < 3 RETURNING n`)
-        .bind(key, opt.kind || (chatId ? 'direct' : 'team'), chat, opt.job || null, opt.staff || null, html.slice(0, 1500)).first<{ n: number }>();
+        .bind(opt.key, kind, chat, opt.job || null, opt.staff || null, html.slice(0, 1500)).first<{ n: number }>();
       if (!r) return false;
-      logged = true;
-    } catch { logged = false; }   // журнала ещё нет (сайт без базы этапа 2) — просто отправляем
+      claimed = true;
+    } catch { claimed = false; }   // журнала ещё нет (сайт без базы этапа 2) — просто отправляем
   }
   // лимит Telegram — 4096 знаков: длинную заявку режем по строкам, чтобы не разорвать HTML-теги
   const parts: string[] = [];
@@ -89,7 +89,10 @@ export async function sendTelegram(env: Env, html: string, chatId?: string | num
       break;
     }
   }
-  if (logged) await env.DB!.prepare('UPDATE notif_log SET ok = ?, error = ? WHERE key = ?').bind(err ? 0 : 1, err || null, key).run().catch(() => {});
+  if (claimed) await env.DB!.prepare('UPDATE notif_log SET ok = ?, error = ? WHERE key = ?').bind(err ? 0 : 1, err || null, opt.key).run().catch(() => {});
+  // без ключа — одна запись в журнал уже с результатом (одно обращение к базе вместо двух)
+  else if (env.DB && !opt.key) await env.DB.prepare('INSERT INTO notif_log(key, kind, chat, job_id, staff_id, text, ok, error) VALUES(?,?,?,?,?,?,?,?)')
+    .bind(`m:${crypto.randomUUID()}`, kind, chat, opt.job || null, opt.staff || null, html.slice(0, 1500), err ? 0 : 1, err || null).run().catch(() => {});
   if (err) throw new Error(err);
   return true;
 }

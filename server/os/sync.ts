@@ -10,7 +10,7 @@ import { EXTRAS, money } from '../../src/data/move';
 import { BOX_ROOMS, STAGES, VAN_KIT } from '../../src/data/os';
 import { BOX_RE, UUID_RE, ID_RE, str, int, num, bool, isoOr, nowIso, json, later, type Lang } from './db';
 import type { Staff } from './auth';
-import { canSee, changeTitle } from './jobs';
+import { changeTitle } from './jobs';
 import { notify } from './notify';
 import { vanCheck, offAsk } from './people';
 import { resolveItem, stockItems } from './stock';
@@ -29,36 +29,64 @@ const BOX_ORDER = ['free', 'packed', 'loaded', 'unloaded', 'placed', 'unpacked']
 class Perm extends Error {}
 const no = (code: string): never => { throw new Perm(code); };
 
-export async function sync(env: Env, me: Staff, list: Ev[]): Promise<Res[]> {
+/**
+ * Сколько обращений к базе запрос может сделать до того, как перестанет брать новые события (лимит Cloudflare Free — 50 на запрос;
+ * считаются и отложенные сообщения Telegram). Необработанные события остаются в очереди телефона: в ответе more: true.
+ */
+const STOP_AT = 28;
+
+export async function sync(env: Env, me: Staff, list: Ev[]): Promise<{ results: Res[]; more: boolean }> {
+  const db = env.DB!;
   const out: Res[] = [];
-  const seen = new Map<string, boolean>();
-  for (const e of list.slice(0, 200)) {
-    const id = typeof e.id === 'string' && UUID_RE.test(e.id) ? e.id.toLowerCase() : '';
+  const evs = list.slice(0, 200).map((e) => ({ e, id: typeof e.id === 'string' && UUID_RE.test(e.id) ? e.id.toLowerCase() : '', type: String(e.type || ''),
+    job: typeof e.job === 'string' && ID_RE.test(e.job) ? e.job : null }));
+  const ids = [...new Set(evs.filter((x) => x.id).map((x) => x.id))];
+  // уже принятые события — одним запросом на всю пачку (повтор очереди стоит одно обращение)
+  const dup = new Map((ids.length ? (await db.prepare('SELECT id, error FROM events WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all<{ id: string; error: string | null }>()).results : []).map((r) => [r.id, r.error]));
+  // доступ к заказам — тоже одним запросом (владелец и менеджер видят все)
+  const office = me.role === 'owner' || me.role === 'manager';
+  const jobs = [...new Set(evs.filter((x) => x.id && x.job && !dup.has(x.id)).map((x) => x.job!))];
+  const mine = new Set(office || !jobs.length ? jobs : (await db.prepare('SELECT job_id FROM assignments WHERE staff_id = ?1 AND job_id IN (SELECT value FROM json_each(?2))').bind(me.id, JSON.stringify(jobs)).all<{ job_id: string }>()).results.map((r) => r.job_id));
+  const log: unknown[][] = [];
+  let more = false, done = 0;
+  for (const { e, id, type, job } of evs) {
     if (!id) { out.push({ id: String(e.id || ''), ok: false, error: 'bad_id' }); continue; }
-    const type = String(e.type || '');
     if (!TYPES.includes(type)) { out.push({ id, ok: false, error: 'bad_type' }); continue; }
-    const dup = await env.DB!.prepare('SELECT error FROM events WHERE id = ?').bind(id).first<{ error: string | null }>();
-    if (dup) { out.push(dup.error ? { id, ok: false, dup: true, error: dup.error } : { id, ok: true, dup: true }); continue; }
-    const job = typeof e.job === 'string' && ID_RE.test(e.job) ? e.job : null;
+    if (dup.has(id)) { const err = dup.get(id); out.push(err ? { id, ok: false, dup: true, error: err } : { id, ok: true, dup: true }); continue; }
+    // бюджет: хотя бы одно событие берём всегда, дальше — пока запрос не подошёл к пределу
+    if (done && env.Q && env.Q.n + env.Q.pending * 4 >= STOP_AT) { more = true; break; }
     const at = isoOr(e.at, nowIso());
     const geo = { lat: num(e.lat, -90, 90), lng: num(e.lng, -180, 180), acc: num(e.acc, 0, 100000) };
     const p = e.p && typeof e.p === 'object' ? e.p : {};
     let error: string | null = null;
+    done++;
     try {
-      if (job) {
-        if (!seen.has(job)) seen.set(job, await canSee(env, me, job));
-        if (!seen.get(job)) no('job');
-      } else if (!NO_JOB.includes(type)) no('job');
+      if (job) { if (!mine.has(job)) no('job'); } else if (!NO_JOB.includes(type)) no('job');
       await apply(env, me, id, type, job, at, geo, p);
     } catch (err) {
       if (err instanceof Perm) error = err.message;
-      else { console.error('sync', type, err); out.push({ id, ok: false, error: 'server' }); continue; } // временная ошибка — телефон повторит
+      else { console.error('sync', type, err instanceof Error ? err.message : err); out.push({ id, ok: false, error: 'server' }); continue; } // временная ошибка — телефон повторит
     }
-    await env.DB!.prepare('INSERT OR IGNORE INTO events(id, job_id, type, actor, at_client, lat, lng, acc, payload, error) VALUES(?,?,?,?,?,?,?,?,?,?)')
-      .bind(id, job, type, me.id, at, geo.lat, geo.lng, geo.acc, JSON.stringify(p).slice(0, 8000), error).run();
+    dup.set(id, error);   // то же событие дважды в одной пачке — второй раз пропускаем
+    log.push([id, job, type, me.id, at, geo.lat, geo.lng, geo.acc, JSON.stringify(p).slice(0, 8000), error]);
     out.push(error ? { id, ok: false, error } : { id, ok: true });
   }
-  return out;
+  // журнал событий — одной командой на всё принятое. Если запрос оборвётся раньше, телефон пришлёт события снова:
+  // повтор безвреден — строки времени, оплат и происшествий получают id самого события
+  const X = (i: number) => `json_extract(value, '$[${i}]')`;
+  if (log.length) await db.prepare(`INSERT OR IGNORE INTO events(id, job_id, type, actor, at_client, lat, lng, acc, payload, error)
+      SELECT ${X(0)}, ${X(1)}, ${X(2)}, ${X(3)}, ${X(4)}, ${X(5)}, ${X(6)}, ${X(7)}, ${X(8)}, ${X(9)} FROM json_each(?) ORDER BY key`).bind(JSON.stringify(log)).run();
+  stageMemo.delete(env);
+  return { results: out, more };
+}
+
+/** шаги заказа читаем один раз за запрос (а не на каждое событие шага) */
+const stageMemo = new WeakMap<object, Map<string, Promise<Map<number, string>>>>();
+function stagesOf(env: Env, job: string) {
+  const m = stageMemo.get(env) || new Map<string, Promise<Map<number, string>>>();
+  stageMemo.set(env, m);
+  if (!m.has(job)) m.set(job, env.DB!.prepare('SELECT stage, status FROM stages WHERE job_id = ?').bind(job).all<{ stage: number; status: string }>().then((r) => new Map(r.results.map((x) => [x.stage, x.status]))));
+  return m.get(job)!;
 }
 
 async function apply(env: Env, me: Staff, eid: string, type: string, job: string | null, at: string, geo: { lat: number | null; lng: number | null; acc: number | null }, p: Record<string, unknown>) {
@@ -70,10 +98,10 @@ async function apply(env: Env, me: Staff, eid: string, type: string, job: string
   if (type === 'off_ask') { const err = await offAsk(env, me, eid, p); if (err) no(err); return; }
 
   if (TIME.includes(type)) {
-    await db.prepare('INSERT INTO time_entries(id, staff_id, job_id, kind, at, lat, lng, acc) VALUES(?,?,?,?,?,?,?,?)')
-      .bind(crypto.randomUUID(), me.id, job, type, at, geo.lat, geo.lng, geo.acc).run();
-    if (type === 'day_start' && !(await db.prepare('SELECT monitoring_ok FROM staff WHERE id = ?').bind(me.id).first<{ monitoring_ok: string | null }>())?.monitoring_ok && bool(p.consent))
-      await db.prepare('UPDATE staff SET monitoring_ok = ? WHERE id = ?').bind(at, me.id).run();
+    await db.prepare('INSERT OR IGNORE INTO time_entries(id, staff_id, job_id, kind, at, lat, lng, acc) VALUES(?,?,?,?,?,?,?,?)')
+      .bind(eid, me.id, job, type, at, geo.lat, geo.lng, geo.acc).run();
+    if (type === 'day_start' && !me.monitoring_ok && bool(p.consent))
+      await db.prepare('UPDATE staff SET monitoring_ok = ? WHERE id = ? AND monitoring_ok IS NULL').bind(at, me.id).run();
     return;
   }
   if (type === 'note') return;
@@ -81,8 +109,7 @@ async function apply(env: Env, me: Staff, eid: string, type: string, job: string
 
   if (type.startsWith('stage_')) {
     const n = int(p.stage, 1, 10, 0) || no('stage');
-    const row = await db.prepare('SELECT status FROM stages WHERE job_id = ? AND stage = ?').bind(j, n).first<{ status: string }>();
-    if (!row) no('stage');
+    if (!(await stagesOf(env, j)).has(n)) no('stage');
     if (type === 'stage_start') {
       await db.batch([
         db.prepare("UPDATE stages SET status = 'active', started_at = COALESCE(started_at, ?) WHERE job_id = ? AND stage = ? AND status IN ('todo','active')").bind(at, j, n),
@@ -177,7 +204,7 @@ async function apply(env: Env, me: Staff, eid: string, type: string, job: string
 
   if (type === 'incident') {
     const kind = ['damage', 'delay', 'access', 'client', 'vehicle', 'other'].includes(String(p.kind)) ? String(p.kind) : 'other';
-    const iid = typeof p.iid === 'string' && UUID_RE.test(p.iid) ? p.iid : crypto.randomUUID();
+    const iid = typeof p.iid === 'string' && UUID_RE.test(p.iid) ? p.iid : eid;
     await db.prepare('INSERT OR IGNORE INTO incidents(id, job_id, kind, severity, text, item_id, box_code, reported_by, reported_at) VALUES(?,?,?,?,?,?,?,?,?)')
       .bind(iid, j, kind, int(p.severity, 1, 3, 2), str(p.text, 1000) || null, str(p.item, 40) || null, str(p.box, 12) || null, me.id, at).run();
     later(env, () => notify.incident(env, j, kind, str(p.text, 300)));
@@ -188,7 +215,7 @@ async function apply(env: Env, me: Staff, eid: string, type: string, job: string
     if (!lead) no('role');
     const method = ['blik', 'card', 'cash', 'transfer'].includes(String(p.method)) ? String(p.method) : no('method');
     const amount = int(p.amount, 1, 10_000_000, 0) || no('amount');
-    const pid = typeof p.pid === 'string' && UUID_RE.test(p.pid) ? p.pid : crypto.randomUUID();
+    const pid = typeof p.pid === 'string' && UUID_RE.test(p.pid) ? p.pid : eid;
     // via = 'app': наличные, принятые в приложении, «висят» на сотруднике, пока менеджер не отметит, что принял их (crm/cash/handover)
     await db.prepare("INSERT OR IGNORE INTO payments(id, job_id, kind, method, amount, status, ref, paid_at, taken_by, via) VALUES(?,?,?,?,?,'paid',?,?,?,'app')")
       .bind(pid, j, p.kind === 'extra' ? 'extra' : 'final', method, amount, str(p.ref, 80) || null, at, me.id).run();

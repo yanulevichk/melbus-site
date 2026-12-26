@@ -10,8 +10,8 @@ import {
 import { hashSecret, secretOk, newPin, dropSessions, isCrew, type Staff, type Role } from './auth';
 import { createJob, clientFor, loadJob, changeTitle, type JobIn } from './jobs';
 import { eventText } from './sync';
-import { planFact, pfFor, loadCosts } from './finance';
-import { sessions, crewWarnings, vanDue, type Warn } from './people';
+import { planFact, factsOf, pfFor, loadCosts } from './finance';
+import { sessions, crewContext, crewWarnings, vanDue, type Warn } from './people';
 import { capacity, rates, setupState } from './settings';
 import { clientStats } from './clients';
 import { notify, toStaff, staffVars } from './notify';
@@ -174,7 +174,7 @@ export async function jobGet(env: Env, me: Staff, id: string) {
   ]);
   const itemName = new Map(j!.items.map((i) => [String(i.id), i]));
   // план / факт: менеджеру — без себестоимости и прибыли (pfFor вырезает поля на сервере)
-  return { ...j!, pf: pfFor(me, planFact(j!, await loadCosts(env))),
+  return { ...j!, pf: pfFor(me, planFact(factsOf(j!), await loadCosts(env))),
     client_stats: await clientStats(env, String(j!.client.id), { job: id }), messages: ms.results,
     events: (ev.results as Row[]).map((e) => {
       let text = eventText(String(e.type), e.payload as string);
@@ -232,26 +232,25 @@ export async function jobPatch(env: Env, me: Staff, id: string, b: Row) {
 export async function jobCrew(env: Env, me: Staff, id: string, b: Row): Promise<Warn[]> {
   const list = Array.isArray(b.crew) ? (b.crew as Row[]).slice(0, 20) : fail(400, 'crew');
   const db = env.DB!;
-  if (!(await db.prepare('SELECT 1 AS x FROM jobs WHERE id = ?').bind(id).first())) fail(404, 'not_found');
-  const [st, vn, was] = await db.batch([
-    db.prepare('SELECT id FROM staff WHERE active = 1'), db.prepare('SELECT id FROM vans'), db.prepare('SELECT staff_id FROM assignments WHERE job_id = ?').bind(id),
-  ]);
-  const staffOk = new Set((st.results as { id: string }[]).map((x) => x.id)), vanOk = new Set((vn.results as { id: string }[]).map((x) => x.id));
+  // всё, что нужно для проверки, предупреждений и сообщений, — одним пакетом чтения
+  const ctx = await crewContext(env, id);
+  if (!ctx.job) fail(404, 'not_found');
   const crew = list.map((c) => ({ staff_id: str(c.staff_id, 40), role: ['lead', 'mover', 'packer', 'driver'].includes(String(c.role)) ? String(c.role) : 'mover', van_id: str(c.van_id, 40) || null }));
-  for (const c of crew) { if (!staffOk.has(c.staff_id)) fail(400, 'staff'); if (c.van_id && !vanOk.has(c.van_id)) fail(400, 'van'); }
+  for (const c of crew) { if (!ctx.staff.get(c.staff_id)?.active) fail(400, 'staff'); if (c.van_id && !ctx.vans.has(c.van_id)) fail(400, 'van'); }
   await db.batch([
     db.prepare('DELETE FROM assignments WHERE job_id = ?').bind(id),
-    ...crew.map((c) => db.prepare('INSERT OR REPLACE INTO assignments(job_id, staff_id, role, van_id) VALUES(?,?,?,?)').bind(id, c.staff_id, c.role, c.van_id)),
+    db.prepare(`INSERT OR REPLACE INTO assignments(job_id, staff_id, role, van_id) SELECT ?1, json_extract(value, '$.staff_id'), json_extract(value, '$.role'), json_extract(value, '$.van_id') FROM json_each(?2)`).bind(id, JSON.stringify(crew)),
     logEvent(env, { job: id, type: 'crew_set', actor: me.id, payload: crew }),
   ]);
-  // Telegram сотрудникам: кого поставили и кого сняли
-  const before = new Set((was.results as { staff_id: string }[]).map((x) => x.staff_id)), now = new Map(crew.map((c) => [c.staff_id, c.role]));
-  later(env, async () => {
-    const v = await staffVars(env, id);
-    for (const [sid, role] of now) if (!before.has(sid)) await toStaff(env, sid, 's_assigned', { ...v, role }, { job: id });
-    for (const sid of before) if (!now.has(sid)) await toStaff(env, sid, 's_removed', v, { job: id });
+  // Telegram сотрудникам: кого поставили и кого сняли (только тем, у кого он привязан)
+  const now = new Map(crew.map((c) => [c.staff_id, c.role]));
+  const added = [...now].filter(([sid]) => !ctx.was.has(sid) && ctx.staff.get(sid)?.tg), removed = [...ctx.was].filter((sid) => !now.has(sid) && ctx.staff.get(sid)?.tg);
+  if (added.length || removed.length) later(env, async () => {
+    const v = { ...ctx.vars, crew: crew.map((c) => ctx.staff.get(c.staff_id)?.name).filter(Boolean).join(', ') };
+    for (const [sid, role] of added) await toStaff(env, sid, 's_assigned', { ...v, role }, { job: id });
+    for (const sid of removed) await toStaff(env, sid, 's_removed', v, { job: id });
   });
-  return crewWarnings(env, id, crew);
+  return crewWarnings(ctx, crew);
 }
 
 export async function jobAddresses(env: Env, id: string, b: Row) {
@@ -430,7 +429,8 @@ export async function labels(env: Env, b: Row) {
   const codes = new Set<string>();
   while (codes.size < n) codes.add(`MB-${rid(5, BOX_ABC)}`);
   const list = [...codes];
-  await env.DB!.batch(list.map((c) => env.DB!.prepare("INSERT OR IGNORE INTO boxes(code, status, printed_at) VALUES(?, 'free', ?)").bind(c, nowIso())));
+  // одной командой на все коды (json_each), сколько бы наклеек ни печатали
+  await env.DB!.prepare("INSERT OR IGNORE INTO boxes(code, status, printed_at) SELECT value, 'free', ?1 FROM json_each(?2)").bind(nowIso(), JSON.stringify(list)).run();
   return list;
 }
 export async function boxes(env: Env, q: Q) {

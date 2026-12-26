@@ -7,7 +7,7 @@
  */
 import type { Env } from '../env';
 import { esc } from '../telegram';
-import { warsawDate, warsawHour, daysBetween, dmy } from './db';
+import { warsawDate, warsawHour, daysBetween, dmy, budgetLeft } from './db';
 import { team, toStaff, toClient, staffVars, origin } from './notify';
 import { todo } from './today';
 import { openDays, vanDue, DUE_NAME } from './people';
@@ -23,18 +23,28 @@ const fresh = async (env: Env, key: string) => !(await env.DB!.prepare('SELECT 1
 const sentKeys = async (env: Env, like: string) =>
   new Set((await all<{ key: string }>(env.DB!.prepare('SELECT key FROM notif_log WHERE key LIKE ? AND (ok = 1 OR n >= 3)').bind(like))).map((r) => r.key));
 
-export async function tick(env: Env, now = new Date()) {
+/** один день — одна уборка на сервер (без обращения к базе) */
+let cleaned = '';
+/**
+ * Один запуск планировщика. Тратит не больше того, что осталось от бюджета запроса (LIMIT обращений к базе): шаг или сообщение,
+ * на которые не хватает, пропускается, st.more = true — их сделает следующий запуск (отправленное помечено ключом и не повторится).
+ */
+export async function tick(env: Env, now = new Date(), st: { more?: boolean; report?: boolean } = {}) {
   const db = env.DB!;
   const out: Record<string, number> = {};
-  const step = async (name: string, fn: () => Promise<number>) => { try { out[name] = await fn(); } catch (e) { console.error('tick', name, e instanceof Error ? e.message : e); out[name] = -1; } };
+  const can = (need: number) => { if (budgetLeft(env) >= need) return true; st.more = true; return false; };
+  const step = async (name: string, need: number, fn: () => Promise<number>) => {
+    if (!can(need)) return;
+    try { out[name] = await fn(); } catch (e) { console.error('tick', name, e instanceof Error ? e.message : e); out[name] = -1; }
+  };
   const today = warsawDate(0, now), tomorrow = warsawDate(1, now), hour = warsawHour(now), iso = now.toISOString();
   const pult = origin(env) ? `\n<a href="${origin(env)}/team/">Открыть Пульт</a>` : '';
 
   // 1. оферты, срок которых вышел
-  await step('offers_expired', async () => (await db.prepare("UPDATE offers SET status = 'expired' WHERE status IN ('sent','viewed') AND valid_until < ?").bind(iso).run()).meta.changes || 0);
+  await step('offers_expired', 1, async () => (await db.prepare("UPDATE offers SET status = 'expired' WHERE status IN ('sent','viewed') AND valid_until < ?").bind(iso).run()).meta.changes || 0);
 
   // 2. утро (после 8:00): кому перезвонить, оферты без ответа, заявки без движения, завтрашние заказы без бригады / задатка
-  if (hour >= 8) await step('morning', async () => {
+  if (hour >= 8) await step('morning', 10, async () => {
     const key = `morning:${today}`;
     if (!(await fresh(env, key))) return 0;
     const t = await todo(env, now);
@@ -60,18 +70,17 @@ export async function tick(env: Env, now = new Date()) {
     for (const j of jobs) {
       const crew = crewAll.filter((c) => c.job_id === j.id && !done.has(`rem:s:${j.id}:${c.staff_id}:${date}`));
       if (crew.length) {
+        if (!can(6)) break;
         const v = await staffVars(env, j.id);
-        for (const c of crew) if (await toStaff(env, c.staff_id, isToday ? 's_remind_today' : 's_remind', v, { key: `rem:s:${j.id}:${c.staff_id}:${date}`, job: j.id })) n++;
+        for (const c of crew) { if (!can(4)) break; if (await toStaff(env, c.staff_id, isToday ? 's_remind_today' : 's_remind', v, { key: `rem:s:${j.id}:${c.staff_id}:${date}`, job: j.id })) n++; }
       }
-      if (j.client_tg_chat && !done.has(`rem:c:${j.id}:${date}`) && (await toClient(env, j.id, isToday ? 'c_remind_today' : 'c_remind', {}, `rem:c:${j.id}:${date}`))) n++;
+      if (j.client_tg_chat && !done.has(`rem:c:${j.id}:${date}`) && can(4) && (await toClient(env, j.id, isToday ? 'c_remind_today' : 'c_remind', {}, `rem:c:${j.id}:${date}`))) n++;
     }
     return n;
   };
-  if (hour >= 18) await step('remind', () => remind(tomorrow, false));
-  if (hour >= 7 && hour < 18) await step('remind_today', () => remind(today, true));
 
   // 4. сводка на завтра группе (после 18:00)
-  if (hour >= 18) await step('summary', async () => {
+  if (hour >= 18) await step('summary', 6, async () => {
     const key = `sum:${tomorrow}`;
     if (!(await fresh(env, key))) return 0;
     const jobs = await all<Row>(db.prepare(`SELECT j.id, j.window, j.status, j.deposit, c.name AS client, a.address AS addr_from, b.address AS addr_to,
@@ -85,25 +94,29 @@ export async function tick(env: Env, now = new Date()) {
     return (await team(env, `<b>🗓 Завтра, ${dmy(tomorrow)} — ${jobs.length} ${plural(jobs.length, 'переезд', 'переезда', 'переездов')}</b>\n${lines.join('\n')}${pult}`, { key })) ? 1 : 0;
   });
 
+  // напоминания — после сводки: их может быть много, и они досылаются следующими запусками
+  if (hour >= 18) await step('remind', 5, () => remind(tomorrow, false));
+  if (hour >= 7 && hour < 18) await step('remind_today', 5, () => remind(today, true));
+
   // 5. день не закрыт (после 22:00) — сотруднику лично
-  if (hour >= 22) await step('day_open', async () => {
+  if (hour >= 22) await step('day_open', 2, async () => {
     let n = 0;
     const open = await all<{ staff_id: string; at: string }>(db.prepare(`SELECT t.staff_id, t.at FROM time_entries t WHERE t.kind = 'day_start' AND t.at >= ? AND t.at <= ?
         AND NOT EXISTS (SELECT 1 FROM time_entries x WHERE x.staff_id = t.staff_id AND x.kind IN ('day_end','day_start') AND x.at > t.at)`).bind(new Date(now.getTime() - 20 * 3.6e6).toISOString(), iso));
-    for (const o of open) if (await toStaff(env, o.staff_id, 's_day_open', {}, { key: `open:${o.staff_id}:${warsawDate(0, new Date(o.at))}` })) n++;
+    for (const o of open) { if (!can(4)) break; if (await toStaff(env, o.staff_id, 's_day_open', {}, { key: `open:${o.staff_id}:${warsawDate(0, new Date(o.at))}` })) n++; }
     return n;
   });
 
   // днём (8–21): сроки буса и склад — группе
   if (hour >= 8 && hour < 21) {
     // 6. техосмотр и OC: за 14 дней (и если срок уже прошёл)
-    await step('vans', async () => {
+    await step('vans', 3, async () => {
       let n = 0;
       const vans = (await all<Row>(db.prepare('SELECT id, name, plate, insp_until, oc_until FROM vans WHERE active = 1'))).map((v) => ({ v, due: vanDue(v, today) })).filter((x) => x.due.length);
       const done = vans.length ? await sentKeys(env, 'van:%') : new Set<string>();
       for (const { v, due } of vans)
         for (const d of due) {
-          if (done.has(`van:${v.id}:${d.kind}:${d.date}`)) continue;
+          if (done.has(`van:${v.id}:${d.kind}:${d.date}`) || !can(3)) continue;
           const left = daysBetween(today, d.date);
           const text = `<b>🚐 ${esc(v.name)} (${esc(v.plate)}): ${DUE_NAME[d.kind]} до ${dmy(d.date)}</b>\n${left < 0 ? `Срок прошёл ${-left} дн. назад` : left === 0 ? 'Срок — сегодня' : `Осталось ${left} дн.`}`;
           if (await team(env, text, { key: `van:${v.id}:${d.kind}:${d.date}` })) n++;
@@ -111,7 +124,7 @@ export async function tick(env: Env, now = new Date()) {
       return n;
     });
     // 7. мало на складе: одно сообщение о позициях, про которые ещё не писали (ключ снимается, когда остаток пополнен)
-    await step('stock', async () => {
+    await step('stock', 5, async () => {
       const all0 = await lowItems(env);
       if (!all0.length) return 0;
       const done = await sentKeys(env, 'stock:%');
@@ -125,7 +138,8 @@ export async function tick(env: Env, now = new Date()) {
     });
   }
   // 8. уборка: журнал сообщений старше 90 дней, отработавшие счётчики и коды (личные данные не храним дольше нужного)
-  await step('cleanup', async () => {
+  if (cleaned !== today) await step('cleanup', 4, async () => {
+    cleaned = today;
     // по настоящим часам (а не по подставному времени проверки): записи журнала датированы временем сервера
     const old = new Date(Date.now() - 90 * 864e5).toISOString(), dayAgo = new Date(Date.now() - 864e5).toISOString();
     const r = await db.batch([
@@ -136,22 +150,28 @@ export async function tick(env: Env, now = new Date()) {
     ]);
     return r.reduce((s, x) => s + (x.meta.changes || 0), 0);
   });
-  out.open_days = (await openDays(env, now).catch(() => [])).length;
+  if (st.report && can(1)) out.open_days = (await openDays(env, now).catch(() => [])).length;
   return out;
 }
 
 let checked = 0;
+/** пора ли этому серверу проверить, не настало ли время планировщика (проверка в памяти — раз в минуту) */
+export const tickWanted = () => Date.now() - checked >= 60_000;
 /** запустить tick, если прошло 10 минут с прошлого (проверка в памяти — раз в минуту, затем «захват» в базе). Никогда не бросает. */
-export function tickIfDue(env: Env): Promise<void> | null {
+export function tickIfDue(env: Env, force = false): Promise<void> | null {
   const t = Date.now();
-  if (!env.DB || t - checked < 60_000) return null;
+  if (!env.DB || (!force && t - checked < 60_000) || budgetLeft(env) < 12) return null;
   checked = t;
   return (async () => {
     try {
       const now = new Date(t);
-      const got = await env.DB!.prepare(`INSERT INTO settings(key, value) VALUES('last_tick', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE settings.value < ?2 RETURNING value`)
+      const got = force || await env.DB!.prepare(`INSERT INTO settings(key, value) VALUES('last_tick', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE settings.value < ?2 RETURNING value`)
         .bind(JSON.stringify(now.toISOString()), JSON.stringify(new Date(t - EVERY_MIN * 60e3).toISOString())).first();
-      if (got) await tick(env, now);
+      if (!got) return;
+      const st = { more: false };
+      await tick(env, now, st);
+      // не всё поместилось в бюджет этого запроса → следующий подходящий запрос продолжит через минуту, а не через десять
+      if (st.more) await env.DB!.prepare("UPDATE settings SET value = ? WHERE key = 'last_tick'").bind(JSON.stringify(new Date(t - (EVERY_MIN - 1) * 60e3).toISOString())).run();
     } catch (e) { console.error('tick', e instanceof Error ? e.message : e); }
   })();
 }
@@ -166,5 +186,5 @@ export async function tickNow(env: Env, b: Row) {
     now = new Date(t);
   }
   await env.DB!.prepare("INSERT INTO settings(key, value) VALUES('last_tick', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(new Date().toISOString())).run();
-  return { now: now.toISOString(), ran: await tick(env, now) };
+  return { now: now.toISOString(), ran: await tick(env, now, { report: true }) };
 }

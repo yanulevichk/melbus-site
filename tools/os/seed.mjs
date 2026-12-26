@@ -15,6 +15,18 @@ async function api(j, method, path, body, h = {}) {
   if (!r.ok || d.ok === false) throw new Error(`${method} ${path} → ${r.status} ${JSON.stringify(d)}`);
   return d;
 }
+/** события уходят пачками по 8; что сервер не успел обработать (в ответе more: true) — досылается следующим запросом, как это делает приложение */
+async function syncAll(j, events) {
+  const res = new Map(); let rest = [...events];
+  for (let i = 0; i < 60 && rest.length; i++) {
+    const r = await api(j, 'POST', '/api/os/app/sync', { events: rest.slice(0, 8) });
+    const got = r.results || [];
+    if (!got.length) break;
+    for (const x of got) res.set(x.id, x);
+    rest = rest.filter((e) => !res.has(e.id));
+  }
+  return events.map((e) => res.get(e.id)).filter(Boolean);
+}
 const day = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(new Date(Date.now() + n * 864e5));
 const owner = jar();
 await api(owner, 'POST', '/api/os/auth/setup', { key: 'test-team-key-123', name: 'Эдгар (владелец)', phone: '500100200', password: 'password123' });
@@ -72,11 +84,11 @@ const rooms = ['kitchen', 'kitchen', 'kitchen', 'kitchen', 'bed', 'bed', 'living
 const what = ['Тарелки', 'Кастрюли', 'Бокалы', 'Специи', 'Постельное', 'Одежда', 'Книги', 'Игры', 'Декор', 'Игрушки', 'Полотенца', 'Обувь'];
 const codes = (await api(owner, 'POST', '/api/os/crm/labels', { count: 40 })).codes;
 rooms.forEach((r, i) => ev.push(E('box_pack', { code: codes[i], room: r, contents: what[i], fragile: i === 2, first_night: i === 4 })));
-await api(crew, 'POST', '/api/os/app/sync', { events: ev });
+await syncAll(crew, ev);
 await photo('before', 3); await photo('parking', 2); await photo('box', 4, codes[0]); await photo('box', 4, codes[2]);
 const items = (await api(crew, 'GET', `/api/os/app/job/${jobs[0]}`)).job.items;
-await api(crew, 'POST', '/api/os/app/sync', { events: [E('item_step', { item: items[0].id, step: 1 }), E('item_step', { item: items[1].id, step: 2 }),
-  E('change_propose', { cid: crypto.randomUUID(), extra: 'junk', qty: 1 })] });
+await syncAll(crew, [E('item_step', { item: items[0].id, step: 1 }), E('item_step', { item: items[1].id, step: 2 }),
+  E('change_propose', { cid: crypto.randomUUID(), extra: 'junk', qty: 1 })]);
 await api(owner, 'POST', `/api/os/crm/jobs/${jobs[0]}/changes`, { title: 'Поднять пианино на 4 этаж без лифта', price: 40000 });
 
 /* ---------- этап 2 ---------- */
@@ -97,14 +109,14 @@ await api(owner, 'PATCH', `/api/os/crm/vans/${v1}`, { insp_until: day(10), oc_un
 await api(owner, 'PATCH', `/api/os/crm/vans/${v2}`, { insp_until: day(200), oc_until: day(60) });
 // бригада: проверка буса с нехваткой, наличные у бригадира, материалы, просьба о выходном (грузчик), согласованный отпуск (упаковщик)
 const N = (type, p, job = jobs[0]) => ({ id: crypto.randomUUID(), type, job, at: new Date().toISOString(), p });
-await api(crew, 'POST', '/api/os/app/sync', { events: [
+await syncAll(crew, [
   N('van_check', { van: v1, odo: 148260, fuel: 2, ok: [0, 1, 2, 3, 5, 6, 7, 8, 10], missing: [4, 9], note: 'Платформу оставили на базе' }, null),
   N('payment', { method: 'cash', amount: 30000, kind: 'extra' }),
   N('materials', { items: [{ code: 'box_std', qty: 12 }, { code: 'tape', qty: 1 }, { code: 'stretch', qty: 1 }] }),
-] });
+]);
 const moverJar = jar();
 await api(moverJar, 'POST', '/api/os/auth/login', { phone: '600111333', secret: '2222' });
-await api(moverJar, 'POST', '/api/os/app/sync', { events: [N('off_ask', { from: day(6), to: day(7), note: 'Сімейні справи' }, null)] });
+await syncAll(moverJar, [N('off_ask', { from: day(6), to: day(7), note: 'Сімейні справи' }, null)]);
 await api(owner, 'POST', `/api/os/crm/staff/${S.packer}/off`, { from: day(12), to: day(18), kind: 'vacation', note: 'Отпуск' });
 // деньги: расход на топливо (общий) и расход заказа; менеджер принял часть наличных
 await api(owner, 'POST', '/api/os/crm/expenses', { cat: 'fuel', amount: 28000, van_id: v1, date: day(0), note: 'Orlen (демо)' });

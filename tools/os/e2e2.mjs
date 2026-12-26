@@ -24,6 +24,18 @@ async function api(j, method, path, body, extraH = {}) {
 }
 const os = (j, method, path, body, h) => api(j, method, `/api/os/${path}`, body, h);
 const uuid = () => crypto.randomUUID();
+/** события уходят пачками по 8; что сервер не успел обработать (в ответе more: true) — досылается следующим запросом, как это делает приложение */
+async function syncEv(j, events) {
+  const res = new Map(); let rest = [...events];
+  for (let i = 0; i < 60 && rest.length; i++) {
+    const r = await api(j, 'POST', '/api/os/app/sync', { events: rest.slice(0, 8) });
+    const got = (r.d || r).results || [];
+    if (!got.length) break;
+    for (const x of got) res.set(x.id, x);
+    rest = rest.filter((e) => !res.has(e.id));
+  }
+  return events.map((e) => res.get(e.id)).filter(Boolean);
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const day = (n, from = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(new Date(from.getTime() + n * 864e5));
 const dmy = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
@@ -56,6 +68,198 @@ await os(owner, 'GET', 'crm/dash'); await sleep(1500);
 r = await os(owner, 'GET', 'crm/settings');
 ok(r.d.ok && r.d.last_tick && Date.now() - Date.parse(r.d.last_tick) < 15 * 60e3, 'ленивый планировщик сам отметил запуск (last_tick) после запросов с входом', r.d.last_tick);
 ok(r.d.settings.rates.staff_cost_hour > 0 && r.d.settings.rates.fuel_km > 0 && r.d.settings.pay.deposit_pct > 0 && r.d.tg_token === true, 'настройки: значения по умолчанию, токен бота задан', r.d.settings?.rates);
+
+/* ═══════════ 14. Бюджет обращений к базе ═══════════
+ * Cloudflare (бесплатный тариф) даёт 50 обращений к базе на запрос. Сервер в проверке (OS_TEST=1) отдаёт счётчик в заголовке x-db-q
+ * (каждая команда пакета считается отдельно; отложенные сообщения Telegram входят). Строим «большую» базу — 20 сотрудников,
+ * 30 завершённых заказов, 200+ оплат, заказ на 60 коробок / 30 вещей / 40 фото / 10 доп. работ / 8 оплат, очередь напоминаний —
+ * и проверяем, что ни один запрос не тратит больше 45. Отдельно: только этот раздел — ONLY=budget node tools/os/e2e2.mjs
+ */
+async function budget() {
+  console.log('14. Бюджет обращений к базе (не больше 45 на запрос)');
+  const MAX = 45, T = new Map();
+  const note = (name, res) => { const v = (res.h || res.headers).get('x-db-q'); const n = v === null ? NaN : Number(v); T.set(name, Math.max(T.get(name) ?? 0, Number.isNaN(n) ? 999 : n)); return res; };
+  const G = async (j, name, path) => note(name, await os(j, 'GET', path));
+  const F = async (j, name, path, h = {}) => note(name, await fetch(B + path, { headers: { ...(j ? { cookie: j.h() } : {}), ...h } }));
+  const p2 = (i) => String(i).padStart(2, '0'), R6 = R.slice(0, 6);
+  const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const code = () => `MB-${Array.from({ length: 5 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('')}`;
+  const E = (type, p = {}, job = null, at = new Date().toISOString()) => ({ id: uuid(), type, job, at, p });
+  /** отправить события пачками по 8; необработанное (ответ с more) уходит следующим запросом — как это делает приложение */
+  const syncAll = async (j, name, events, chunk = 8) => {
+    let rest = [...events], bad = [];
+    for (let i = 0; i < 80 && rest.length; i++) {
+      const part = rest.slice(0, chunk);
+      const r = note(name, await os(j, 'POST', 'app/sync', { events: part }));
+      const got = new Map((r.d.results || []).map((x) => [x.id, x]));
+      if (!got.size) { bad.push(r.d); break; }
+      bad.push(...[...got.values()].filter((x) => !x.ok && !x.dup));
+      rest = rest.filter((e) => !got.has(e.id));
+    }
+    return { left: rest.length, bad };
+  };
+
+  // --- Telegram подключён, группа выбрана (в отдельном запуске этого ещё нет)
+  const GR = Number(`-200${R}`);
+  await os(owner, 'POST', 'crm/tg/connect', {});
+  await update({ update_id: 5, my_chat_member: { chat: { id: GR, type: 'supergroup', title: `Бюджет ${R}` }, new_chat_member: { status: 'member' } } });
+  for (let i = 0; i < 30 && !(await os(owner, 'GET', 'crm/tg')).d.groups?.some((g) => g.id === String(GR)); i++) await sleep(100);
+  await os(owner, 'POST', 'crm/tg/group', { chat_id: String(GR) });
+  note('PATCH crm/settings (6 ключей)', await os(owner, 'PATCH', 'crm/settings', { company: { name: 'MELBUS', phone: '500 000 001' }, pay: { blik_phone: '500000002' }, review_url: 'https://g.page/r/test/review',
+    rates: { staff_cost_hour: 4000 }, capacity: { jobs_per_day: 3 }, stock_norms: { paper: { box: 0.2 } } }));
+
+  // --- 20 сотрудников (бригадир и трое грузчиков — с Telegram), 2 буса
+  const staff = [];
+  for (let i = 0; i < 20; i++) staff.push((await os(owner, 'POST', 'crm/staff', { name: `Бюджет ${i} ${R6}`, phone: `7${p2(i)}${R6}`, role: i ? 'mover' : 'lead', secret: '1234', lang: ['ru', 'uk', 'pl', 'en'][i % 4] })).d.id);
+  const bl = jar();
+  note('POST auth/login', await os(bl, 'POST', 'auth/login', { phone: `700${R6}`, secret: '1234' }));
+  for (let i = 0; i < 4; i++) {
+    const j = i ? jar() : bl;
+    if (i) await os(j, 'POST', 'auth/login', { phone: `7${p2(i)}${R6}`, secret: '1234' });
+    const u = note('POST app/tg/link', await os(j, 'POST', 'app/tg/link', {}));
+    await priv(Number(`9${i}${R}`), `/start ${/start=(s_\w+)/.exec(u.d.url || '')?.[1]}`);
+  }
+  for (let i = 0; i < 40 && (await os(owner, 'GET', 'crm/tg')).d.staff_linked < 4; i++) await sleep(100);
+  const crew4 = [0, 1, 2, 3].map((i) => ({ staff_id: staff[i], role: i ? 'mover' : 'lead' }));
+  const v1 = (await os(owner, 'POST', 'crm/vans', { name: `Б1 ${R6}`, plate: `WB ${R6}` })).d.id;
+  const withVan = (c) => c.map((x) => ({ ...x, van_id: v1 }));
+  const small = { level: 2, from: { place: 'Warszawa, Mokotów', floor: 2, lift: true }, to: { place: 'Warszawa, Bemowo', floor: 1, lift: false }, list: [{ id: 'sofa', n: 1 }, { id: 'bed', n: 1 }], boxes: 5 };
+
+  // --- 30 завершённых заказов за сегодня: бригада, шаги, коробки, 7 оплат на заказ (210 оплат)
+  const done = [];
+  for (let i = 0; i < 30; i++) {
+    const id = (await os(owner, 'POST', 'crm/jobs', { client: { name: `Клиент ${i} ${R6}`, phone: `4${p2(i)}${R6}`, lang: 'pl' }, level: 2, date: today, window: `${8 + (i % 8)}:00–${9 + (i % 8)}:00`, price: 90000 + i * 1000, deposit: 20000, move: small })).d.id;
+    done.push(id);
+    await os(owner, 'PUT', `crm/jobs/${id}/crew`, { crew: withVan([crew4[0], { staff_id: staff[4 + (i % 16)], role: 'mover' }]) });
+    for (const [kind, method, amount] of [['deposit', 'blik', 20000], ['final', 'card', 30000], ['final', 'transfer', 10000], ['extra', 'blik', 5000], ['final', 'card', 5000], ['extra', 'card', 2000]])
+      await os(owner, 'POST', `crm/jobs/${id}/payments`, { kind, method, amount });
+    const t0 = Date.now() - 5 * 3.6e6;
+    await syncAll(bl, 'POST app/sync (до 8 событий)', [E('stage_start', { stage: 1 }, id, new Date(t0).toISOString()), E('stage_done', { stage: 1 }, id, new Date(t0 + 6e5).toISOString()),
+      E('box_pack', { code: code(), room: 'kitchen' }, id), E('box_pack', { code: code(), room: 'bed' }, id), E('payment', { method: 'cash', amount: 18000 }, id),
+      E('handover', { name: 'K', rating: 4 + (i % 2) }, id, new Date(t0 + 4 * 3.6e6).toISOString())]);
+  }
+  let r = await os(owner, 'GET', `crm/jobs?from=${today}&to=${today}&status=done`);
+  ok(done.every((id) => r.d.jobs.some((j) => j.id === id)), 'большая база: 30 завершённых заказов с оплатами', r.d.jobs?.length);
+
+  // --- большой заказ: 30 вещей, 60 коробок, 40 фото, 10 доп. работ, 8 оплат; клиент и бригада с Telegram
+  const bigMove = { level: 3, from: { place: 'Warszawa, Wola', floor: 4, lift: false }, to: { place: 'Piaseczno', floor: 0, lift: false, house: 2 },
+    list: Array.from({ length: 30 }, (_, i) => ({ id: ['bed', 'ward', 'sofa', 'fridge', 'tv', 'washer'][i % 6], n: 1 })), boxes: 60, extras: { tvOn: 1, holes: 2 }, unpack: true };
+  r = note('POST crm/jobs (30 вещей)', await os(owner, 'POST', 'crm/jobs', { client: { name: `Большой ${R6}`, phone: `499${R6}`, lang: 'uk' }, level: 3, date: today, window: '7:00–8:00', price: 890000, deposit: 180000, move: bigMove }));
+  const L = r.d.id;
+  r = note('PUT crm/jobs/<id>/crew (4 человека с Telegram)', await os(owner, 'PUT', `crm/jobs/${L}/crew`, { crew: withVan(crew4) }));
+  const big = (await os(owner, 'GET', `crm/jobs/${L}`)).d.job, tokL = big.track_token;
+  ok(big.items.length === 30 && big.crew.length === 4, 'большой заказ создан: 30 вещей, бригада из 4', { i: big.items?.length });
+  await os(null, 'POST', `t/${tokL}/tg`, {}).then((x) => priv(Number(`98${R}`), `/start ${/start=(c_\w+)/.exec(x.d.url || '')?.[1]}`));
+  for (let i = 0; i < 40 && !(await os(null, 'GET', `t/${tokL}`)).d.job.tg; i++) await sleep(100);
+  note('POST crm/jobs/<id>/payments (задаток → «подтверждён» клиенту)', await os(owner, 'POST', `crm/jobs/${L}/payments`, { kind: 'deposit', method: 'blik', amount: 180000 }));
+  for (let i = 0; i < 7; i++) await os(owner, 'POST', `crm/jobs/${L}/payments`, { kind: i < 5 ? 'final' : 'extra', method: ['card', 'blik', 'transfer'][i % 3], amount: 10000 });
+  const chg = [];
+  for (let i = 0; i < 10; i++) chg.push(note('POST crm/jobs/<id>/changes', await os(owner, 'POST', `crm/jobs/${L}/changes`, { title: `Доп. работа ${i}`, price: 5000, phone_ok: i < 9 })).d.id);
+  const boxes = Array.from({ length: 60 }, code), rooms = ['kitchen', 'bed', 'living', 'kids', 'bath', 'office', 'hall', 'other'];
+  // обычная пачка из 8 событий начала дня: отметка времени, проверка буса, шаги (группе и клиенту уходят сообщения), первые коробки
+  let s8 = await syncAll(bl, 'POST app/sync (до 8 событий)', [E('day_start', { consent: true }), E('van_check', { van: v1, odo: 150000, fuel: 3, ok: [0, 1, 2], missing: [4] }), E('stage_start', { stage: 1 }, L), E('stage_done', { stage: 1 }, L),
+    E('stage_start', { stage: 2 }, L), E('stage_done', { stage: 2 }, L), E('box_pack', { code: boxes[0], room: rooms[0], contents: 'Посуда' }, L), E('change_propose', { cid: uuid(), title: 'Снять люстру', price: 8000 }, L)]);
+  ok(!s8.left && !s8.bad.length, 'пачка из 8 событий принята целиком', s8);
+  // всё остальное бригада копила без сети: 59 коробок, погрузка, этапы вещей — одной очередью, сервер берёт сколько помещается
+  const queue = [...boxes.slice(1).map((c, i) => E('box_pack', { code: c, room: rooms[i % 8], contents: `Коробка ${i}`, fragile: i % 7 === 0 }, L)), ...boxes.slice(0, 20).map((c) => E('box_load', { code: c, van: v1 }, L)),
+    ...big.items.slice(0, 10).map((it) => E('item_step', { item: it.id, step: 2 }, L)), E('incident', { kind: 'delay', severity: 1, text: 'Пробка на Пулавской' }, L), E('materials', { items: [{ code: 'box_std', qty: 60 }, { code: 'tape', qty: 3 }] }, L)];
+  r = note('POST app/sync (очередь из 91 события одним запросом)', await os(bl, 'POST', 'app/sync', { events: queue }));
+  const first = r.d.results?.length || 0;
+  ok(r.d.more === true && first > 0 && first < queue.length, 'длинная очередь: сервер обработал, сколько помещается, и сказал more', { first, more: r.d.more });
+  s8 = await syncAll(bl, 'POST app/sync (до 8 событий)', queue);
+  ok(!s8.left && !s8.bad.length, 'очередь дослана пачками по 8 — всё принято, повторы не мешают', s8);
+  r = note('POST app/sync (повтор уже принятых 8 событий)', await os(bl, 'POST', 'app/sync', { events: queue.slice(0, 8) }));
+  ok(r.d.results?.length === 8 && r.d.results.every((x) => x.dup), 'повтор принятых событий — дёшево и без дублей', r.d.results);
+  const photos = Array.from({ length: 40 }, uuid);
+  for (const [i, id] of photos.entries()) note('PUT app/photo/<uuid>', await os(bl, 'PUT', `app/photo/${id}?job=${L}&stage=4&kind=${i % 2 ? 'box' : 'before'}${i % 2 ? `&box=${boxes[i]}` : ''}`, webp, { 'content-type': 'image/webp' }));
+  await os(null, 'POST', `t/${tokL}/note`, { from: 'Домофон 7' });
+  note('POST t/<token>/message', await os(null, 'POST', `t/${tokL}/message`, { text: 'Когда приедете?' }));
+  const cph = uuid();
+  note('PUT t/<token>/photo/<uuid>', await os(null, 'PUT', `t/${tokL}/photo/${cph}`, webp, { 'content-type': 'image/webp' }));
+  note('POST t/<token>/claim', await os(null, 'POST', `t/${tokL}/claim`, { text: 'Поцарапали дверь в подъезде', photos: [cph] }));
+  r = await os(owner, 'GET', `crm/jobs/${L}`);
+  ok(r.d.job.boxes.length === 60 && r.d.job.photos.length === 41 && r.d.job.changes.filter((c) => !c.included).length === 11 && r.d.job.payments.length === 8, 'большой заказ: 60 коробок, 41 фото, 11 доп. работ, 8 оплат', { b: r.d.job.boxes?.length, p: r.d.job.photos?.length, c: r.d.job.changes?.length, pay: r.d.job.payments?.length });
+
+  // --- прочие данные: заявки с напоминанием, оферта на 30 вещей, расходы, склад, выходные
+  for (let i = 0; i < 6; i++) await os(owner, 'POST', 'crm/leads', { name: `Лид ${i} ${R6}`, phone: `48${i}${R6}`, next_at: today, next_note: 'перезвонить' });
+  r = note('POST /api/quote (заявка с сайта, 30 вещей)', await api(null, 'POST', '/api/quote', { lang: 'pl', name: `Site ${R6}`, phone: `489${R6}`, date: day(3), move: bigMove, t: Date.now() - 60000 }));
+  const q1 = r.d.id;
+  r = note('POST /api/offer/create', await api(owner, 'POST', '/api/offer/create', { quoteId: q1, lang: 'pl', name: `Site ${R6}`, phone: `489${R6}`, date: day(3), window: '8:00–9:00', move: bigMove }));
+  const ou = new URL(r.d.url), oid = ou.searchParams.get('id'), osig = ou.searchParams.get('s');
+  note('GET /api/offer/get', await api(null, 'GET', `/api/offer/get?id=${oid}&s=${osig}`));
+  r = note('POST /api/offer/accept (заказ на 30 вещей)', await api(null, 'POST', '/api/offer/accept', { id: oid, s: osig, agree: true }));
+  ok(r.d.ok && r.d.track, 'оферта на 30 вещей принята → заказ', r.d);
+  for (let i = 0; i < 10; i++) await os(owner, 'POST', 'crm/expenses', { cat: ['fuel', 'ads', 'repair', 'other'][i % 4], amount: 5000 + i * 100, date: today, ...(i % 3 ? {} : { job_id: done[i] }) });
+  const st = Object.fromEntries((await os(owner, 'GET', 'crm/stock')).d.items.filter((x) => x.code).map((x) => [x.code, x.id]));
+  const consum = ['box_std', 'box_book', 'box_ward', 'tape', 'stretch', 'bubble', 'paper', 'cover_mattress', 'cover_sofa', 'labels', 'shoe_covers', 'gloves'];
+  for (const c of consum) r = note('POST crm/stock/<id>/move', await os(owner, 'POST', `crm/stock/${st[c]}/move`, { delta: 500, reason: 'in' }));
+  note('PATCH crm/stock/<id>', await os(owner, 'PATCH', `crm/stock/${st.gloves}`, { min_qty: 5, price: 700 }));
+  for (let i = 4; i < 8; i++) await os(owner, 'POST', `crm/staff/${staff[i]}/off`, { from: day(i), to: day(i + 1), kind: 'vacation' });
+  note('POST crm/jobs/<id>/materials (12 позиций)', await os(owner, 'POST', `crm/jobs/${L}/materials`, { items: consum.map((c, i) => ({ item_id: st[c], qty: i + 1 })) }));
+  note('POST crm/labels (500 наклеек)', await os(owner, 'POST', 'crm/labels', { count: 500 }));
+  note('PATCH crm/jobs/<id> (перенос — сообщения бригаде)', await os(owner, 'PATCH', `crm/jobs/${L}`, { window: '7:30–8:00' }));
+  const lead0 = (await os(owner, 'GET', 'crm/leads?due=1')).d.leads[0].id, clientId = big.client.id;
+
+  // --- все чтения Пульта, приложения и кабинета на этой базе (сначала запускаем планировщик — чтобы «ленивый» не попал в замеры)
+  await os(owner, 'POST', 'crm/tick', {});
+  for (const [name, path] of [['GET me', 'me'], ['GET meta', 'meta'], ['GET public', 'public'], ['GET crm/dash', 'crm/dash'], ['GET crm/leads', 'crm/leads'], ['GET crm/leads?due=1', 'crm/leads?due=1'], ['GET crm/leads/<id>', `crm/leads/${lead0}`],
+    ['GET crm/offers', 'crm/offers'], ['GET crm/jobs', 'crm/jobs'], ['GET crm/jobs/<id> (большой)', `crm/jobs/${L}`], ['GET crm/jobs/<id>/materials', `crm/jobs/${L}/materials`], ['GET crm/staff', 'crm/staff'], ['GET crm/vans', 'crm/vans'],
+    ['GET crm/boxes', 'crm/boxes'], ['GET crm/boxes?job=', `crm/boxes?job=${L}`], ['GET crm/schedule', `crm/schedule?from=${day(-3)}&to=${day(3)}`], ['GET crm/reports (30 заказов)', 'crm/reports'], ['GET crm/reports/norms', 'crm/reports/norms'],
+    ['GET crm/settings', 'crm/settings'], ['GET crm/tg', 'crm/tg'], ['GET crm/stock', 'crm/stock'], ['GET crm/stock/moves', 'crm/stock/moves'], ['GET crm/finance (210+ оплат)', 'crm/finance'], ['GET crm/expenses', 'crm/expenses'],
+    ['GET crm/payroll (20 сотрудников)', 'crm/payroll'], ['GET crm/msg', `crm/msg?job=${L}&tpl=confirm`], ['GET crm/clients', 'crm/clients'], ['GET crm/clients/<id>', `crm/clients/${clientId}`], ['GET crm/msgs', 'crm/msgs?open=1'],
+    ['GET crm/incidents', 'crm/incidents'], ['GET crm/off', 'crm/off'], ['GET crm/staff/<id>/off', `crm/staff/${staff[4]}/off`]]) await G(owner, name, path);
+  for (const f of ['payments', 'payroll', 'jobs', 'leads', 'expenses']) await F(owner, `GET crm/export/${f}.csv`, `/api/os/crm/export/${f}.csv`);
+  for (const [name, path] of [['GET me', 'me'], ['GET app/jobs', 'app/jobs'], ['GET app/job/<id> (большой)', `app/job/${L}?lang=pl`], ['GET app/hours', 'app/hours'], ['GET app/cash', 'app/cash'], ['GET app/off', 'app/off'], ['GET app/kit', 'app/kit']]) await G(bl, name, path);
+  await G(null, 'GET t/<token> (большой)', `t/${tokL}?lang=uk`);
+  await G(null, 'GET b/<code>', `b/${boxes[1]}?k=${tokL}`);
+  await F(null, 'GET media/<uuid>', `/api/os/media/${photos[1]}?k=${tokL}`);
+  await F(bl, 'GET media/<uuid>', `/api/os/media/${photos[0]}`);
+  note('POST t/<token>/box/<code>/unpack', await os(null, 'POST', `t/${tokL}/box/${boxes[0]}/unpack`, {}));
+  // приёмка большого заказа → протокол
+  s8 = await syncAll(bl, 'POST app/sync (до 8 событий)', [E('change_done', { cid: chg[0] }, L), E('payment', { method: 'cash', amount: 40000 }, L), E('handover', { name: 'Клієнт', rating: 5, note: 'Все добре' }, L), E('day_end', {})]);
+  await G(null, 'GET t/<token>/protocol (большой)', `t/${tokL}/protocol?lang=uk`);
+  await G(owner, 'GET crm/jobs/<id>/protocol', `crm/jobs/${L}/protocol`);
+  await G(null, 'GET t/<token> (большой)', `t/${tokL}?lang=uk`);
+  await G(owner, 'GET crm/reports (30 заказов)', 'crm/reports');
+  note('POST crm/cash/handover', await os(owner, 'POST', 'crm/cash/handover', { staff_id: staff[0], amount: 10000 }));
+  note('POST t/<token>/rate', await os(null, 'POST', `t/${tokL}/rate`, { rating: 5 }));
+
+  // --- планировщик: на «лёгком» запросе и с очередью из 24 напоминаний (6 заказов × 4 человека с Telegram) + сводка
+  await F(bl, 'GET me + планировщик на том же запросе', '/api/os/me', { 'x-test-tick': '1' });
+  await F(owner, 'GET crm/dash + планировщик на том же запросе', '/api/os/crm/dash', { 'x-test-tick': '1' });
+  const D = day(3000 + Math.floor(Math.random() * 3000)), D1 = day(1, new Date(`${D}T12:00:00Z`));
+  for (let i = 0; i < 6; i++) {
+    const id = (await os(owner, 'POST', 'crm/jobs', { client: { name: `Завтра ${i} ${R6}`, phone: `47${i}${R6}`, lang: 'pl' }, level: 2, date: D1, window: `${8 + i}:00–${9 + i}:00`, price: 80000, move: small })).d.id;
+    await os(owner, 'PUT', `crm/jobs/${id}/crew`, { crew: crew4 });
+  }
+  let sentN = 0, runs = 0, summary = 0;
+  for (; runs < 12; runs++) {
+    r = note('POST crm/tick (очередь: 24 напоминания и сводка)', await os(owner, 'POST', 'crm/tick', { now: `${D}T18:30:00Z` }));
+    sentN += Math.max(0, r.d.ran?.remind || 0); summary += Math.max(0, r.d.ran?.summary || 0);
+    if (runs && !r.d.ran?.remind && summary) break;
+  }
+  ok(sentN === 24 && summary === 1, `планировщик разослал все 24 напоминания и сводку за ${runs + 1} запуск(а), ни одного дважды`, { sentN, summary, runs });
+
+  // --- «забыть клиента» с тремя заказами
+  const fc = { name: `Забыть ${R6}`, phone: `46${R}`.slice(0, 9), lang: 'ru' };
+  for (let i = 0; i < 3; i++) await os(owner, 'POST', 'crm/jobs', { client: fc, level: 2, date: day(20 + i), price: 50000, from: { address: 'ul. Długa 1 m. 2', floor: 1 }, move: small });
+  const fid = (await os(owner, 'GET', `crm/clients?q=${fc.phone}`)).d.clients[0];
+  ok(fid?.jobs === 3, 'клиент с тремя заказами', fid);
+  note('POST crm/clients/<id>/forget (3 заказа)', await os(owner, 'POST', `crm/clients/${fid.id}/forget`, {}));
+
+  // --- итог: таблица и проверка каждого запроса
+  const rows = [...T].sort((a, b) => b[1] - a[1]);
+  console.log('\n  Обращений к базе на запрос (максимум из измеренных):');
+  for (const [name, n] of rows) console.log(`  ${String(n === 999 ? '—' : n).padStart(4)}  ${name}`);
+  ok(rows.every(([, n]) => n !== 999), 'заголовок x-db-q есть у всех ответов (сервер запущен с OS_TEST=1)', rows.filter(([, n]) => n === 999).map(([x]) => x));
+  for (const [name, n] of rows) ok(n <= MAX, `≤ ${MAX}: ${name} — ${n}`, n);
+}
+
+if (process.env.ONLY === 'budget') {
+  await budget();
+  console.log(fails ? `\nОШИБОК: ${fails} из ${total}` : `\nВСЁ ОК (${total})`);
+  process.exit(fails ? 1 : 0);
+}
 
 console.log('1. Сотрудники, роли, настройки фирмы');
 r = await os(owner, 'POST', 'crm/staff', { name: 'Ольга Менеджер', phone: ph(6, 1), role: 'manager', secret: 'password123' });
@@ -234,9 +438,9 @@ const ev1 = [
   E('materials', { items: [{ code: 'tape', qty: 2 }, { kind: 'box', qty: 3 }] }),
   E('materials', { items: [{ code: 'no_such', qty: 1 }] }),
 ];
-r = await os(lead, 'POST', 'app/sync', { events: ev1 });
-const errs = (r.d.results || []).filter((x) => !x.ok).map((x) => x.error).join(',');
-ok(r.d.results?.length === ev1.length && errs === 'van,dates,item', 'события приняты; ошибки только у плохих (бус, даты, материал)', r.d.results?.filter((x) => !x.ok));
+const res1 = await syncEv(lead, ev1);
+const errs = res1.filter((x) => !x.ok).map((x) => x.error).join(',');
+ok(res1.length === ev1.length && errs === 'van,dates,item', 'события приняты; ошибки только у плохих (бус, даты, материал)', res1.filter((x) => !x.ok));
 ok((await waitSent(GROUP, 'не хватает снаряжения')).some((m) => m.body.text.includes('Тележка') && m.body.text.includes('Аптечка')), 'нехватка снаряжения — в группу с названиями', '');
 r = await os(owner, 'GET', 'crm/vans');
 ok(r.d.vans.find((v) => v.id === van)?.odometer === 123456, 'одометр буса обновлён из проверки', r.d.vans.find((v) => v.id === van));
@@ -611,6 +815,8 @@ ok(r.d.job.photos.length === 0 && r.d.job.total === 150000 && r.d.job.paid === 8
 ok(r.d.job.from.address === '' && r.d.job.from.access_notes === null && r.d.job.to.address === 'Warszawa, Bemowo', 'улица, дом и код домофона стёрты; район из подсказок остался', r.d.job.from);
 r = await os(owner, 'PATCH', `crm/clients/${clientA}`, { name: 'Назад' });
 ok(r.s === 404, 'забытого клиента править нельзя', r);
+
+await budget();
 
 console.log(fails ? `\nОШИБОК: ${fails} из ${total}` : `\nВСЁ ОК (${total})`);
 process.exit(fails ? 1 : 0);
