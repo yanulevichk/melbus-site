@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Закупки MELBUS</title>
+<meta name="claude:search" content="Справочник закупок для фирмы переездов MELBUS: форма бригады, фирменный скотч, белые коробки, наклейки с QR, снаряжение в бус и магнитные таблички на Fiat Ducato. На странице эскизы с размерами логотипа, таблицы поставщиков в Польше с ценами и бюджет первого заказа. Светлая страница с графитовыми и бирюзовыми акцентами, каталог и смета.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Справочник для владельца: одна колонка чтения, эскизы крупно, цифры в таблицах. */
+:root {
+  --bg: #F4F6F8; --surface: #FFFFFF; --ink: #10161D; --muted: #5A6672; --line: #DCE1E7;
+  --accent: #077E79; --tape: #14DCD5; --warn: #9A5B00; --warn-bg: #FFF4DF;
+  --display: 'Unbounded', 'Arial Black', Arial, sans-serif; --body: 'Onest', 'Segoe UI', Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #10161D; --surface: #161E27; --ink: #E7EBEF; --muted: #8F9AA7; --line: #26303B; --accent: #14DCD5; --warn: #F2C078; --warn-bg: #2A2112; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #10161D; --surface: #161E27; --ink: #E7EBEF; --muted: #8F9AA7; --line: #26303B; --accent: #14DCD5; --warn: #F2C078; --warn-bg: #2A2112; color-scheme: dark; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.55 var(--body); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+header.top { background: #10161D; color: #E7EBEF; padding: 44px 0 36px; border-bottom: 4px solid var(--tape); }
+header.top .eyebrow { color: #8F9AA7; font-size: 14px; }
+h1 { font: 500 clamp(28px, 5vw, 44px)/1.12 var(--display); margin: 8px 0 14px; letter-spacing: -.01em; text-wrap: balance; }
+header.top p { max-width: 62ch; color: #C3CBD4; margin: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 28px; }
+.tile { background: #161E27; border: 1px solid #26303B; border-radius: 8px; padding: 16px 18px; }
+.tile b { display: block; font: 500 22px/1.2 var(--display); color: #fff; font-variant-numeric: tabular-nums; }
+.tile span { color: #8F9AA7; font-size: 14px; }
+nav.toc { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+nav.toc .wrap { display: flex; gap: 6px; overflow-x: auto; padding-top: 10px; padding-bottom: 10px; scrollbar-width: none; }
+nav.toc a { flex: none; color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 500; padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); }
+nav.toc a:hover, nav.toc a:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+section { padding: 44px 0 8px; }
+h2 { font: 500 clamp(22px, 3.4vw, 30px)/1.2 var(--display); margin: 0 0 6px; text-wrap: balance; }
+h2 + .lead { color: var(--muted); margin: 0 0 22px; max-width: 68ch; }
+h3 { font: 600 18px/1.3 var(--body); margin: 30px 0 10px; }
+p { max-width: 70ch; }
+a { color: var(--accent); text-underline-offset: 3px; }
+figure { margin: 0 0 18px; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #F4F6F8; }
+figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
+.scroller { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
+.scroller figure { flex: none; width: min(86%, 760px); scroll-snap-align: start; margin: 0; min-width: 0; }
+.scroll-nav { display: flex; gap: 8px; align-items: center; margin: 10px 0 22px; color: var(--muted); font-size: 14px; }
+button.nav { font: 500 14px var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 3px; padding: 8px 14px; cursor: pointer; }
+button.nav:hover, button.nav:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); margin: 0 0 18px; }
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 15px; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; font-size: 13px; color: var(--muted); background: color-mix(in srgb, var(--surface) 60%, var(--bg)); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.sum td { font-weight: 600; background: color-mix(in srgb, var(--tape) 10%, var(--surface)); }
+.pick { display: inline-block; font-size: 12px; font-weight: 600; color: #10161D; background: var(--tape); border-radius: 3px; padding: 1px 7px; margin-left: 6px; white-space: nowrap; }
+.note { border-left: 4px solid var(--tape); background: var(--surface); padding: 14px 18px; border-radius: 0 8px 8px 0; margin: 0 0 18px; max-width: 76ch; }
+.note.warn { border-left-color: #E0A030; background: var(--warn-bg); }
+.note.warn strong { color: var(--warn); }
+ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 10px; }
+ol.steps li { counter-increment: s; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px 14px 58px; position: relative; }
+ol.steps li::before { content: counter(s); position: absolute; left: 16px; top: 14px; width: 28px; height: 28px; border-radius: 50%; background: #10161D; color: var(--tape); font: 500 13px/28px var(--display); text-align: center; }
+ol.steps b { display: block; }
+ol.steps span { color: var(--muted); font-size: 15px; }
+ul.plain { padding-left: 20px; max-width: 72ch; }
+ul.plain li { margin: 6px 0; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; }
+.card h4 { font: 600 16px/1.3 var(--body); margin: 0 0 8px; }
+.card ul { margin: 0; padding-left: 18px; }
+.card li { margin: 5px 0; font-size: 15px; }
+code { font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; background: color-mix(in srgb, var(--line) 50%, transparent); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+footer { color: var(--muted); font-size: 14px; padding: 36px 0 56px; }
+footer p { margin: 6px 0; }
+@media (max-width: 520px) { th, td { padding: 9px 10px; } .scroller figure { width: 92%; } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+section { scroll-margin-top: 60px; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="eyebrow">MELBUS · закупки к запуску переездов · собрано 26 декабря 2026</div>
+    <h1>Что купить, где заказать и сколько это стоит</h1>
+    <p>Форма бригады, фирменный скотч, коробки, наклейки, снаряжение в бус и магнитные таблички. Сначала самый дешёвый способ запуститься, ниже полный вариант на вырост. Все цены без VAT (netto): фирма возвращает VAT, поэтому это настоящая стоимость.</p>
+    <div class="tiles">
+      <div class="tile"><b>≈&nbsp;4&nbsp;400–4&nbsp;900&nbsp;zł</b><span>дешёвый старт: всё на первую бригаду</span></div>
+      <div class="tile"><b>≈&nbsp;680–1&nbsp;250&nbsp;zł</b><span>форма на 4 человек с логотипом</span></div>
+      <div class="tile"><b>≈&nbsp;1&nbsp;850&nbsp;zł</b><span>коробки, скотч и расходники на первые переезды</span></div>
+      <div class="tile"><b>≈&nbsp;1&nbsp;600&nbsp;zł</b><span>снаряжение одной бригады</span></div>
+      <div class="tile"><b>≈&nbsp;230&nbsp;zł</b><span>магниты на один бус</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Разделы">
+  <div class="wrap">
+    <a href="#deshevo">Дешёвый старт</a><a href="#start">С чего начать</a><a href="#forma">Форма</a><a href="#skotch">Скотч</a><a href="#korobki">Коробки</a><a href="#nakleyki">Наклейки</a><a href="#snaryazhenie">Снаряжение в бус</a><a href="#magnity">Магниты на бус</a><a href="#zapusk">Что ещё нужно к запуску</a><a href="#fayly">Файлы в печать</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section id="deshevo">
+  <h2>Дешёвый старт: около 4&nbsp;400–4&nbsp;900&nbsp;zł вместо 32&nbsp;000</h2>
+  <p class="lead">Недорого, но не абы что: вещи нормальных марок, одного графитового оттенка, с настоящим логотипом. Всё на первую бригаду из четырёх человек. Цены со значком «проверено» я сверил на сайтах магазинов 26 декабря 2026 года.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Что</th><th>Дешёвый старт</th><th class="num">Сумма</th><th class="num">Полный вариант ниже</th></tr></thead>
+    <tbody>
+      <tr><td>Форма</td><td>4 человека: футболки и кофта с логотипом на груди и спине, перчатки. С жилетом и штанами — 1&nbsp;250&nbsp;zł</td><td class="num">≈&nbsp;680–1&nbsp;250&nbsp;zł</td><td class="num">17&nbsp;900&nbsp;zł</td></tr>
+      <tr><td>Упаковка</td><td>160 белых коробок, 36 рулонов фирменного скотча, штамп с логотипом, наклейки QR, расходники на 5–8 переездов</td><td class="num">≈&nbsp;1&nbsp;850&nbsp;zł</td><td class="num">9&nbsp;700&nbsp;zł</td></tr>
+      <tr><td>Снаряжение</td><td>Упоры, ремни, маты, 12 одеял, две тележки, подкатные платформы, защита пола. Инструмент и аптечка свои</td><td class="num">≈&nbsp;1&nbsp;600&nbsp;zł</td><td class="num">4&nbsp;100&nbsp;zł</td></tr>
+      <tr><td>Магниты</td><td>Один бус, готовые размеры: 2 борта 100 × 60 и 2 двери 60 × 30</td><td class="num">≈&nbsp;230&nbsp;zł</td><td class="num">410&nbsp;zł</td></tr>
+      <tr class="sum"><td>Итого</td><td></td><td class="num">≈&nbsp;4&nbsp;400–4&nbsp;900&nbsp;zł</td><td class="num">≈&nbsp;32&nbsp;000&nbsp;zł</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Заказ 1. Одежда с логотипом: одно место, одна посылка</h3>
+  <p><a href="https://openhaft.pl/cennik/">OpenHaft</a> продаёт одежду и сам печатает на ней логотип. Минимальный заказ 20 вещей всего, доставка бесплатная от 500&nbsp;zł. Четыре человека как раз дают 20 вещей.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Вещь</th><th>Что именно</th><th class="num">Вещь</th><th class="num">Логотип</th><th class="num">Итого за штуку</th></tr></thead>
+    <tbody>
+      <tr><td>Футболка, по 3 на человека</td><td><a href="https://www.cottonmania.pl/stedman-2100-comfort.html">Stedman Comfort-T ST2100</a>, плотная, 185 г/м², цвет Slate Grey. Или <a href="https://openhaft.pl/produkty/koszulki-z-nadrukiem/">B&amp;C #E190</a> той же плотности от 10,16&nbsp;zł</td><td class="num">12,90&nbsp;zł <span class="pick">проверено</span></td><td class="num">8,50&nbsp;zł</td><td class="num">≈&nbsp;22&nbsp;zł</td></tr>
+      <tr><td>Кофта с капюшоном, 1 на человека</td><td><a href="https://www.cottonmania.pl/classic-hoodie-st4400.html">Stedman Classic Hoodie ST4400</a>, 280 г/м², 80 % хлопка, цвет Slate Grey. На молнии: <a href="https://www.cottonmania.pl/classic-zip-hoodie-st4500.html">ST4500</a> за 66,80&nbsp;zł</td><td class="num">55,20&nbsp;zł <span class="pick">проверено</span></td><td class="num">8,50&nbsp;zł</td><td class="num">≈&nbsp;65&nbsp;zł</td></tr>
+      <tr><td>Жилет на зиму, 1 на человека</td><td><a href="https://openhaft.pl/produkty/odziez-robocza-z-nadrukiem/">Жилет софтшелл двухслойный</a>, тёмный. Надевается поверх кофты, логотип на спине виден всегда</td><td class="num">от 51,05&nbsp;zł <span class="pick">проверено</span></td><td class="num">8,50&nbsp;zł</td><td class="num">≈&nbsp;61&nbsp;zł</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="plain">
+    <li>Логотип печатью DTF: на груди до 10 см 2,50&nbsp;zł, на спине 6,00&nbsp;zł при заказе 20–24 вещей. От 25 вещей дешевле: 2,00 и 5,50&nbsp;zł. Разовой платы нет. <span class="pick">проверено</span></li>
+    <li>Вышивка на груди вместо печати: 8&nbsp;zł за штуку и один раз около 50&nbsp;zł за программу. Имеет смысл на кофте и жилете.</li>
+    <li>Все вещи просить в одном тёмно-сером оттенке: у Stedman он называется Slate Grey. Чёрный Black Opal стоит столько же.</li>
+    <li>На складе тысячи штук каждого размера от XS до 2XL. Размеры 3XL–5XL дороже на 4–8&nbsp;zł.</li>
+  </ul>
+  <div class="tbl"><table>
+    <thead><tr><th>Комплект на 4 человек</th><th>Состав</th><th class="num">Сумма</th><th class="num">На человека</th></tr></thead>
+    <tbody>
+      <tr><td>Минимум</td><td>16 футболок, 4 кофты, 40 пар перчаток. Штаны свои тёмные</td><td class="num">≈&nbsp;680&nbsp;zł</td><td class="num">≈&nbsp;170&nbsp;zł</td></tr>
+      <tr class="sum"><td>Нормальный <span class="pick">советую</span></td><td>12 футболок, 4 кофты, 4 жилета, 4 штанов, 40 пар перчаток</td><td class="num">≈&nbsp;1&nbsp;250&nbsp;zł</td><td class="num">≈&nbsp;315&nbsp;zł</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Заказ 2. Штаны и перчатки</h3>
+  <p>Оптовый магазин <a href="https://b2b.avacore.pl/pl/spodnie-robocze-do-pasa">Avacore</a>. Цены и наличие размеров проверены на сайте.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Вещь</th><th>Что именно</th><th class="num">Цена</th><th>Замечание</th></tr></thead>
+    <tbody>
+      <tr><td>Штаны <span class="pick">советую</span></td><td><a href="https://b2b.avacore.pl/pl/spodnie-robocze-do-pasa">Basic Stretch</a>, чёрные, тянутся, шесть карманов</td><td class="num">104,88&nbsp;zł</td><td>Есть все размеры с 34 по 62. В тянущихся удобно приседать и носить</td></tr>
+      <tr><td>Штаны дешевле</td><td>Harpoon, серые, 100 % хлопок</td><td class="num">44,72&nbsp;zł</td><td>Не тянутся. Размеры по росту, есть все</td></tr>
+      <tr><td>Штаны в цветах MELBUS</td><td><a href="https://b2b.avacore.pl/pl/spodnie-do-pasa-falcon-avacore-grafit-z-turkusem">Falcon, графит с бирюзой</a>, с карманами под наколенники</td><td class="num">36,58&nbsp;zł</td><td>Распродажа. Остались только большие размеры 58–64, это пояс 102–120 см</td></tr>
+      <tr><td>Перчатки</td><td><a href="https://b2b.avacore.pl/pl/rekawice-powlekane">DELI-BLK</a>, чёрные, с полиуретановым покрытием</td><td class="num">1,78&nbsp;zł за пару</td><td>40 пар на бригаду: 71&nbsp;zł. Прочнее: Hard-Drako за 4,06&nbsp;zł</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Готовый запрос поставщику одежды</h3>
+  <p>Скопируйте, впишите размеры и отправьте на biuro@openhaft.pl вместе с файлами логотипа из папки «В печать».</p>
+  <div class="card" style="margin-bottom:18px"><p id="rfq" style="margin:0;max-width:none;white-space:pre-wrap">Dzień dobry,
+proszę o wycenę odzieży z nadrukiem DTF dla firmy przeprowadzkowej MELBUS:
+
+1) 12 szt. — koszulka Stedman Comfort-T ST2100 (lub B&amp;C #E190), kolor Slate Grey / ciemnoszary, rozmiary: …
+2) 4 szt. — bluza z kapturem Stedman Classic Hoodie ST4400, kolor Slate Grey, rozmiary: …
+3) 4 szt. — bezrękawnik softshell 2-warstwowy, kolor czarny lub ciemnoszary, rozmiary: …
+
+Nadruk DTF na każdej sztuce: logo na lewej piersi, szerokość 10 cm, oraz logo na plecach, szerokość 28 cm (pliki wektorowe w załączniku).
+Proszę o cenę netto za sztukę, termin realizacji oraz wizualizację do akceptacji przed drukiem.
+Zależy nam na jednym odcieniu szarości we wszystkich modelach.
+
+Faktura VAT: MELBUS Edhar Lekh, NIP 1133069416, ul. Źródlana 40, 05-090 Falenty Duże.
+Pozdrawiam</p></div>
+  <div class="scroll-nav"><button class="nav" type="button" id="copy-rfq">Скопировать запрос</button><span id="copy-ok" role="status"></span></div>
+
+  <h3>За счёт чего ещё дешевле</h3>
+  <ol class="steps">
+    <li><b>Покупать на первую бригаду, а не на всех</b><span>Четыре человека вместо десяти. Следующим докупать, когда они выйдут на работу.</span></li>
+    <li><b>Оставить то, что видит клиент</b><span>Логотип нужен на верхе. Поло, софтшелл, шорты и кепку добавить позже.</span></li>
+    <li><b>Печать вместо вышивки</b><span>8,50&nbsp;zł за оба логотипа против 20–30&nbsp;zł за вышивку. Вещи с печатью стирать при 40 °C.</span></li>
+    <li><b>Готовые размеры вместо заказа «под себя»</b><span>Магниты стандартных размеров у Druktur: 60 × 30 за 26&nbsp;zł и 100 × 60 за 89&nbsp;zł. На коробке штамп за 200–250&nbsp;zł один раз вместо наклейки на каждую.</span></li>
+    <li><b>Скотч малой партией</b><span><a href="https://pakeo.pl/pl/p/Tasma-pakowa-z-nadrukiem-48mm-x-66y-kauczukowa-HOT-MELT/195">Pakeo</a>: 4,87&nbsp;zł за рулон, одна краска, от 36 рулонов. Вторая краска добавляет 15 грошей. Проверено на сайте.</span></li>
+    <li><b>Многоразовое вместо одноразового</b><span>Забирать коробки у клиента после распаковки: коробка выдерживает 2–3 переезда, и её цена падает с 4,8 до 1,6–2,4&nbsp;zł. Мебель заворачивать в одеяла, а не в пузырчатую плёнку.</span></li>
+    <li><b>Взять то, что уже есть в фирме</b><span>В курьерских бусах наверняка есть упоры, ремни, огнетушители и аптечки, а шуруповёрт и ключи есть у вас или у бригады. Проверьте до покупки: это до 1&nbsp;500&nbsp;zł.</span></li>
+    <li><b>Подержанное</b><span>Тележки и платформы на OLX стоят в 2–3 раза дешевле новых и работают так же.</span></li>
+  </ol>
+  <div class="note"><strong>Чем дешёвый вариант отличается от полного.</strong> Нет бирюзового канта: его шьют только на заказ от 30–50 штук. Печать держится меньше вышивки. Штаны и жилет другой марки, чем верх, поэтому оттенок может немного отличаться. Сами вещи при этом нормального качества: плотная футболка 185 г/м² и кофта 280 г/м² из хлопка.</div>
+</section>
+
+<section id="start">
+  <h2>С чего начать</h2>
+  <p class="lead">Шесть заказов по порядку. Первые три можно сделать за одну неделю.</p>
+  <ol class="steps">
+    <li><b>Форма: сначала размерный ряд на примерку, потом 10 комплектов</b><span>По одной вещи каждого размера стоит около 700–900&nbsp;zł. Вещи с логотипом обратно не принимают, поэтому примерка окупается.</span></li>
+    <li><b>Скотч: запросить цену у трёх поставщиков, вариант А, для начала 36 рулонов</b><span>Pakeo, WTapes и Neopak. Бирюзовый фон с белым логотипом печатается одной краской.</span></li>
+    <li><b>Коробки: одна палета готовых белых коробок и штамп с логотипом</b><span>Коробки с печатью заказывать через 2–3 месяца, когда будет понятен настоящий расход.</span></li>
+    <li><b>Наклейки с QR: листы 99 × 57 мм и цветной лазерный принтер</b><span>Печатаются из Пульта, раздел «Наклейки». Около 10–19 грошей за наклейку.</span></li>
+    <li><b>Магниты: один пробный комплект на один бус</b><span>Поездить 2–3 недели, в том числе по трассе и в мороз, потом заказывать 3–5 комплектов.</span></li>
+    <li><b>Снаряжение на первый бус</b><span>Упоры, ремни, одеяла, тележки, защита пола и дверей, инструмент. Список и цены ниже.</span></li>
+  </ol>
+</section>
+
+<section id="forma">
+  <h2>Форма бригады</h2>
+  <p class="lead">Главный вывод: первый заказ выгоднее всего делать в Польше из готовых вещей графитового цвета и наносить на них логотип. Свой пошив с бирюзовым кантом возможен от 30–50 штук на модель, то есть когда в бригадах будет 20–40 человек.</p>
+
+  <figure><img src="sheets/00-komplekt-start.svg" alt="Стартовый комплект формы MELBUS: футболка, поло, кофта на молнии, софтшелл, тёплый жилет, штаны, шорты, кепка и шапка графитового цвета с логотипом" width="1180" height="720"><figcaption>Так выглядит стартовый комплект: готовые вещи со склада и наш логотип.</figcaption></figure>
+
+  <h3>Эскизы с размерами логотипа</h3>
+  <p>На листах показана и целевая версия с бирюзовым кантом. Кант шьют только на заказ, на готовых вещах его нет.</p>
+  <div class="scroller" id="sc-forma" tabindex="0" aria-label="Эскизы формы">
+    <figure><img src="sheets/01-futbolka.svg" alt="Эскиз футболки: логотип 10 см на груди, 28 см на спине" width="1000" height="700" loading="lazy"></figure>
+    <figure><img src="sheets/02-polo.svg" alt="Эскиз поло" width="1000" height="700" loading="lazy"></figure>
+    <figure><img src="sheets/03-kofta.svg" alt="Эскиз кофты с капюшоном на молнии" width="1000" height="710" loading="lazy"></figure>
+    <figure><img src="sheets/04-kurtka-softshell.svg" alt="Эскиз куртки софтшелл" width="1000" height="710" loading="lazy"></figure>
+    <figure><img src="sheets/05-zhilet.svg" alt="Эскиз утеплённого жилета" width="1000" height="710" loading="lazy"></figure>
+    <figure><img src="sheets/06-shtany.svg" alt="Эскиз рабочих штанов" width="1000" height="720" loading="lazy"></figure>
+    <figure><img src="sheets/07-shorty.svg" alt="Эскиз рабочих шорт" width="1000" height="560" loading="lazy"></figure>
+    <figure><img src="sheets/08-kepka-shapka-perchatki-bahily.svg" alt="Эскизы кепки, шапки, перчаток и тканевых бахил" width="1000" height="690" loading="lazy"></figure>
+  </div>
+  <div class="scroll-nav"><button class="nav" type="button" data-prev="sc-forma">Назад</button><button class="nav" type="button" data-next="sc-forma">Дальше</button><span>8 листов, можно листать пальцем</span></div>
+
+  <h3>Что брать и сколько стоит одна вещь</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Вещь</th><th>На человека</th><th>Что брать</th><th class="num">Цена без логотипа</th></tr></thead>
+    <tbody>
+      <tr><td>Футболка</td><td>3</td><td><a href="https://sklep-logos.pl/pl/p/Koszulka-robocza-Rimeck-Resist-R01/1231">RIMECK Resist</a>, выдерживает стирку при 60 °C <span class="pick">советую</span><br>Дешевле: <a href="https://www.p-m.com.pl/koszulki-meskie/426-koszulka-meska-basic-129-ebony-gray-adler-malfini.html">Malfini Basic 129</a>, цвет ebony gray</td><td class="num">24–36&nbsp;zł<br>13–22&nbsp;zł</td></tr>
+      <tr><td>Поло</td><td>1</td><td><a href="https://www.p-m.com.pl/koszulki-polo-meskie/364354-koszulka-polo-meska-resist-heavy-polo-r20-ebony-gray-malfini-rimeck.html">RIMECK Resist Heavy Polo R20</a>, ebony gray</td><td class="num">26–59&nbsp;zł</td></tr>
+      <tr><td>Кофта на молнии</td><td>1</td><td>Malfini Cape 413 или Trendy Zipper 410, ebony gray</td><td class="num">84–100&nbsp;zł</td></tr>
+      <tr><td>Софтшелл</td><td>1</td><td><a href="https://sklep-logos.pl/pl/p/Meski-Softshell-Malfini-Nano-531-Adler/1135">Malfini Nano 531</a> или Cool 515. Есть только чёрный и более светлый steel gray</td><td class="num">155–229&nbsp;zł</td></tr>
+      <tr><td>Тёплый слой</td><td>1</td><td><a href="https://sklep.mistralbhp.pl/pl/p/Kamizelka-meska-BODY-WARMER-509-Malfini/1556">Жилет Body Warmer 509</a> <span class="pick">советую</span><br>или куртка <a href="https://sklep-logos.pl/pl/p/Meska-kurtka-3w1-Malfini-Pacific/1296">Pacific 3 в 1</a></td><td class="num">81–100&nbsp;zł<br>270–290&nbsp;zł</td></tr>
+      <tr><td>Штаны</td><td>2</td><td><a href="https://sklep-logos.pl/pl/p/Spodnie-robocze-Vertex-W07/1542">RIMECK Vertex W07</a>, стрейч <span class="pick">советую</span><br>Дешевле: Neo Tools 81-290. Дороже: Mascot, Snickers, Portwest DX4</td><td class="num">≈&nbsp;205&nbsp;zł<br>≈&nbsp;109&nbsp;zł · 245–370&nbsp;zł</td></tr>
+      <tr><td>Шорты</td><td>1</td><td><a href="https://sklep-logos.pl/pl/p/Meskie-szorty-robocze-Rimeck-Woody-W05/1229">RIMECK Woody W05</a> или Ranger W06</td><td class="num">84–127&nbsp;zł</td></tr>
+      <tr><td>Кепка и шапка</td><td>1 + 1</td><td>Malfini 6P и вязаная шапка, знак вышивкой</td><td class="num">17–22&nbsp;zł с вышивкой</td></tr>
+      <tr><td>Перчатки</td><td>10 пар</td><td>Нейлон с нитриловым или полиуретановым покрытием, чёрные. Готовых перчаток с бирюзовой манжетой нет</td><td class="num">1,4–6,5&nbsp;zł за пару</td></tr>
+      <tr><td>Бахилы тканевые</td><td>5 пар</td><td><a href="https://www.butynabuty.pl/en/covers/">ButyNaButy</a>: логотип от 50 пар, около 10 евро<br>Szyciownia: шьют на заказ, с печатью</td><td class="num">39–55&nbsp;zł за пару</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Логотип: вышивка или печать</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Место</th><th>Вышивка</th><th>Печать DTF</th><th>Что выбрать</th></tr></thead>
+    <tbody>
+      <tr><td>Грудь, 10 см</td><td>7–10&nbsp;zł за штуку и один раз 50–150&nbsp;zł за программу вышивки</td><td>6–10&nbsp;zł, без разовой платы</td><td>Вышивка: выдерживает больше 100 стирок при 60 °C</td></tr>
+      <tr><td>Спина, 28–30 см</td><td>13–32&nbsp;zł, на футболке получается жёстко</td><td>10–18&nbsp;zł</td><td>На футболках печать, на кофтах и куртках вышивка</td></tr>
+    </tbody>
+  </table></div>
+  <p>Печать DTF при стирке на 60 °C живёт 15–25 стирок, поэтому футболки с печатью лучше стирать при 40 °C.</p>
+
+  <h3>Бюджет на человека и на 10 человек</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Вариант</th><th>Из чего состоит</th><th class="num">На человека</th><th class="num">На 10 человек</th></tr></thead>
+    <tbody>
+      <tr><td>Экономный</td><td>Malfini Basic, жилет, штаны Neo Tools, печать DTF, простые бахилы</td><td class="num">≈&nbsp;1&nbsp;070&nbsp;zł</td><td class="num">≈&nbsp;10&nbsp;750&nbsp;zł</td></tr>
+      <tr class="sum"><td>Средний <span class="pick">советую</span></td><td>RIMECK Resist, вышивка на груди, штаны Vertex, жилет вместо куртки 3 в 1, бахилы с логотипом</td><td class="num">≈&nbsp;1&nbsp;560–1&nbsp;770&nbsp;zł</td><td class="num">≈&nbsp;15&nbsp;800–17&nbsp;900&nbsp;zł</td></tr>
+      <tr><td>Дорогой</td><td>Штаны Mascot или Snickers, вышивка и на спине, куртка 3 в 1</td><td class="num">≈&nbsp;2&nbsp;220&nbsp;zł</td><td class="num">≈&nbsp;22&nbsp;500&nbsp;zł</td></tr>
+    </tbody>
+  </table></div>
+  <p>Это расчёт по найденным ценам, а не предложение поставщика. С выбранным поставщиком сумма может сдвинуться на 15 % в любую сторону. Обувь, наколенники и дождевики в комплект не входят.</p>
+
+  <h3>Где заказывать</h3>
+  <div class="cols">
+    <div class="card"><h4>Варшава: примерить и заказать на месте</h4><ul>
+      <li><a href="https://logo.pl/odziez-robocza/">LOGO</a>, ul. Modlińska 266. Наносят логотип и сами шьют, поэтому позже смогут сделать вещи с кантом</li>
+      <li><a href="https://napokaz.com.pl/">Na Pokaz</a>, Włochy. Зал для примерки Mascot и Portwest, скидка 10 % от 3 штук</li>
+      <li><a href="https://odziezdopracy.waw.pl/pl/c/Nadruk-haft-na-odziezy/20">ATBS</a>, ul. B. Czecha 41. Malfini на складе и нанесение</li>
+      <li><a href="https://orfi.pl/koszulki-firmowe-z-nadrukiem/">ORFI</a> и <a href="https://neonadruki.pl/">NeoNadruki</a>. Печать от одной штуки за 1–2 дня</li>
+    </ul></div>
+    <div class="card"><h4>По Польше с доставкой: обычно дешевле</h4><ul>
+      <li><a href="https://lynka.eu/pl/quick-quote-pl">Lynka</a>. Готово за 7 дней, расчёт цены на сайте</li>
+      <li><a href="https://openhaft.pl/cennik/">OpenHaft</a>. Открытый прайс, минимум 20 штук</li>
+      <li><a href="https://sklep-logos.pl/odziez-robocza">Logos Dystrybucja</a>. Вышивка и печать, можно примерить размеры</li>
+      <li><a href="https://rena-pol.pl/">Rena-Pol</a>, Лодзь. Malfini и своя швейная мастерская</li>
+    </ul></div>
+  </div>
+
+  <h3>Почему не Беларусь</h3>
+  <p>Проверил отдельно. В Минске есть цеха, которые шьют форму от 5–10 штук, но футболка на заказ стоит там 75–88&nbsp;zł, поло 92–174&nbsp;zł. Это не дешевле Польши. К этому добавляются трудности с оплатой (польские банки ограничивают платежи в Беларусь), очереди на границе и непроверенный до конца список санкций. Украина по ценам близка к Польше. Турция и Китай работают от 100 штук одной модели и имеют смысл только на большом тираже.</p>
+</section>
+
+<section id="skotch">
+  <h2>Фирменный скотч</h2>
+  <p class="lead">Готовой бирюзовой ленты у поставщиков нет. Фон печатают бирюзовой краской по белой ленте, и это открывает дешёвый вариант: одна краска закрывает фон, а логотип остаётся белым.</p>
+  <figure><img src="sheets/09-skotch.svg" alt="Три варианта фирменного скотча MELBUS шириной 48 мм" width="1000" height="700" loading="lazy"></figure>
+  <div class="tbl"><table>
+    <thead><tr><th>Поставщик</th><th>Что предлагает</th><th class="num">Цена за рулон</th><th>Минимум и сроки</th></tr></thead>
+    <tbody>
+      <tr><td><a href="https://pakeo.pl/tasmy-z-wlasnym-nadrukiem">Pakeo</a> <span class="pick">начать с него</span></td><td>Лента 48 мм, каучуковый клей, 1 краска</td><td class="num">4,87&nbsp;zł</td><td>От 36 рулонов</td></tr>
+      <tr><td><a href="https://wtapes.pl/tasmy-z-nadrukiem/">WTapes</a></td><td>Конструктор на сайте, 1–3 краски</td><td class="num">от 5,65&nbsp;zł</td><td>От 36 рулонов, подготовка 90&nbsp;zł за краску, 7–14 дней</td></tr>
+      <tr><td><a href="https://neopak.pl/tasma-pakowa-z-nadrukiem-logo-hotmelt-48-mm-x-54-m-1-kolor-144-rolki-id-2583">Neopak</a>, Волица возле Надажина</td><td>144 рулона, форма для печати в цене, можно забрать самому</td><td class="num">7,58–8,14&nbsp;zł</td><td>Около 15 рабочих дней</td></tr>
+      <tr><td><a href="https://pakuj24.pl/produkt/tasma-pakowa-z-nadrukiem-indywidualnym/">Pakuj24</a></td><td>Большой тираж, 1 краска</td><td class="num">≈&nbsp;3,93&nbsp;zł</td><td>От 360 рулонов</td></tr>
+      <tr><td><a href="https://profesjonalnydruk.pl/opakowania/tasmy-z-nadrukiem/">Profesjonalnydruk</a></td><td>2 краски, 144 рулона</td><td class="num">8,19&nbsp;zł</td><td>Подготовка 99–149&nbsp;zł</td></tr>
+    </tbody>
+  </table></div>
+  <p>На 144 рулона уйдёт примерно 700–950&nbsp;zł вместе с подготовкой и доставкой. Одного рулона хватает на 10–15 коробок. У каждого поставщика нужно попросить пробный оттиск: яркая бирюза на плёнке у разных печатников выходит по-разному.</p>
+</section>
+
+<section id="korobki">
+  <h2>Белые коробки</h2>
+  <p class="lead">Основная коробка 60 × 40 × 40 см, малая для книг и посуды 40 × 30 × 30 см.</p>
+  <figure><img src="sheets/10-korobka.svg" alt="Белая коробка MELBUS 60 на 40 на 40 см с логотипом, бирюзовым скотчем и наклейкой комнаты" width="1000" height="690" loading="lazy"></figure>
+  <div class="tbl"><table>
+    <thead><tr><th>Вариант</th><th>Где</th><th class="num">Цена за штуку</th><th>Замечание</th></tr></thead>
+    <tbody>
+      <tr><td>Готовая белая, 5 слоёв <span class="pick">сейчас</span></td><td><a href="https://grembox.pl/product-pol-11027-Karton-klapowy-600x400x400mm-5W-EB-600g-m2-Bialy-Pocztex-L-1-szt.html">Grembox</a></td><td class="num">4,44–4,81&nbsp;zł</td><td>Цена при покупке палетой. Логотип наклейкой или штампом</td></tr>
+      <tr><td>Наклейка с логотипом 10 × 10 см</td><td><a href="https://etykieciarnia.pl/cennik">Etykieciarnia</a></td><td class="num">0,43&nbsp;zł</td><td>434&nbsp;zł за 1&nbsp;000 штук. Штамп обойдётся в 200–250&nbsp;zł один раз</td></tr>
+      <tr><td>Белая с печатью, 3 слоя</td><td><a href="https://boxmarket.eu/en/print-center/white-flap-cardboard-box-with-print-600x400x400">Boxmarket</a></td><td class="num">6,18–8,48&nbsp;zł</td><td>3 слоя слабее 5 слоёв, для тяжёлых вещей не годится</td></tr>
+      <tr><td>Белая с печатью, 5 слоёв</td><td>Запросить у <a href="https://kartonoweimperium.pl/kartony/179-karton-600x400x400-5w-bc-640-gm2-5907385880614.html">Kartonowe Imperium</a> (Михаловице, рядом с вами) и Grembox</td><td class="num">≈&nbsp;5,3–6,8&nbsp;zł</td><td>Оценка. Тираж от 200–500 штук, формы для печати 300–700&nbsp;zł</td></tr>
+      <tr><td>Гардеробная коробка с перекладиной</td><td><a href="https://neopak.pl/kartony-do-przeprowadzki-szafa-z-drazkiem-3-szt-id-11139">Neopak</a></td><td class="num">32–34&nbsp;zł</td><td>Давать клиенту на время переезда и забирать обратно</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note warn"><strong>Важно про цену коробки для клиента.</strong> Сейчас в расчёте на сайте коробка с бумагой и скотчем стоит 8&nbsp;zł с VAT, то есть 6,50&nbsp;zł без VAT. Белая коробка с наклейкой, скотчем, бумагой и QR обходится в 6,2–6,7&nbsp;zł. Получается ноль. С печатной коробкой выходит убыток 1,4–4,4&nbsp;zł на каждой. При цене 10&nbsp;zł для клиента простая белая коробка даёт небольшую прибыль, а печатная выходит в ноль. Это решение за вами, на сайте я цену не менял.</div>
+  <h3>Расходники: оптовые цены</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Что</th><th class="num">Цена</th><th>На месяц при 35 переездах</th></tr></thead>
+    <tbody>
+      <tr><td>Стрейч-плёнка чёрная, рулон 3 кг</td><td class="num">22–28&nbsp;zł</td><td>40 рулонов</td></tr>
+      <tr><td>Пузырчатая плёнка 1 × 100 м</td><td class="num">60–80&nbsp;zł</td><td>8 рулонов</td></tr>
+      <tr><td>Бумага упаковочная, 10 кг</td><td class="num">45–63&nbsp;zł</td><td>20 пачек</td></tr>
+      <tr><td>Чехол на матрас</td><td class="num">12–13&nbsp;zł</td><td>40 штук</td></tr>
+      <tr><td>Лента «Осторожно, стекло», 66 м</td><td class="num">6,3–6,8&nbsp;zł</td><td>36 рулонов</td></tr>
+      <tr class="sum"><td>Расходники на месяц</td><td class="num">≈&nbsp;3&nbsp;500–3&nbsp;900&nbsp;zł</td><td>Удобнее всего брать у Neopak в Волице: всё в одном месте, можно забрать самому</td></tr>
+    </tbody>
+  </table></div>
+  <p>Весь первый заказ упаковки на месяц (1&nbsp;000 белых коробок, 144 рулона скотча, 2&nbsp;000 наклеек и расходники) выходит примерно в 9&nbsp;200–10&nbsp;200&nbsp;zł. С печатными коробками и скотчем в две краски будет 12&nbsp;000–15&nbsp;500&nbsp;zł.</p>
+</section>
+
+<section id="nakleyki">
+  <h2>Наклейки комнат с QR</h2>
+  <p class="lead">У каждой коробки свой код. Бригада сканирует его при упаковке, погрузке и выгрузке, а клиент видит фото содержимого.</p>
+  <figure><img src="sheets/11-nakleyka.svg" alt="Наклейка комнаты 99 на 57 мм: цветная полоса, номер коробки, код и QR" width="1000" height="420" loading="lazy"></figure>
+  <ul class="plain">
+    <li>Листы A4 по 10 наклеек размером 99,1 × 57 мм: <a href="https://biurowezakupy24.pl/Etykiety-adresowe-99-1-x-57-mm-Avery-Zweckform-L7173-100">Avery Zweckform L7173</a>. Около 100–194&nbsp;zł с VAT за 1&nbsp;000 наклеек.</li>
+    <li>Нужен цветной лазерный принтер: цветная полоса показывает комнату.</li>
+    <li>Печатать из Пульта, раздел «Наклейки». Там же ведётся счёт, какие коды уже выданы.</li>
+    <li>Заказывать готовые рулоны в типографии дороже: 30–45 грошей за наклейку.</li>
+  </ul>
+</section>
+
+<section id="snaryazhenie">
+  <h2>Снаряжение в бус</h2>
+  <p class="lead">Полный набор на одну бригаду. На переезд двух комнат едут два буса, поэтому второй бус получает только лёгкий набор: упоры, ремни, маты и одеяла, около 1&nbsp;150&nbsp;zł.</p>
+  <h3>Про упоры</h3>
+  <p>Упор — это раздвижная штанга с резиновыми пятками, которая распирается между стенками кузова и не даёт вещам падать и ездить. Нужны два вида.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Какой</th><th>Длина</th><th class="num">Цена за штуку</th><th>Где</th></tr></thead>
+    <tbody>
+      <tr><td>Поперёк кузова <span class="pick">главный</span></td><td>1&nbsp;750–2&nbsp;120 мм</td><td class="num">≈&nbsp;71–91&nbsp;zł</td><td><a href="https://forcargo24.pl/drazki-rozporowe-c-28_27.html">forcargo24</a></td></tr>
+      <tr><td>Поперёк кузова, вариант</td><td>1&nbsp;650–1&nbsp;950 мм</td><td class="num">≈&nbsp;155&nbsp;zł</td><td><a href="https://r-pas.pl/">r-pas</a></td></tr>
+      <tr><td>От пола до потолка</td><td>1&nbsp;880–2&nbsp;852 мм</td><td class="num">≈&nbsp;96–114&nbsp;zł</td><td><a href="https://unitrailer.pl/pol_m_Zabezpieczenie-ladunku_Belki-drazki-zabezpieczajace-19381.html">Unitrailer</a>, <a href="https://www.sklepzpasami.pl/drazek-rozporowy-standard-1871">Vika</a></td></tr>
+    </tbody>
+  </table></div>
+  <div class="note warn"><strong>Не купите не тот упор.</strong> Самый ходовой и дешёвый упор начинается с 1&nbsp;880 мм. Ширина кузова Ducato 1&nbsp;870 мм, поэтому поперёк он не встанет: не хватает одного сантиметра. Он годится только стоя, от пола до потолка.</div>
+
+  <h3>Набор на один бус</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Что</th><th>Сколько</th><th class="num">Базовый набор</th><th>Зачем</th></tr></thead>
+    <tbody>
+      <tr><td>Упоры поперёк и стоя</td><td>2 + 2</td><td class="num">≈&nbsp;370&nbsp;zł</td><td>Вещи не падают и не ездят</td></tr>
+      <tr><td>Ремни с храповиком 35 мм × 6 м и ремни с пряжкой 25 мм × 5 м</td><td>6 + 6</td><td class="num">≈&nbsp;230&nbsp;zł</td><td>Храповик для тяжёлого, пряжка для мебели: не передавит</td></tr>
+      <tr><td>Противоскользящие маты и сетка</td><td>2 рулона + 1</td><td class="num">≈&nbsp;195&nbsp;zł</td><td>Под технику и стопки коробок</td></tr>
+      <tr><td>Одеяла мебельные 150 × 200 см</td><td>24</td><td class="num">≈&nbsp;350&nbsp;zł</td><td>Каждый предмет мебели в одеяле. <a href="https://relaxdays.pl/sport-rekreacja/garaz-i-warsztat/przeprowadzka-transport/koce-do-przeprowadzek.html">Relaxdays</a>: 24 штуки за 426&nbsp;zł с VAT</td></tr>
+      <tr><td>Тележки: платформа 300 кг, двухколёсная, лестничная трёхколёсная, две подкатные под мебель</td><td>5</td><td class="num">≈&nbsp;1&nbsp;000&nbsp;zł</td><td>Коробки, техника, шкафы</td></tr>
+      <tr><td>Ремни для переноски вдвоём, рычаг с роликами, присоска для стекла</td><td>набор</td><td class="num">≈&nbsp;200&nbsp;zł</td><td>Берегут спину и стекло</td></tr>
+      <tr><td>Защита пола, дверных косяков и лифта</td><td>набор</td><td class="num">≈&nbsp;325&nbsp;zł</td><td>Войлок с плёнкой, картон, накладки на косяки</td></tr>
+      <tr><td>Инструмент: шуруповёрт 18 В, биты, ключи, уровень</td><td>кейс</td><td class="num">≈&nbsp;980&nbsp;zł</td><td>Разборка и сборка мебели</td></tr>
+      <tr><td>Безопасность: огнетушитель, аптечка, знак, жилеты, запас перчаток</td><td>набор</td><td class="num">≈&nbsp;235&nbsp;zł</td><td>Обязательный минимум</td></tr>
+      <tr><td>Плёнка, держатели для плёнки, два диспенсера для скотча</td><td>набор</td><td class="num">≈&nbsp;215&nbsp;zł</td><td>Упаковка на месте</td></tr>
+      <tr class="sum"><td>Итого базовый набор</td><td></td><td class="num">≈&nbsp;4&nbsp;100&nbsp;zł</td><td>3 буса ≈&nbsp;12&nbsp;300&nbsp;zł, 5 бусов ≈&nbsp;20&nbsp;500&nbsp;zł</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Что можно добавить позже</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Что</th><th class="num">Цена</th><th>Когда нужно</th></tr></thead>
+    <tbody>
+      <tr><td>Обшивка кузова фанерой: пол и стенки</td><td class="num">≈&nbsp;3&nbsp;700&nbsp;zł</td><td>Сначала для буса, который ездит на переезды «Под ключ»</td></tr>
+      <tr><td>Рейки для крепления по стенкам, 2 ряда с каждой стороны, и балки к ним</td><td class="num">≈&nbsp;1&nbsp;400&nbsp;zł</td><td>Вместе с обшивкой: крепить груз можно в любом месте</td></tr>
+      <tr><td>Стёганые накладки для телевизоров и стекла</td><td class="num">≈&nbsp;285&nbsp;zł</td><td>Когда пойдут переезды с дорогой техникой</td></tr>
+      <tr><td>Электрический подъёмник по лестнице, один на все бригады</td><td class="num">≈&nbsp;8&nbsp;100–8&nbsp;900&nbsp;zł</td><td>После первого заказа без лифта с тяжёлой техникой</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Терминал для оплаты у бригады</h3>
+  <p>Программа «Polska Bezgotówkowa» принимает новые фирмы до конца 2027 года: терминал бесплатно на 12 месяцев при обороте до 100&nbsp;000&nbsp;zł. Терминалом может быть обычный телефон бригадира. Карты и BLIK принимаются. SumUp, по одним данным, BLIK в Польше не принимает, поэтому его лучше не брать, пока это не подтверждено.</p>
+  <h3>Где покупать</h3>
+  <ul class="plain">
+    <li>Упоры, ремни, маты: <a href="https://pasytransportowe.com.pl/">Vika</a>, можно забрать самому в Олтажеве под Варшавой, или <a href="https://unitrailer.pl/pol_m_Zabezpieczenie-ladunku_Belki-drazki-zabezpieczajace-19381.html">Unitrailer</a> с доставкой.</li>
+    <li>Тележки: <a href="https://estida.net.pl/wozki-meblowe/">Estida</a>, <a href="https://www.rotomshop.pl/wozek-600x350x145mm-guma-antyposlizgowa-sku75014.html">Rotomshop</a>, <a href="https://www.kaiserkraft.pl/urzadzenia-transportowe-i-wozki/wozki-transportowe/c/63993-KK/">Kaiserkraft</a>.</li>
+    <li>Одеяла: Relaxdays или Action сейчас, производитель <a href="https://amanda.net.pl/koce-ochronne-wymiary-pakowanie-152.html">Amanda</a> при заказе от 100 штук.</li>
+    <li>Защита пола и инструмент: Castorama, Leroy Merlin, OBI на фирменную фактуру.</li>
+    <li>Обшивка кузова: <a href="https://zabudowanybus.pl/zabudowy-przestrzeni-ladunkowej">zabudowanybus.pl</a>, <a href="https://mediatrailer.pl/produkt/fiat-ducato-l3-2006-zabudowa-busa-podloga-zabudowa-paki-sklejka-szara-12mm/">mediatrailer.pl</a>.</li>
+  </ul>
+  <p>Цены в этом разделе пересчитаны из цен с VAT и округлены. Количество вещей в наборе — моя рекомендация, её стоит поправить после первых переездов.</p>
+
+</section>
+
+<section id="magnity">
+  <h2>Магнитные таблички на бус</h2>
+  <p class="lead">Поставил на переезд, снял после. Комплект из шести табличек, около 2 м² на один бус.</p>
+  <figure><img src="sheets/12-magnity-na-bus.svg" alt="Fiat Ducato L3H2 сбоку и сзади с магнитными табличками MELBUS и размерами каждой таблички" width="1180" height="860" loading="lazy"></figure>
+  <div class="note warn"><strong>Размеры на эскизе нужно проверить на настоящем бусе.</strong> Точных заводских размеров гладких участков кузова найти не удалось, они оценены по размерам окон этой модели. Перед заказом вырежьте шаблоны из картона, приложите к бусу и проверьте магнитом от холодильника, что под табличкой сталь, а не шпаклёвка после ремонта.</div>
+  <h3>Где заказать</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Поставщик</th><th>Материал</th><th class="num">Цена</th><th>Замечание</th></tr></thead>
+    <tbody>
+      <tr><td><a href="https://sigmadruk.pl/oferta/druk/magnesy-na-samochod/">Sigma</a> <span class="pick">запросить первой</span></td><td>0,7 мм, печать с защитным ламинатом, любая форма</td><td class="num">от 130&nbsp;zł за м²</td><td>С ламинатом премиум от 173&nbsp;zł за м². Служит до 5 лет</td></tr>
+      <tr><td><a href="https://www.druktur.com/reklama-magnetyczna-100x60-magnes-na-samochod.html">Druktur</a></td><td>0,8 мм, готовые размеры</td><td class="num">60 × 30: 26&nbsp;zł<br>100 × 60: 89&nbsp;zł</td><td>Самые низкие цены, но только стандартные размеры. Около 4 рабочих дней</td></tr>
+      <tr><td><a href="https://www.viperprint.pl/produkt/DWF62">Viperprint</a></td><td>0,7 мм, скругление углов бесплатно</td><td class="num">расчёт на сайте</td><td>Ширина до 60 см</td></tr>
+      <tr><td><a href="https://technikadruku.pl/reklama-i-eventy/magnesy-na-auto/">Technika Druku</a>, Варшава</td><td>0,6–0,9 мм, вырезают по контуру</td><td class="num">59&nbsp;zł за штуку 30 × 50</td><td>Можно забрать в Варшаве, 3–4 дня</td></tr>
+      <tr><td><a href="https://www.copyshop.krakow.pl/oferta/folie/">Copyshop Kraków</a></td><td>Рулон шириной 100 см</td><td class="num">180&nbsp;zł за м²</td><td>Если понадобится табличка шире 60 см</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Сколько стоит</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Комплект</th><th class="num">1 бус</th><th class="num">3 буса</th><th class="num">5 бусов</th></tr></thead>
+    <tbody>
+      <tr class="sum"><td>Полный: 2 двери кабины, 2 борта, 2 задние двери</td><td class="num">320–500&nbsp;zł</td><td class="num">970–1&nbsp;490&nbsp;zł</td><td class="num">1&nbsp;620–2&nbsp;480&nbsp;zł</td></tr>
+      <tr><td>Малый: 2 двери кабины и 1 задняя дверь</td><td class="num">110–170&nbsp;zł</td><td class="num">320–500&nbsp;zł</td><td class="num">540–830&nbsp;zł</td></tr>
+    </tbody>
+  </table></div>
+  <p>Комплектов нужно столько, сколько бусов выезжает на переезды в один день, а не по числу всех машин. Таблички переносятся с буса на бус.</p>
+  <h3>Правила, чтобы таблички не улетали и не портили краску</h3>
+  <ul class="plain">
+    <li>Только на ровную чистую сухую сталь. Табличка должна целиком лежать на одной плоскости: не через рёбра кузова, молдинги и стыки дверей.</li>
+    <li>Толщина плёнки 0,7–0,8 мм, углы скруглены, сверху защитный ламинат.</li>
+    <li>Снимать перед мойкой и не реже раза в неделю, протирать бус и табличку.</li>
+    <li>Хранить ровно, не скручивать и не сгибать.</li>
+    <li>На свежую краску ставить не раньше чем через 2–3 месяца.</li>
+    <li>Полосу с телефоном и сайтом заказать отдельной табличкой, когда появится номер. Основные таблички перепечатывать не придётся.</li>
+  </ul>
+  <p>Если часть бусов будет работать только на переездах, для них выгоднее постоянная оклейка плёнкой. Это отдельный заказ у фирм, которые оклеивают машины.</p>
+</section>
+
+<section id="zapusk">
+  <h2>Что ещё нужно к запуску</h2>
+  <p class="lead">Это уже не закупки, а дела, без которых нельзя принять первый платный заказ. Собрал по порядку важности.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Что</th><th>Зачем</th><th class="num">Сколько стоит</th><th>Кто делает</th></tr></thead>
+    <tbody>
+      <tr><td>Страховка ответственности за вещи клиента</td><td>Обычная страховка перевозчика переезды часто не покрывает. Нужна страховка деятельности с пунктами про доверенное имущество и погрузку</td><td class="num">≈&nbsp;1&nbsp;500–5&nbsp;000&nbsp;zł в год, оценка</td><td>Страховой брокер, 1–2 недели</td></tr>
+      <tr><td>Телефон фирмы и WhatsApp Business</td><td>Один номер на 2–3 человек. Без телефона сайт не может показывать контакты</td><td class="num">35–51&nbsp;zł в месяц</td><td>Вы, 1 день</td></tr>
+      <tr><td>Домен melbus.pl и почта</td><td>Проверить, свободен ли домен. На нём будут сайт, почта и ссылки на QR-наклейках</td><td class="num">≈&nbsp;17&nbsp;zł первый год, потом ≈&nbsp;59&nbsp;zł</td><td>Вы регистрируете, сайт подключу я</td></tr>
+      <tr><td>Группа в Telegram для заявок</td><td>Сейчас заявки с сайта никуда не приходят</td><td class="num">0&nbsp;zł</td><td>Вы, 5 минут</td></tr>
+      <tr><td>База данных и хранилище фото в Cloudflare</td><td>Без них не включаются Пульт, приложение бригады и кабинет клиента</td><td class="num">0&nbsp;zł на старте</td><td>Вы, 5 минут, дальше я</td></tr>
+      <tr><td>Регламент, политика данных, галочки в оферте</td><td>Тексты на сайте есть, но их должен проверить юрист</td><td class="num">≈&nbsp;1&nbsp;500–4&nbsp;000&nbsp;zł разово, оценка</td><td>Юрист</td></tr>
+      <tr><td>Приём оплаты от частных клиентов</td><td>Выяснить у бухгалтера, нужна ли касса при оплате картой и наличными бригаде</td><td class="num">уточнить</td><td>Бухгалтер</td></tr>
+      <tr><td>Задаток онлайн</td><td>Przelewy24 или Tpay. На первые недели подойдёт BLIK на телефон</td><td class="num">≈&nbsp;1,3–1,6 % с платежа</td><td>Вы открываете счёт, подключу я</td></tr>
+      <tr><td>Документы бригады</td><td>Договоры, инструктаж по переноске тяжестей, уведомление о фиксации времени и места за 2 недели до начала</td><td class="num">0–400&nbsp;zł на иностранного работника</td><td>Бухгалтер</td></tr>
+      <tr><td>Карточка в Google Картах</td><td>Бесплатные заявки и место для настоящих отзывов. Подтверждается видео с бусом и формой</td><td class="num">0&nbsp;zł</td><td>Вы, после телефона и домена</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note warn"><strong>Переезды в страны ЕС своим бусом пока продавать нельзя.</strong> Для буса тяжелее 2,5 тонны с мая 2022 года нужна лицензия на международные перевозки, а с 1 июля 2026 года ещё и тахограф. Лицензия стоит около 5&nbsp;400&nbsp;zł за один бус и требует сертификата и финансового обеспечения. Пока её нет, такие заказы можно брать только через перевозчика с лицензией. На сайте услуга «в страны ЕС» есть с ценой «по видео», её стоит оставить как индивидуальный расчёт.</div>
+  <p>Правило для бригады из польских норм охраны труда: мужчина постоянно носит не больше 30 кг, при переноске вдвоём не больше 25 кг на человека. Поэтому мебель всегда носят вдвоём, и в расчёте цены бригада меньше двух человек не бывает.</p>
+</section>
+
+<section id="fayly">
+  <h2>Файлы в печать</h2>
+  <p class="lead">Лежат в проекте в папке <code>brand/merch/print</code>. Все в настоящем размере, текст переведён в кривые, шрифты печатнику не нужны.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Кому отправить</th><th>Файлы</th></tr></thead>
+    <tbody>
+      <tr><td>Тому, кто наносит логотип на одежду</td><td><code>logo-grud-100mm-na-temnoe</code>, <code>logo-spina-280mm-na-temnoe</code>, <code>logo-grud-100mm-belyi-odnocvet</code>, <code>znak-kepka-50mm</code> и листы-эскизы 01–08</td></tr>
+      <tr><td>Поставщику скотча</td><td><code>skotch-48mm-povtor-264mm-A…</code> (или Б, В) и лист 09</td></tr>
+      <tr><td>Поставщику коробок</td><td><code>korobka-600x400mm-2-kraski</code> или <code>-1-kraska</code> и лист 10</td></tr>
+      <tr><td>Тому, кто печатает магниты</td><td><code>magnit-dver-kabiny-600x300mm</code>, <code>magnit-zadnyaya-dver-600x400mm</code>, <code>magnit-bort-1200x500mm</code> и лист 12</td></tr>
+    </tbody>
+  </table></div>
+  <p>Цвета для печатника: графит Pantone Black 6 C, бирюза ближе всего к Pantone 3252 C. Яркая бирюза в обычной печати получается бледнее, поэтому у каждого поставщика просите пробный оттиск на настоящем материале.</p>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <p>Цены взяты из открытых прайсов и страниц поставщиков на 23–26 декабря 2026 года. Перед заказом их нужно подтвердить запросом: часть цифр на сайтах могла устареть.</p>
+  <p>Там, где написано «оценка», точной цены найти не удалось.</p>
+</div></footer>
+
+<script>
+document.querySelectorAll('[data-prev],[data-next]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var sc = document.getElementById(b.dataset.prev || b.dataset.next);
+    var step = sc.querySelector('figure').getBoundingClientRect().width + 14;
+    sc.scrollBy({ left: b.dataset.next ? step : -step, behavior: 'smooth' });
+  });
+});
+var cb = document.getElementById('copy-rfq');
+if (cb) cb.addEventListener('click', function () {
+  var t = document.getElementById('rfq').textContent, ok = document.getElementById('copy-ok');
+  navigator.clipboard.writeText(t).then(function () { ok.textContent = 'Скопировано'; }, function () { ok.textContent = 'Не получилось — выделите текст и скопируйте вручную'; });
+});
+document.querySelectorAll('.scroller').forEach(function (sc) {
+  sc.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    var step = sc.querySelector('figure').getBoundingClientRect().width + 14;
+    sc.scrollBy({ left: e.key === 'ArrowRight' ? step : -step, behavior: 'smooth' });
+    e.preventDefault();
+  });
+});
+</script>
+</body>
+</html>

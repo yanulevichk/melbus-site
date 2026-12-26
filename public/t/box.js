@@ -2,7 +2,8 @@
  * MELBUS — страница QR коробки /b/MB-XXXXX (06.12.2026). HTML — public/b/index.html; этот файл лежит в /t/, потому что
  * правило «/b/*  /b/  200» в _redirects отдаёт index.html на ЛЮБОЙ адрес внутри /b/ (свои js/css там не открылись бы).
  * Код — из адреса (регистр не важен). Токены переездов, сохранённые на этом телефоне кабинетом /t/, уходят в ?k= —
- * свой видит содержимое, фото и путь коробки; чужой — только «Коробка MELBUS», комнату и номер.
+ * свой видит содержимое, фото и путь коробки и может отметить «распаковано» (этап 2: POST t/<токен>/box/<код>/unpack);
+ * чужой — только «Коробка MELBUS» и код с наклейки: ни комнаты, ни номера, ни содержимого.
  * API: GET /api/os/b/<код>?k=tok1,tok2&lang= (docs/crm/API.md, «Клиент»).
  */
 (() => {
@@ -61,15 +62,18 @@
       body = `<div class="sec">${about()}</div>`;
     } else if (box.mine) {
       const photos = (box.photos || []).slice().sort((a, b) => String(a.taken_at).localeCompare(String(b.taken_at)));
+      const rk = U.boxRank(box.status), can = rk >= 2, done = rk >= 4;
       const badges = [box.fragile ? `<span class="badge badge--fragile">${I.glass}${esc(t('fragile'))}</span>` : '', box.first_night ? `<span class="badge badge--night">${I.moon}${esc(t('firstNight'))}</span>` : ''].join('');
       head = `<p class="hero__k">${esc(t('bMineK'))}${box.job ? ` · ${esc(t('moveNo', { id: box.job }))}` : ''}</p>${sticker(box, true)}`;
       body = `${badges ? `<section class="sec"><div class="badges">${badges}</div>${box.first_night ? `<p class="muted small" style="margin-top:8px">${esc(t('firstNightD'))}</p>` : ''}</section>` : ''}
         <section class="sec"><h2>${esc(t('inside'))}</h2><div class="card"><p class="inside${box.contents ? '' : ' muted'}">${esc(box.contents || t('noContents'))}</p></div></section>
         ${photos.length ? `<section class="sec"><h2>${esc(t('boxPhotos'))}</h2><div class="photos">${photos.map((p) => `<button type="button" class="ph" data-ph="${esc(p.id)}"><img src="${U.media(p.id, box.token, p.has_thumb)}" alt="${esc(U.fmtTime(p.taken_at))}" loading="lazy"></button>`).join('')}</div></section>` : ''}
         <section class="sec"><h2>${esc(t('bWhere'))}</h2><div class="card">${U.boxPath(box)}</div></section>
-        <section class="sec"><a class="btn btn--tape btn--block" href="/t/?lang=${MT.lang}#${esc(box.token)}">${esc(t('bOpen'))}${I.chev}</a></section>`;
+        <section class="sec"><div class="stack" style="gap:10px">${can ? `<button type="button" class="btn ${done ? '' : 'btn--tape '}btn--block" data-act="unpack">${done ? esc(t('unpUndo')) : `${I.check}<span>${esc(t('unpMark'))}</span>`}</button>` : ''}
+          <a class="btn ${can && !done ? '' : 'btn--tape '}btn--block" href="/t/?lang=${MT.lang}#${esc(box.token)}">${esc(t('bOpen'))}${I.chev}</a></div></section>`;
     } else {
-      head = `<p class="hero__k">${esc(t('bTitle'))}</p>${sticker(box, false)}`;
+      // чужому — ничего о коробке, кроме того, что она едет с MELBUS (комната и номер тоже не показываются)
+      head = sticker({ code: box.code }, false);
       body = `<section class="sec"><div class="card"><p>${esc(t('bStranger'))}</p><p class="muted small" style="margin-top:10px">${esc(t('bOwnerHint'))}</p></div></section>
         <section class="sec">${about()}</section>`;
     }
@@ -115,6 +119,14 @@
       return;
     }
     if (el.dataset.act === 'retry') { renderLoading(); load(); }
+    if (el.dataset.act === 'unpack' && box && box.mine && !el.disabled) {
+      const undo = U.boxRank(box.status) >= 4, lab = el.innerHTML;
+      el.disabled = true; el.textContent = t('sending');
+      MOS.api('POST', `t/${box.token}/box/${encodeURIComponent(box.code)}/unpack`, undo ? { undo: true } : {}).then(load, (err) => {
+        el.disabled = false; el.innerHTML = lab;
+        U.toast(t(err.code === 'offline' ? 'errOffline' : err.code === 'box_not_delivered' ? 'errUnpack' : 'errSend'));
+      });
+    }
   });
   addEventListener('online', () => { if (net !== 'ok') load(); });
 

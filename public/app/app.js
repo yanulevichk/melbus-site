@@ -72,7 +72,10 @@
 
   /* ---------- время ---------- */
   const pad2 = (n) => String(n).padStart(2, '0');
-  const hm = (at) => (at ? new Intl.DateTimeFormat(LOC[L], { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at)) : '');
+  // время везде — варшавское (телефон может быть настроен на другой пояс)
+  const TZ = 'Europe/Warsaw';
+  const hm = (at) => (at ? new Intl.DateTimeFormat(LOC[L], { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ }).format(new Date(at)) : '');
+  const wHour = () => Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: TZ }).format(new Date())) % 24;
   const hms = (ms) => { ms = Math.max(0, ms); return `${Math.floor(ms / 3.6e6)}:${pad2(Math.floor(ms / 6e4) % 60)}:${pad2(Math.floor(ms / 1e3) % 60)}`; };
   const hmm = (ms) => { ms = Math.max(0, ms); return `${Math.floor(ms / 3.6e6)}:${pad2(Math.floor(ms / 6e4) % 60)}`; };
   const wDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
@@ -104,6 +107,12 @@
     stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>', out: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
     sync: '<path d="M4.5 12a7.5 7.5 0 0 1 13.2-4.9M19.5 12a7.5 7.5 0 0 1-13.2 4.9M18 3.5v4h-4M6 20.5v-4h4"/>',
     globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.5 5.4 3.5 8.5s-1.1 5.9-3.5 8.5c-2.4-2.6-3.5-5.4-3.5-8.5s1.1-5.9 3.5-8.5z"/>',
+    box: '<path d="M3.5 8L12 3.5 20.5 8v8.5L12 21 3.5 16.5zM3.5 8L12 12.5 20.5 8M12 12.5V21"/>',
+    cash: '<rect x="2.5" y="6" width="19" height="12" rx="1.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
+    cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    book: '<path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8.5h6"/>',
+    user: '<circle cx="12" cy="8.5" r="3.6"/><path d="M4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/>',
+    tg: '<path d="M21 4L3 11l6 2.2L11 20l3.2-4.3 4.3 3zM9 13.2L21 4"/>',
     skip: '<path d="M6 5.5l8 6.5-8 6.5zM17.5 5.5v13"/>', undo: '<path d="M9 6L4 11l5 5M4 11h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   };
   const ic = (k, cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"${cls ? ` class="${cls}"` : ''}>${P[k]}</svg>`;
@@ -135,6 +144,11 @@
     inc: null,      // черновик происшествия
     sign: null,     // подпись клиента
     busy: false,
+    lockT: 0, last: {},   // защита от случайного второго касания
+    van: null,      // черновик проверки буса
+    mat: {},        // черновики «сколько ушло материалов» по заказу
+    off: null,      // черновик просьбы о выходном
+    jobErr: {},     // заказ не открылся: { id: 'offline' | 'error' }
   };
   const route = () => U.R[U.R.length - 1];
   const xs = (id) => (U.x[id] ||= { sel: {}, custom: [], title: '', price: '' });
@@ -156,8 +170,9 @@
     }
     if (!s) return { state: 'none' };
     const sd = wDate(new Date(s.start));
-    if (!s.end && sd !== td) return { state: 'none', stale: sd };
-    if (s.end && sd !== td) return { state: 'none' };
+    // незакрытый день идёт, пока с начала меньше 16 часов (работа через полночь — тот же день); дольше — «не закрыт»
+    if (!s.end && Date.now() - s.start > 16 * 3.6e6) return { state: 'none', stale: sd };
+    if (s.end && sd !== td && wDate(new Date(s.end)) !== td) return { state: 'none' };
     const worked = () => { const end = s.end || Date.now(); return Math.max(0, end - s.start - s.brk - (s.bs ? end - s.bs : 0)); };
     return { ...s, state: s.end ? 'ended' : s.bs ? 'break' : 'running', worked };
   }
@@ -221,9 +236,11 @@
   // лист снизу; тот же лист перерисовывается на месте (без повторной анимации), черновики (U.bx, U.inc…) не трогаем
   function sheet(html, cls = '') {
     const cur = ov.querySelector('section.sheet');
-    if (cur && cur.dataset.cls === cls) { cur.innerHTML = html; return cur; }
+    if (cur && cur.dataset.cls === cls) { cur.innerHTML = html; bindFiles(cur); return cur; }
     ov.querySelectorAll('.sheet, .sheet-bg').forEach((e) => e.remove());
     ov.insertAdjacentHTML('beforeend', `<div class="sheet-bg" data-act="sheet-close"></div><section class="sheet ${cls}" data-cls="${cls}" role="dialog" aria-modal="true">${html}</section>`);
+    U.lockT = Date.now() + 320;
+    bindFiles(ov);
     return ov.querySelector('section.sheet');
   }
   function closeSheet() {
@@ -238,14 +255,14 @@
   function confirmSheet(text, yes, onYes, danger) {
     const s = sheet(`<p class="sheet__t">${text}</p><div class="grid2"><button class="btn btn--ghost" data-act="sheet-close">${t('cancel')}</button>
       <button class="btn ${danger ? 'btn--dark' : 'btn--tape'}" data-act="cf-yes">${yes}</button></div>`);
-    s.querySelector('[data-act="cf-yes"]').addEventListener('click', (e) => { e.stopPropagation(); closeSheet(); onYes(); });
+    s.querySelector('[data-act="cf-yes"]').addEventListener('click', (e) => { e.stopPropagation(); if (Date.now() < U.lockT) return; closeSheet(); onYes(); });
   }
 
   /* ---------- шапка, полоска связи, вкладки ---------- */
   function bar(title, sub = '', backBtn = true) {
     const d = dayState();
     const clock = d.state === 'running' || d.state === 'break'
-      ? `<span class="clock${d.state === 'break' ? ' is-pause' : ''}"><i></i><span data-clock>${hms(d.worked())}</span></span>` : '';
+      ? `<span class="clock${d.state === 'break' ? ' is-pause' : ''}"><i></i><span data-clockm>${hmm(d.worked())}</span></span>` : '';   // в шапке — без секунд (место для заголовка)
     return `<header class="bar">${backBtn ? `<button class="ib" data-act="back" aria-label="${t('back')}">${ic('back')}</button>` : '<span class="bar__gap"></span>'}
       <div class="bar__t">${title}${sub ? `<small>${sub}</small>` : ''}</div>${clock}<button class="ib" data-act="menu" aria-label="${t('menu')}">${ic('more')}</button></header><div data-net></div>`;
   }
@@ -257,13 +274,36 @@
     else if (s.sending && s.pending) h = `<div class="net net--sync"><i></i><span>${t('net_sending', { n: s.pending })}</span></div>`;
     else if (s.storageOff && s.pending) h = `<div class="net net--info"><i></i><span>${t('net_photos_later')}</span></div>`;
     else if (s.pending) h = `<button class="net net--wait" data-act="sync-now"><i></i><span>${t('net_waiting', { n: s.pending })} · ${t('net_retry')}</span></button>`;
-    if (box.innerHTML !== h) box.innerHTML = h;
+    if (s.rejected) h += `<button class="net net--bad" data-act="rejected"><i></i><span>${t('rej_bar', { n: s.rejected })}</span></button>`;
+    if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; }
   }
+  // сервер отказал навсегда: список остаётся на виду, пока не нажмут «Понятно»
+  function rejectedSheet() {
+    const list = D.rejected().slice().reverse();
+    sheet(`<p class="sheet__t">${t('rej_t')}</p><p class="muted small">${t('rej_sub')}</p>
+      <div class="rej">${list.map((x) => `<div class="rej__i">${ic('warn')}<div><b>${esc(warnText(x.code, x))}</b><small>${[x.job, hm(x.at)].filter(Boolean).map(esc).join(' · ')}</small></div></div>`).join('')}</div>
+      <button class="btn btn--dark btn--block" data-act="rej-ok">${t('got_it')}</button>`, 'sheet--rej');
+  }
+
+  /* ---------- загрузка, ошибка, «Повторить» ---------- */
+  const skel = (n = 3, cls = '') => `<div class="sks${cls ? ` ${cls}` : ''}" aria-busy="true" aria-label="${t('loading')}">${'<i class="sk"></i>'.repeat(n)}</div>`;
+  const errBox = (what, offline) => `<div class="empty empty--err">${ic('warn', 'empty__ic')}<p><b>${t('load_fail_t')}</b><br>${offline || !D.status().net ? t('load_offline') : t('load_fail')}</p>
+    <button class="btn btn--ghost" data-act="retry" data-v="${what}">${ic('sync')}${t('retry')}</button></div>`;
+  // данные экрана (часы, наличные…): подгружаем, если их нет или они старше maxAge; после ошибки — только кнопкой или через 15 с
+  function need(name, maxAge = 60e3) {
+    const r = D.res(name);
+    if (r.loading || (r.error && Date.now() - r.errT < 15e3)) return r;
+    if (!r.t || (Date.now() - r.t > maxAge && D.status().net)) D.load(name);
+    return D.res(name);
+  }
+  const resBody = (name, r, fn, n = 3, cls = 'sks--rows') => (r.data ? fn(r.data) + (r.error && Date.now() - r.t > 60e3 ? `<p class="stale">${t('as_of', { t: hm(r.t) })} · ${t('net_off').toLowerCase()}</p>` : '')
+    : r.error ? errBox(name, r.error === 'offline') : skel(n, cls));
   const tabs = (cur) => `<nav class="tabs" aria-label="${t('sections')}">
     <button class="tab" data-act="tab" data-v="today" ${cur === 'today' ? 'aria-current="page"' : ''}>${ic('home')}<span>${t('tab_today')}</span></button>
     <button class="tab" data-act="tab" data-v="job" ${cur === 'job' ? 'aria-current="page"' : ''}>${ic('job')}<span>${t('tab_job')}</span></button>
     <button class="tab tab--scan" data-act="tab" data-v="scan"><span>${ic('qr')}</span><span>${t('tab_scan')}</span></button>
-    <button class="tab" data-act="tab" data-v="time" ${cur === 'time' ? 'aria-current="page"' : ''}>${ic('clock')}<span>${t('tab_time')}</span></button></nav>`;
+    <button class="tab" data-act="tab" data-v="time" ${cur === 'time' ? 'aria-current="page"' : ''}>${ic('clock')}<span>${t('tab_time')}</span></button>
+    <button class="tab" data-act="tab" data-v="more" ${cur === 'more' ? 'aria-current="page"' : ''}>${ic('user')}<span>${t('tab_more')}</span></button></nav>`;
 
   /* ---------- вход ---------- */
   function vLogin() {
@@ -298,6 +338,7 @@
     if (phone.replace(/\D/g, '').length < 9) { loginMsg(t('err_phone')); shakePin(); return; }
     U.busy = true; U.phone = phone; ls('mos-app-phone', phone);
     loginMsg(t('login_wait'), 'info');
+    scr.querySelector('.key--ok')?.classList.add('is-busy');
     try {
       await M.api('POST', 'auth/login', { phone, secret: U.pin });
       const r = await M.api('GET', 'me');
@@ -315,7 +356,7 @@
       const c = e.code;
       loginMsg(c === 'wrong' ? t('err_wrong') : c === 'wait' ? t('err_wait') : c === 'offline' ? t('err_offline') : c === 'phone' ? t('err_phone') : t('err_generic', { code: c }));
       shakePin(); buzz(false);
-    } finally { U.busy = false; }
+    } finally { U.busy = false; scr.querySelector('.key--ok')?.classList.remove('is-busy'); }
   }
   function shakePin() { const b = scr.querySelector('[data-el="pin"]'); if (!b) return; pinPaint(); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
 
@@ -326,7 +367,7 @@
       return `<div class="daybox"><div><div class="daybox__n" data-clock>${hms(d.worked())}</div>
         <div class="daybox__s">${d.state === 'break' ? t('day_on_break') : t('day_working_since', { t: hm(d.start) })}</div></div>
         <button class="btn btn--ghost-d btn--sm" data-act="break">${d.state === 'break' ? ic('play') + t('break_end') : ic('pause') + t('break_start')}</button></div>
-        <button class="btn btn--ghost-d btn--block" data-act="day-end">${ic('stop')}${t('day_end')}</button>`;
+        <button class="btn btn--ghost-d btn--block" data-act="day-end">${ic('stop')}${t('day_end')}</button>${canVan() && !vanChecked() ? vanBox() : ''}`;
     }
     if (d.state === 'ended') {
       return `<div class="daybox"><div><div class="daybox__n">${hmm(d.worked())}</div><div class="daybox__s">${t('day_ended_at', { t: hm(d.end) })}</div></div>
@@ -360,18 +401,21 @@
 
   function vToday() {
     const m = me(), list = D.list(), td = today();
-    const h = new Date().getHours();
-    const hi = h < 12 ? t('hello_morning') : h < 18 ? t('hello_day') : t('hello_evening');
+    const h = wHour(), st = D.status();
+    if (canVan()) need('kit', 10 * 60e3);   // проверка буса: сделана ли сегодня (сервер помнит и с другого телефона)
+    const hi = h >= 5 && h < 12 ? t('hello_morning') : h >= 12 && h < 18 ? t('hello_day') : t('hello_evening');
     const plates = new Set();
     for (const j of list?.jobs || []) if (j.date === td) { const v = D.jobView(j.id); const c = v && myCrew(v); if (c?.plate) plates.add(c.plate); }
-    const jobs = (list?.jobs || []).filter((j) => j.date >= td || !['done', 'closed'].includes(j.status));
+    const all = (list?.jobs || []).filter((j) => j.date >= td || !['done', 'closed'].includes(j.status));
+    const jobs = all.filter((j) => j.date <= addDays(td, 1)), later = all.length - jobs.length;
+    const noToday = !all.some((j) => j.date === td);
     const groups = [];
     for (const j of jobs) { let g = groups.find((x) => x.d === j.date); if (!g) groups.push(g = { d: j.date, list: [] }); g.list.push(j); }
     const body = !list
-      ? `<div class="empty"><p>${D.status().net ? t('loading') : t('no_data_offline')}</p></div>`
-      : groups.length
-        ? groups.map((g) => `<div class="row row--sb"><h2 class="h h--s">${esc(dayLabel(g.d))}</h2><span class="muted small">${tn('jobs_n', g.list.length)}</span></div>${g.list.map(jobCard).join('')}`).join('')
-        : `<div class="empty"><img src="${img3d('calendar')}" alt="" width="96" height="96"><p><b>${t('no_jobs')}</b><br>${t('no_jobs_sub')}</p></div>`;
+      ? (st.listErr ? errBox('list', st.listErr === 'offline') : skel(3))
+      : `${noToday ? `<div class="empty" data-empty="today"><img src="${img3d('calendar')}" alt="" width="96" height="96"><p><b>${t('no_jobs_today')}</b>${all.length ? '' : `<br>${t('no_jobs_sub')}`}</p></div>` : ''}
+        ${groups.map((g) => `<div class="row row--sb"><h2 class="h h--s">${esc(dayLabel(g.d))}</h2><span class="muted small">${tn('jobs_n', g.list.length)}</span></div>${g.list.map(jobCard).join('')}`).join('')}
+        ${later ? `<button class="btn btn--ghost btn--block" data-act="week">${t('week_more', { n: later })}${ic('chev')}</button>` : ''}`;
     return `${bar(`<img src="/brand/melbus-dark.svg" alt="MELBUS" width="112" height="24" class="bar__logo">`, '', false)}
       <main class="view"><section class="hello"><p class="hello__d">${esc(longDate(td))}</p><h1 class="hello__t">${esc(hi)},<br>${esc(firstName(m.name))}</h1>
         <p class="hello__r">${esc(roleName(m.role))}${plates.size ? ` · ${t('van')} ${esc([...plates].join(', '))}` : ''}</p>${dayBox()}</section>
@@ -380,8 +424,10 @@
 
   /* ---------- заказ ---------- */
   function vLoadingJob(id) {
-    const net = D.status().net;
-    return `${bar(t('job_t', { id: esc(id) }))}<main class="view"><div class="pad"><div class="empty"><p>${net ? t('loading') : t('job_not_saved')}</p></div></div></main>${tabs('job')}`;
+    const e = U.jobErr[id];
+    const body = !e ? skel(4) : e === 'offline'
+      ? `<div class="empty">${ic('warn', 'empty__ic')}<p>${t('job_not_saved')}</p><button class="btn btn--ghost" data-act="retry" data-v="job">${ic('sync')}${t('retry')}</button></div>` : errBox('job');
+    return `${bar(t('job_t', { id: esc(id) }))}<main class="view"><div class="pad">${body}</div></main>${tabs('job')}`;
   }
   const addrLine = (a) => [floorTxt(a.floor), Number(a.lift) ? t('lift_yes') : t('lift_no'), t(`house_${a.house ?? 0}`), t(`door_${a.door ?? 0}`)].join(' · ');
   function vJob(r) {
@@ -403,7 +449,7 @@
       const a = j[k];
       if (!a) return '';
       return `<div class="addr"><span class="ab${i ? ' ab--b' : ''}">${i ? 'B' : 'A'}</span><div><p class="addr__t">${esc(a.address)}</p><p class="addr__s">${esc(addrLine(a))}</p>
-        ${a.access_notes ? `<p class="addr__n">${esc(a.access_notes)}</p>` : ''}</div>
+        ${a.access_notes ? `<p class="addr__n">${esc(a.access_notes)}</p>` : ''}${a.client_note ? `<p class="addr__n addr__n--c"><b>${t('client_note')}</b> ${esc(a.client_note)}</p>` : ''}</div>
         <a class="nav-btn" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(a.address)}" target="_blank" rel="noopener" aria-label="${t('navigate')}">${ic('nav')}</a></div>`;
     }).filter(Boolean).join('<div class="sep"></div>');
     const incl = (j.changes || []).filter((c) => Number(c.included));
@@ -427,7 +473,7 @@
           <button data-act="go" data-v="items"${(j.items || []).length ? '' : ' disabled'}><img src="${img3d('wardM')}" alt="">${t('q_items')}</button>
           <button data-act="go" data-v="extra"><img src="${img3d('drill')}" alt="">${t('q_extra')}${waiting ? `<em class="dot">${waiting}</em>` : ''}</button>
           <button data-act="incident"><img src="${img3d('shield')}" alt="">${t('q_incident')}</button></div>
-        ${summary(j, mode)}
+        ${summary(j, mode)}${matCard(j)}
         ${incl.length ? `<div class="card"><p class="k">${t('included')}</p><ul class="incl">${incl.map((c) => `<li>${ic('check')}<span>${esc(c.title)}${Number(c.qty) > 1 ? ` × ${c.qty}` : ''}</span></li>`).join('')}</ul></div>` : ''}
         ${extras.length ? `<button class="card card--press" data-act="go" data-v="extra"><div class="row row--sb"><span class="k">${t('extra_works')}</span>${waiting ? `<span class="badge badge--amber">${t('wait_sign_n', { n: waiting })}</span>` : ''}</div>
           ${extras.map((c) => `<div class="row row--sb small"><span>${esc(c.title)}${Number(c.qty) > 1 ? ` × ${c.qty}` : ''}</span>${chBadge(c)}</div>`).join('')}</button>` : ''}
@@ -545,7 +591,7 @@
     if (k === 'unload') {
       const bx = boxesOf(j), n = bx.filter((b) => UNLOADED.includes(b.status)).length;
       const rooms = meta().rooms.map((rm) => [rm, bx.filter((b) => b.room === rm.id)]).filter(([, l]) => l.length);
-      body += meterHTML(n, bx.length, t('boxes_in_place')) + `<button class="btn btn--dark btn--block" data-act="scan" data-v="unload">${ic('qr')}${t('scan_and_carry')}</button>`;
+      body += meterHTML(n, bx.length, t('boxes_in_place')) + `<button class="btn btn--dark btn--block" data-act="scan" data-v="unload">${ic('qr')}${t('scan_and_carry')}</button><p class="muted small">${t('place_hint')}</p>`;
       if (rooms.length) body += `<div class="card"><p class="k">${t('by_rooms')}</p>${rooms.map(([rm, l]) => `<div class="roomrow"><i style="background:${rm.c}"></i><b>${esc(tr(rm.n))}</b><span class="muted">${l.filter((b) => UNLOADED.includes(b.status)).length} ${t('of')} ${l.length}</span></div>`).join('')}</div>`;
     }
     if (k === 'assemble') {
@@ -568,7 +614,7 @@
         <button class="btn btn--tape btn--block${miss.length ? ' is-off' : ''}" data-act="stage-cta"${miss.length ? ' aria-disabled="true"' : ''}>${esc(tr(d.cta))}</button>
         ${miss.length && soft ? `<button class="link link--c" data-act="stage-force">${t('continue_anyway')}</button>` : ''}`;
     }
-    return `${bar(`${t('step_n', { n: idx })}: ${esc(tr(d.t))}`, esc(j.id))}<main class="view"><div class="pad pad--dock">${body}</div></main><div class="dock">${dock}</div>`;
+    return `${bar(t('step_n', { n: idx }), `${esc(j.id)} · ${esc(j.client?.name || '')}`)}<main class="view"><div class="pad pad--dock">${body}</div></main><div class="dock">${dock}</div>`;
   }
 
   /* ---------- приёмка (шаг 9) ---------- */
@@ -586,7 +632,8 @@
     let body = `<p class="k">${t('step_of', { n: idx, of: j.stages.length })}</p><h1 class="h">${esc(tr(d.t))}</h1>
       <div class="card">${line(!bx.length || u >= bx.length, bx.length ? t('hand_boxes', { n: u, of: bx.length }) : t('hand_no_boxes'))}
         ${it.length ? line(itOk >= it.length, t('hand_items', { n: itOk, of: it.length })) : ''}
-        ${line(true, ex.length ? t('hand_extras', { n: ex.length }) : t('hand_no_extras'))}</div>
+        ${line(true, ex.length ? t('hand_extras', { n: ex.length }) : t('hand_no_extras'))}
+        ${lead && canMat(j) && !signed ? line(!!matState(j.id), matState(j.id) ? t('hand_mat_ok') : t('hand_mat_no')) + (matState(j.id) ? '' : `<button class="link" data-act="go" data-v="materials">${t('mat_enter')}</button>`) : ''}</div>
       <p class="k k--gap">${t('after_photos')}</p>${photoGrid(j, (p) => p.kind === 'after' && (p.stage === 9 || p.stage === 8), need, d.labels.map(tr), { job: j.id, stage: 9, kind: 'after' })}`;
     if (signed) {
       body += `<div class="approved">${ic('check')}<div><b>${t('hand_signed')}</b><small>${t('done_at', { t: hm(s.ended_at) })}${j.rating ? ` · ${t('rating')}: ${j.rating}/5` : ''}</small></div><span></span></div>`;
@@ -612,7 +659,7 @@
       if (j.due > 0 && !h.method) miss.push(t('need_method'));
       dock = `${miss.length ? `<p class="dock__hint">${t('to_continue')}: ${esc(miss.join(', '))}</p>` : ''}<button class="btn btn--tape btn--block${miss.length ? ' is-off' : ''}" data-act="hand-sign"${miss.length ? ' aria-disabled="true"' : ''}>${ic('pen')}${t('client_signs')}</button>`;
     }
-    return `${bar(`${t('step_n', { n: idx })}: ${esc(tr(d.t))}`, esc(j.id))}<main class="view"><div class="pad pad--dock">${body}</div></main>${dock ? `<div class="dock">${dock}</div>` : ''}`;
+    return `${bar(t('step_n', { n: idx }), `${esc(j.id)} · ${esc(j.client?.name || '')}`)}<main class="view"><div class="pad pad--dock">${body}</div></main>${dock ? `<div class="dock">${dock}</div>` : ''}`;
   }
   const amountGr = (v) => { const n = parseFloat(String(v || '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0; };
 
@@ -737,30 +784,266 @@
       <button class="btn btn--dark btn--block${c.kind && (c.text.trim() || c.ph) ? '' : ' is-off'}" data-act="in-send">${t('incident_send')}</button>`, 'sheet--inc');
   }
 
+  /* ═══════ этап 2: проверка буса, материалы, наличные, выходные ═══════ */
+  const num = (n) => new Intl.NumberFormat('ru-RU').format(Number(n) || 0).replace(/[\u00A0\u202F]/g, ' ');
+  const dt = (at) => new Intl.DateTimeFormat(LOC[L], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ }).format(new Date(at));
+  // проверку буса делает водитель или бригадир (по должности или по роли в сегодняшнем заказе)
+  const canVan = () => ['driver', 'lead', ...OFFICE].includes(me().role) || (D.list()?.jobs || []).some((j) => j.date === today() && ['driver', 'lead'].includes(j.my_role));
+  const kitData = () => D.res('kit').data || null;
+  const kitList = () => kitData()?.kit || meta().van_kit || [];
+  function vanList() {
+    const k = kitData();
+    if (k?.vans?.length) return k.vans;
+    const seen = new Map();   // без сети и без кэша — хотя бы бус из своих заказов
+    for (const j of D.list()?.jobs || []) if (j.my_van_id && !seen.has(j.my_van_id)) seen.set(j.my_van_id, { id: j.my_van_id, name: '', plate: j.my_plate || '', odometer: null });
+    return [...seen.values()];
+  }
+  const myVan = () => kitData()?.my_van || (D.list()?.jobs || []).find((j) => j.date === today() && j.my_van_id)?.my_van_id || (vanList().length === 1 ? vanList()[0].id : '');
+  /** проверка буса за этот рабочий день: из очереди телефона, с сервера или из памяти телефона */
+  function vanChecked() {
+    const live = (at) => Date.now() - Date.parse(at) < 16 * 3.6e6;
+    const q = D.queued('van_check').pop();
+    if (q) return { at: q.at, van: q.p.van, missing: q.p.missing || [], ok: q.p.ok || [], odo: q.p.odo || null, fuel: q.p.fuel ?? null, note: q.p.note || '' };
+    const c = kitData()?.last_check;
+    if (c && live(c.at)) return { at: c.at, van: c.van_id, missing: c.missing || [], ok: c.ok || [], odo: c.odo || null, fuel: c.fuel ?? null, note: c.note || '' };
+    const l = lsJ(`mos-app-van:${me().id}`);
+    return l && live(l.at) ? l : null;
+  }
+  function vanDraft() {
+    if (!U.van) {
+      const c = vanChecked();
+      U.van = lsJ('mos-app-van-d') || (c ? { van: c.van, odo: c.odo ? String(c.odo) : '', fuel: c.fuel, ok: [...c.ok], note: c.note || '' } : { van: '', odo: '', fuel: null, ok: [], note: '' });
+    }
+    if (!U.van.van) U.van.van = myVan() || '';
+    return U.van;
+  }
+  const saveVan = () => lsJ('mos-app-van-d', U.van);
+  const vanBox = () => {
+    if (!canVan()) return '';
+    const c = vanChecked();
+    return c ? `<button class="vanbox vanbox--ok" data-act="go-van"><span><b>${t('van_done_at', { t: hm(c.at) })}</b>${c.missing.length ? t('van_done_miss', { n: c.missing.length }) : t('van_done_ok')}</span>${ic('chev', 'i18')}</button>`
+      : `<div class="vanbox"><span><b>${t('van_todo')}</b></span><button class="btn btn--tape btn--sm" data-act="go-van">${t('van_todo_btn')}</button></div>`;
+  };
+  function vVan() {
+    const kr = need('kit', 5 * 60e3), d = vanDraft(), kit = kitList(), vans = vanList(), done = vanChecked();
+    const van = vans.find((v) => v.id === d.van);
+    if (!kit.length || !vans.length) {   // первый запуск без сети: нет ни списка снаряжения, ни бусов
+      return `${bar(t('van_t'))}<main class="view"><div class="pad">${kr.loading || (!kr.error && !kr.t) ? skel(5, 'sks--rows') : kr.error && kr.error !== 'offline' ? errBox('kit')
+        : `<div class="empty">${ic('warn', 'empty__ic')}<p>${t('van_no_vans')}</p><button class="btn btn--ghost" data-act="retry" data-v="kit">${ic('sync')}${t('retry')}</button></div>`}</div></main>`;
+    }
+    const miss = kit.filter((x) => !d.ok.includes(x.i)).length, none = miss === kit.length;
+    const low = d.odo && van?.odometer && Number(d.odo) < Number(van.odometer);
+    const hint = !van ? t('van_pick_need') : none ? t('van_need_kit') : miss ? t('van_missing_hint', { n: miss }) : '';
+    const off = !van || none;
+    return `${bar(t('van_t'), van ? esc([van.name, van.plate].filter(Boolean).join(' · ')) : '')}
+      <main class="view"><div class="pad pad--dock"><h1 class="h">${t('van_t')}</h1><p class="muted lead">${t('van_sub')}</p>
+      ${done ? `<div class="note note--info">${t('van_again', { t: hm(done.at) })}</div>` : ''}
+      ${vans.length > 1 || !van ? `<p class="k">${t('van_pick')}</p><div class="vans" role="group" aria-label="${t('van_pick')}">${vans.map((v) => `<button class="pick" data-act="van-pick" data-v="${esc(v.id)}" aria-pressed="${v.id === d.van}">${esc(v.plate || v.name)}${v.name && v.plate ? `<small>${esc(v.name)}</small>` : ''}</button>`).join('')}</div>` : ''}
+      <div class="card"><label class="fld"><span>${t('van_odo')}</span><span class="fld__in"><input type="text" inputmode="numeric" data-el="van-odo" value="${esc(d.odo)}" maxlength="7" placeholder="${van?.odometer ? esc(String(van.odometer)) : '0'}" autocomplete="off"><em>${t('km')}</em></span></label>
+        <p class="${low ? 'hint-warn' : 'muted small'}" data-el="van-odo-hint">${van?.odometer ? t(low ? 'van_odo_low' : 'van_odo_last', { n: num(van.odometer) }) : ''}</p>
+        <p class="k">${t('van_fuel')}</p>
+        <div class="fuel" role="group" aria-label="${t('van_fuel')}">${[0, 1, 2, 3, 4].map((n) => `<button data-act="van-fuel" data-v="${n}" aria-pressed="${d.fuel === n}"><i style="--f:${n * 25}%"></i>${t(`fuel_${n}`)}</button>`).join('')}</div></div>
+      <div class="row row--sb"><p class="k">${t('van_kit')}</p><button class="btn btn--ghost btn--sm" data-act="van-all">${ic('check')}${miss ? t('van_all') : t('van_none')}</button></div>
+      <div class="checks">${kit.map((x) => `<button class="check${d.ok.includes(x.i) ? ' on' : ''}" data-act="van-kit" data-v="${x.i}" aria-pressed="${d.ok.includes(x.i)}"><i>${ic('check')}</i><span>${esc(tr(x.t))}</span></button>`).join('')}</div>
+      <label class="fld"><span>${t('van_note')}</span><textarea class="ta" data-el="van-note" maxlength="500" placeholder="${esc(t('van_note_ph'))}">${esc(d.note)}</textarea></label>
+      </div></main>
+      <div class="dock">${hint ? `<p class="dock__hint">${hint}</p>` : ''}
+        <button class="btn btn--tape btn--block${off ? ' is-off' : ''}" data-act="van-send"${off ? ' aria-disabled="true"' : ''}>${miss && !none ? t('van_send_miss', { n: miss }) : ic('check') + t('van_send_ok')}</button></div>`;
+  }
+
+  // «сколько ушло материалов» — только бригадир, после выгрузки (сервер: событие materials)
+  const matList = () => kitData()?.materials || [];
+  const canMat = (j) => isLead() && Number(j.level) > 1;
+  function matState(id) {
+    const q = D.queued('materials').filter((e) => e.job === id).pop();
+    if (q) { const items = (q.p.items || []).filter((x) => Number(x.qty) > 0); return { at: q.at, q: Object.fromEntries(items.map((x) => [x.item_id, x.qty])), none: !items.length }; }
+    return lsJ(`mos-app-mat:${id}`);
+  }
+  function matDraft(j) {
+    const prev = matState(j.id);
+    const m = (U.mat[j.id] ||= { q: { ...(prev?.q || {}) }, first: !prev });
+    if (m.first && !m.pre && matList().length) {   // подсказка: белых коробок ушло столько, сколько наклеек на заказе
+      const std = matList().find((x) => x.code === 'box_std'), n = boxesOf(j).length;
+      m.pre = true;
+      if (std && n && m.q[std.id] == null) m.q[std.id] = n;
+    }
+    return m;
+  }
+  const matCard = (j) => {
+    const s7 = stageOf(j, 7);
+    if (!canMat(j) || !s7 || !isClosed(s7)) return '';
+    const s = matState(j.id);
+    return `<button class="card card--press" data-act="go" data-v="materials"><div class="row row--sb"><span class="k">${t('mat_t')}</span>
+      <span class="badge ${s ? 'badge--ok' : 'badge--amber'}">${s ? (s.none ? t('mat_none') : t('mat_done', { t: hm(s.at) })) : t('mat_todo')}</span></div><p class="small muted">${t('mat_card_sub')}</p></button>`;
+  };
+  function vMaterials(r) {
+    const j = D.jobView(r.id);
+    if (!j) return vLoadingJob(r.id);
+    if (!canMat(j)) { setTimeout(() => go('job', { id: r.id }, { replace: true, back: true })); return ''; }
+    const kr = need('kit', 5 * 60e3), list = matList();
+    const head = `${bar(t('mat_t'), `${esc(j.id)} · ${esc(j.client?.name || '')}`)}<main class="view"><div class="pad pad--dock"><h1 class="h">${t('mat_h')}</h1><p class="muted lead">${t('mat_sub')}</p>`;
+    if (!list.length) return `${head}${kr.error ? errBox('kit', kr.error === 'offline') : skel(5, 'sks--rows')}</div></main>`;
+    const m = matDraft(j), any = list.some((x) => Number(m.q[x.id]) > 0);
+    return `${head}${list.map((x) => {
+      const q = Number(m.q[x.id]) || 0;
+      return `<div class="mrow${q ? ' on' : ''}"><span><b>${esc(tr(x.name))}</b><small>${esc(tr(x.unit))}</small></span>
+        <span class="stp"><button class="ib ib--l" data-act="mat-dec" data-v="${esc(x.id)}" aria-label="${t('less')}"${q ? '' : ' disabled'}>${ic('minus')}</button>
+          <input type="text" inputmode="decimal" data-el="mat-q" data-id="${esc(x.id)}" value="${q ? String(q).replace('.', L === 'en' ? '.' : ',') : ''}" placeholder="0" maxlength="6" aria-label="${esc(tr(x.name))}" autocomplete="off">
+          <button class="ib ib--d" data-act="mat-inc" data-v="${esc(x.id)}" aria-label="${t('add')}">${ic('plus')}</button></span></div>`;
+    }).join('')}</div></main>
+      <div class="dock"><p class="dock__hint"${any ? ' hidden' : ''}>${t('mat_hint')}</p><button class="btn btn--tape btn--block${any ? '' : ' is-off'}" data-act="mat-send"${any ? '' : ' aria-disabled="true"'}>${t('mat_save')}</button>
+        <button class="link link--c" data-act="mat-none">${t('mat_none')}</button></div>`;
+  }
+
+  // наличные на руках — только бригадир (оплаты cash, принятые в приложении, минус сданное менеджеру)
+  function vCash() {
+    if (!isLead()) { setTimeout(() => go('today', {}, { root: true, back: true })); return ''; }
+    const r = need('cash', 30e3), c = r.data;
+    const wait = D.queued('payment').filter((e) => e.pending && e.p.method === 'cash').reduce((a, e) => a + Number(e.p.amount || 0), 0);
+    const lst = (rows) => `<div class="lst">${rows.join('')}</div>`;
+    return `${bar(t('cash_t'))}<main class="view">
+      <section class="hello"><p class="hello__d">${t('cash_left')}</p><div class="hello__t hello__t--n" data-cash>${c ? zl(c.left) : '—'}</div>
+        ${c ? `<p class="hello__r">${t('cash_sum', { a: zl(c.taken), b: zl(c.handed) })}</p>` : ''}${wait ? `<p class="hello__warn">${ic('sync')}${t('cash_pending', { a: zl(wait) })}</p>` : ''}</section>
+      <div class="pad">${resBody('cash', r, (x) => `<div class="note note--info"><b>${t('cash_how_t')}</b>${t('cash_how')}</div>
+        <div class="card"><p class="k">${t('cash_in')}</p>${(x.payments || []).length ? lst(x.payments.map((p) => `<div class="lst__r"><span><b>${esc(p.client || '—')}</b><small>${esc(dt(p.paid_at))} · ${esc(p.job_id)}</small></span><span>+${zl(p.amount)}</span></div>`)) : `<p class="muted small">${t('cash_in_empty')}</p>`}</div>
+        <div class="card"><p class="k">${t('cash_out')}</p>${(x.handovers || []).length ? lst(x.handovers.map((h) => `<div class="lst__r"><span><b>${esc(dt(h.at))}</b><small>${[h.by_name ? t('cash_to', { n: h.by_name }) : '', h.note || ''].filter(Boolean).map(esc).join(' · ')}</small></span><span class="minus">−${zl(h.amount)}</span></div>`)) : `<p class="muted small">${t('cash_out_empty')}</p>`}</div>`, 4)}</div></main>`;
+  }
+
+  // выходной и отпуск: свои просьбы и их статус; новая просьба — событие off_ask (уходит и без сети — из очереди)
+  const dRange = (a, b) => (!b || a === b ? shortDate(a) : `${shortDate(a)} – ${shortDate(b)}`);
+  const dayCount = (a, b) => Math.round((Date.parse(`${b || a}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5) + 1;
+  function offItems() {
+    const srv = D.res('off').data?.off || [], ids = new Set(srv.map((x) => x.id));
+    const local = D.queued('off_ask').filter((e) => !ids.has(e.id)).map((e) => ({ id: e.id, from_date: e.p.from, to_date: e.p.to || e.p.from, kind: e.p.kind || 'off', note: e.p.note || '', status: e.pending ? 'queue' : 'asked' }));
+    return [...local.reverse(), ...srv];
+  }
+  function vOff() {
+    const r = need('off', 30e3), list = offItems();
+    const cls = { ok: 'badge--ok', no: 'badge--red', asked: 'badge--amber' };
+    const row = (x) => `<div class="lst__r"><span><b>${esc(dRange(x.from_date, x.to_date))}</b><small>${t(`off_k_${['off', 'vacation', 'sick'].includes(x.kind) ? x.kind : 'off'}`)} · ${tn('days_n', dayCount(x.from_date, x.to_date))}${x.note ? ` · ${esc(x.note)}` : ''}</small></span>
+      <span class="badge ${cls[x.status] || ''}">${t(`off_s_${['ok', 'no', 'asked', 'queue'].includes(x.status) ? x.status : 'asked'}`)}</span></div>`;
+    const body = list.length ? `<div class="card"><div class="lst">${list.map(row).join('')}</div></div>`
+      : r.data ? `<div class="empty"><img src="${img3d('calendar')}" alt="" width="96" height="96"><p><b>${t('off_empty')}</b><br>${t('off_empty_sub')}</p></div>`
+        : r.error ? errBox('off', r.error === 'offline') : skel(3, 'sks--rows');
+    return `${bar(t('off_t'))}<main class="view"><div class="pad pad--dock"><h1 class="h">${t('off_t')}</h1><p class="muted lead">${t('off_sub')}</p>${body}</div></main>
+      <div class="dock"><button class="btn btn--tape btn--block" data-act="off-new">${ic('plus')}${t('off_new')}</button></div>`;
+  }
+  function offSheet() {
+    const o = (U.off ||= { kind: 'off', from: addDays(today(), 1), to: addDays(today(), 1), note: '' });
+    sheet(`<p class="sheet__t">${t('off_new')}</p>
+      <div class="seg seg--l" role="group" aria-label="${t('off_kind')}">${['off', 'vacation', 'sick'].map((k) => `<button data-act="off-kind" data-v="${k}" aria-pressed="${o.kind === k}">${t(`off_k_${k}`)}</button>`).join('')}</div>
+      <div class="grid2"><label class="fld"><span>${t('off_from')}</span><input type="date" data-el="off-from" value="${esc(o.from)}" min="${addDays(today(), -30)}"></label>
+        <label class="fld"><span>${t('off_to')}</span><input type="date" data-el="off-to" value="${esc(o.to || o.from)}" min="${esc(o.from)}"></label></div>
+      <label class="fld"><span>${t('off_note')}</span><input type="text" data-el="off-note" maxlength="300" value="${esc(o.note)}" placeholder="${esc(t('off_note_ph'))}" autocomplete="off"></label>
+      <button class="btn btn--tape btn--block" data-act="off-send">${t('off_send')}</button>`, 'sheet--off');
+  }
+
   /* ---------- «Мой день» ---------- */
+  const monday = (ymd) => addDays(ymd, -((new Date(`${ymd}T12:00:00Z`).getUTCDay() + 6) % 7));
+  const wdShort = (ymd) => new Intl.DateTimeFormat(LOC[L], { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${ymd}T12:00:00Z`));
+  const place = (a) => String(a || '—').replace(/^Warszawa,\s*/i, '');
+  const agenda = (rows) => `<div class="agenda">${rows.map((j) => `<button class="ag" data-act="open-job" data-v="${esc(j.id)}"><span class="ag__d">${Number(j.date.slice(8))}<small>${esc(wdShort(j.date))}</small></span>
+    <span class="ag__t"><b>${esc(j.window || '—')} · ${esc(j.client || '—')}</b><small>${esc(place(j.addr_from))} → ${esc(place(j.addr_to))} · ${esc(levelName(j.level))}</small></span>${ic('chev')}</button>`).join('')}</div>`;
   function vTime() {
-    const d = dayState(), hrs = D.S.hours;
-    const month = `${today().slice(0, 7)}-01`;
-    if (D.status().net && (!hrs || hrs.from !== month || Date.now() - hrs.t > 60e3)) D.loadHours(month).catch(() => null);
-    const started = d.state !== 'none';
-    const days = (hrs?.from === month ? hrs.days : []).filter((x) => Number(x.hours) > 0).reverse();
-    return `${bar(t('my_day'), esc(longDate(today())), false)}
-      <main class="view"><section class="hello"><p class="hello__d">${t('worked_today')}</p><div class="hello__t hello__t--n" data-clock>${started ? hms(d.worked()) : '0:00:00'}</div>
-        <p class="hello__r">${started ? `${t('started_at', { t: hm(d.start) })}${d.breaks ? ` · ${tn('breaks_n', d.breaks)}` : ''}${d.end ? ` · ${t('ended_at', { t: hm(d.end) })}` : ''}` : t('day_not_started')}</p>
-        ${d.state === 'running' || d.state === 'break' ? `<div class="grid2"><button class="btn btn--ghost-d" data-act="break">${d.state === 'break' ? ic('play') + t('break_end') : ic('pause') + t('break_start')}</button><button class="btn btn--tape" data-act="day-end">${t('day_end')}</button></div>`
-          : d.state === 'none' ? `<button class="btn btn--tape btn--block" data-act="day-start">${ic('play')}${t('day_start')}</button>` : ''}</section>
-      <div class="pad"><div class="card"><div class="row row--sb"><span class="k">${t('this_month')}</span><span class="big big--s">${hrs?.from === month ? fmtH(hrs.total) : '—'}</span></div>
-        ${days.length ? `<div class="days">${days.map((x) => `<div class="row row--sb"><span>${esc(longDate(x.date))}</span><b>${fmtH(x.hours)}</b></div>`).join('')}</div>` : `<p class="muted small">${hrs ? t('no_hours') : D.status().net ? t('loading') : t('no_data_offline')}</p>`}
-        <p class="muted small">${t('hours_note')}</p></div>
-        <div class="card"><p class="k">${t('settings')}</p><p class="small"><b>${esc(me().name)}</b> · ${esc(roleName(me().role))}<br><span class="muted">${esc(me().phone || '')}</span></p>
-          <div class="langs" role="group" aria-label="${t('language')}">${LANGS.map((l) => `<button data-act="lang" data-v="${l}" aria-pressed="${l === L}">${LNAME[l]}</button>`).join('')}</div>
-          <button class="btn btn--ghost btn--block" data-act="logout">${ic('out')}${t('logout')}</button></div>
-        <p class="muted small">${t('geo_note')}</p></div></main>${tabs('time')}`;
+    const d = dayState(), td = today(), week = U.timeTab === 'week';
+    const hr = need('hours'), days = hr.data?.days || [];
+    const started = d.state !== 'none', live = d.state === 'running' || d.state === 'break';
+    const runDate = live ? wDate(new Date(d.start)) : '';
+    // «день не закрыт» — с сервера (app/hours: open), кроме дня, который идёт сейчас
+    const open = days.filter((x) => x.open && x.date !== runDate).map((x) => x.date);
+    if (d.stale && !open.includes(d.stale)) open.push(d.stale);
+    const warnOpen = open.length ? `<p class="hello__warn" data-open-day>${ic('warn')}${t('day_stale', { d: open.map(shortDate).join(', ') })}</p>` : '';
+    const seg = `<div class="seg2" role="group" aria-label="${t('my_day')}"><button data-act="time-tab" data-v="day" aria-pressed="${!week}">${t('today')}</button><button data-act="time-tab" data-v="week" aria-pressed="${week}">${t('seg_week')}</button></div>`;
+    const list = D.list()?.jobs || [];
+    let hero, body;
+    if (!week) {
+      const mine = list.filter((j) => j.date === td);
+      hero = `<p class="hello__d">${t('worked_today')}</p><div class="hello__t hello__t--n" data-clock>${started ? hms(d.worked()) : '0:00:00'}</div>
+        <p class="hello__r">${started ? `${t('started_at', { t: hm(d.start) })}${d.breaks ? ` · ${tn('breaks_n', d.breaks)}` : ''}${d.end ? ` · ${t('ended_at', { t: hm(d.end) })}` : ''}` : t('day_not_started')}</p>${warnOpen}
+        ${live ? `<div class="grid2"><button class="btn btn--ghost-d" data-act="break">${d.state === 'break' ? ic('play') + t('break_end') : ic('pause') + t('break_start')}</button><button class="btn btn--tape" data-act="day-end">${t('day_end')}</button></div>`
+          : `<button class="btn btn--tape btn--block" data-act="day-start">${ic('play')}${d.state === 'ended' ? t('day_again') : t('day_start')}</button>`}
+        ${started && canVan() ? vanBox() : ''}`;
+      body = `<div class="row row--sb"><h2 class="h h--s">${t('today')}</h2><span class="muted small">${tn('jobs_n', mine.length)}</span></div>
+        ${mine.length ? agenda(mine) : `<p class="muted small" data-empty="day">${t('no_jobs_today')}</p>`}
+        <p class="muted small">${t('geo_note')}</p>`;
+    } else {
+      need('off', 5 * 60e3);
+      const mon = monday(td), hOf = (ymd) => (ymd === runDate ? d.worked() / 3.6e6 : Number(days.find((x) => x.date === ymd)?.hours || 0));
+      const wk = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+      const max = Math.max(8, ...wk.map(hOf)), total = wk.reduce((a, x) => a + hOf(x), 0);
+      const month = days.filter((x) => x.date.startsWith(td.slice(0, 7))).reduce((a, x) => a + (x.date === runDate ? hOf(x.date) : Number(x.hours || 0)), 0);
+      const offs = (D.res('off').data?.off || []).filter((o) => o.status === 'ok');
+      const rows = wk.map((x) => {
+        const h = hOf(x), o = offs.find((y) => y.from_date <= x && y.to_date >= x);
+        return `<div class="wk__r${x === td ? ' is-today' : ''}${h ? '' : ' is-zero'}"><span>${esc(longDate(x))}${open.includes(x) ? ` <em class="badge badge--amber">${t('day_open_badge')}</em>` : ''}${o ? ` <em class="badge badge--tape">${t(`off_k_${['off', 'vacation', 'sick'].includes(o.kind) ? o.kind : 'off'}`)}</em>` : ''}</span>
+          <b>${h ? fmtH(h) : '—'}</b>${h ? `<div class="wk__bar"><i style="width:${Math.min(100, (h / max) * 100).toFixed(1)}%"></i></div>` : ''}</div>`;
+      }).join('');
+      const next = list.filter((j) => j.date >= td);
+      hero = `<p class="hello__d">${t('week_t')} · ${esc(dRange(mon, wk[6]))}</p><div class="hello__t hello__t--n" data-week-total>${hr.data ? fmtH(total) : '—'}</div>
+        <p class="hello__r">${t('this_month')}: ${hr.data ? fmtH(month) : '—'}</p>${warnOpen}`;
+      body = `${hr.data ? `<div class="card"><div class="wk">${rows}</div><p class="muted small">${t('hours_note')}</p></div>` : hr.error ? errBox('hours', hr.error === 'offline') : skel(4, 'sks--rows')}
+        <div class="row row--sb"><h2 class="h h--s">${t('week_jobs')}</h2><span class="muted small">${next.length ? tn('jobs_n', next.length) : ''}</span></div>
+        ${next.length ? agenda(next) : `<p class="muted small" data-empty="week">${t('week_no_jobs')}</p>`}`;
+    }
+    return `${bar(t('my_day'), esc(longDate(td)), false)}<main class="view"><section class="hello">${seg}${hero}</section><div class="pad">${body}</div></main>${tabs('time')}`;
+  }
+
+  /* ---------- «Ещё»: профиль, наличные, проверка буса, выходные, Telegram, стандарты, язык, выход ---------- */
+  const APP_V = '2.0';
+  const tgCard = (m) => (m.tg
+    ? `<div class="card" data-tg="on"><div class="row"><span class="rowb__i">${ic('tg')}</span><span class="rowb__t"><b>${t('tg_on')}</b></span></div><p class="small muted">${t('tg_on_sub')}</p>
+        <button class="btn btn--ghost btn--block" data-act="tg-off">${t('tg_unlink')}</button></div>`
+    : `<div class="card" data-tg="off"><div class="row"><span class="rowb__i">${ic('tg')}</span><span class="rowb__t"><b>${t('tg_offer')}</b></span></div><p class="small muted">${t('tg_offer_sub')}</p>
+        <button class="btn btn--dark btn--block" data-act="tg-link">${ic('tg')}${t('tg_link')}</button></div>`);
+  function vMore() {
+    const m = me(), st = D.status(), pub = need('pub', 10 * 60e3).data;
+    if (isLead()) need('cash', 60e3);
+    if (canVan()) need('kit', 10 * 60e3);
+    need('off', 5 * 60e3);
+    const cash = D.res('cash').data, vc = canVan() ? vanChecked() : null;
+    const wait = offItems().filter((x) => x.status === 'asked' || x.status === 'queue').length;
+    const row = (act, v, icon, title, sub) => `<button class="rowb" data-act="${act}"${v ? ` data-v="${v}"` : ''}><span class="rowb__i">${ic(icon)}</span><span class="rowb__t"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span><span></span>${ic('chev')}</button>`;
+    return `${bar(t('tab_more'), '', false)}<main class="view"><div class="pad">
+      <div class="card who"><span class="who__i">${esc(String(m.name || '?').slice(0, 1))}</span><span><b>${esc(m.name)}</b><small>${esc(roleName(m.role))}${m.phone ? ` · ${esc(m.phone)}` : ''}</small></span></div>
+      <div class="card rows">
+        ${isLead() ? row('go-x', 'cash', 'cash', t('cash_t'), cash ? t('more_cash_sub', { a: zl(cash.left) }) : '') : ''}
+        ${canVan() ? row('go-van', '', 'van', t('van_t'), vc ? `${t('van_done_at', { t: hm(vc.at) })} · ${vc.missing.length ? t('van_done_miss', { n: vc.missing.length }) : t('van_done_ok')}` : t('more_van_no')) : ''}
+        ${row('go-x', 'off', 'cal', t('off_t'), wait ? t('more_off_wait', { n: wait }) : t('more_off_ask'))}
+        ${row('go-x', 'rules', 'book', t('rules_t'), t('more_rules_sub'))}
+        ${row('sync-now', '', 'sync', t('send_now'), st.pending ? t('net_waiting', { n: st.pending }) : t('sync_clean'))}
+      </div>
+      ${pub?.tg_bot && !U.tgGone ? tgCard(m) : ''}
+      <div class="card"><p class="k">${t('language')}</p><div class="langs" role="group" aria-label="${t('language')}">${LANGS.map((l) => `<button data-act="lang" data-v="${l}" aria-pressed="${l === L}">${LNAME[l]}</button>`).join('')}</div></div>
+      <button class="btn btn--ghost btn--block" data-act="logout">${ic('out')}${t('logout')}</button>
+      <p class="ver">MELBUS · ${APP_V}</p></div></main>${tabs('more')}`;
+  }
+  function tgSheet(url, minutes) {
+    sheet(`<p class="sheet__t">${t('tg_sheet_t')}</p><ol class="tgs"><li>${t('tg_step1')}</li><li>${t('tg_step2')}</li></ol><p class="muted small">${t('tg_valid', { n: minutes })}</p>
+      <a class="btn btn--tape btn--block" href="${esc(url)}" target="_blank" rel="noopener" data-tg-url>${ic('tg')}${t('tg_open')}</a>
+      <button class="btn btn--ghost btn--block" data-act="tg-done">${t('ready')}</button>`, 'sheet--tg');
+    tgPoll();
+  }
+  // пока открыт лист со ссылкой (и когда человек вернулся из Telegram) — проверяем, привязался ли
+  let tgT = 0, tgN = 0;
+  function tgPoll(once) {
+    clearTimeout(tgT);
+    if (!once) tgN = 0;
+    const tick = async () => {
+      const m = await D.loadMe().catch(() => null);
+      if (m?.tg) { if (ov.querySelector('.sheet--tg')) closeSheet(); render(false); toast(t('tg_on')); return; }
+      if (!once && ov.querySelector('.sheet--tg') && ++tgN < 40) tgT = setTimeout(tick, 3000);
+    };
+    tgT = setTimeout(tick, once ? 0 : 3000);
+  }
+  /* ---------- «Стандарты MELBUS»: 12 правил (тексты в i18n.js — открываются без сети) ---------- */
+  function vRules() {
+    return `${bar(t('rules_t'))}<main class="view"><div class="pad"><h1 class="h">${t('rules_t')}</h1><p class="muted lead">${t('rules_sub')}</p>
+      <ol class="rules">${(DICT.rules || []).map((x, i) => `<li><span>${pad2(i + 1)}</span><p>${esc(x[L] || x.pl)}</p></li>`).join('')}</ol></div></main>`;
   }
   const LNAME = { pl: 'Polski', en: 'English', ru: 'Русский', uk: 'Українська' };
 
   /* ---------- отрисовка ---------- */
-  const VIEWS = { today: vToday, job: vJob, stage: vStage, items: vItems, extra: vExtra, time: vTime };
+  const VIEWS = { today: vToday, job: vJob, stage: vStage, items: vItems, extra: vExtra, time: vTime, van: vVan, materials: vMaterials, cash: vCash, off: vOff, more: vMore, rules: vRules };
   let dirty = false, softT = 0;
   function render(anim = 'fwd') {
     dirty = false;
@@ -771,6 +1054,7 @@
     const r = route();
     const prev = scr.querySelector('.view'), keep = anim === false && prev ? prev.scrollTop : 0;
     scr.innerHTML = (VIEWS[r.name] || vToday)(r);
+    bindFiles(scr);
     updateNet();
     const view = scr.querySelector('.view');
     if (view) {
@@ -810,6 +1094,7 @@
 
   function go(name, params = {}, opt = {}) {
     closeOverlays();
+    U.lockT = Date.now() + 320;
     const r = { name, ...params };
     if (opt.root) U.R = name === 'today' ? [r] : [{ name: 'today' }, r];
     else if (opt.replace) U.R[U.R.length - 1] = r;
@@ -818,11 +1103,13 @@
     render(opt.back ? 'back' : 'fwd');
   }
   // свежая карточка заказа с сервера (не чаще раза в 5 с)
-  function fresh(id) {
+  function fresh(id, force) {
     const c = D.S.jobs[id];
-    if (!D.status().net || (c && Date.now() - c.t < 5000 && c.lang === L)) return;
-    D.refreshJob(id).catch((e) => {
-      if (e.status === 404 && route().id === id) { toast(t('job_gone'), 'warn'); go('today', {}, { root: true, back: true }); }
+    if (!force && c && ((Date.now() - c.t < 5000 && c.lang === L) || !D.status().net)) return;   // без сети — то, что в телефоне
+    delete U.jobErr[id];
+    D.refreshJob(id).then(() => { if (!c && route().id === id) render(false); }).catch((e) => {
+      if (e.status === 404 && route().id === id) { toast(t('job_gone'), 'warn'); go('today', {}, { root: true, back: true }); return; }
+      if (!D.S.jobs[id]) { U.jobErr[id] = e.code === 'offline' ? 'offline' : 'error'; if (route().id === id) render(false); }
     });
   }
   function back() {
@@ -844,7 +1131,7 @@
     ov.insertAdjacentHTML('beforeend', `<div class="menu-bg" data-act="menu-close"></div><div class="menu" role="menu">
       <p class="menu__h">${ic('globe', 'i16')}${t('language')}</p><div class="langs langs--m">${LANGS.map((l) => `<button data-act="lang" data-v="${l}" aria-pressed="${l === L}">${l.toUpperCase()}</button>`).join('')}</div>
       <button data-act="sync-now" role="menuitem">${ic('sync', 'i18')}<span>${t('send_now')}</span>${n ? `<b class="menu__n">${n}</b>` : ''}</button>
-      <button data-act="go-time" role="menuitem">${ic('clock', 'i18')}<span>${t('my_day')}</span></button>
+      <button data-act="go-x" data-v="rules" role="menuitem">${ic('book', 'i18')}<span>${t('rules_t')}</span></button>
       <button data-act="logout" role="menuitem">${ic('out', 'i18')}<span>${t('logout')}</span></button></div>`);
   }
 
@@ -855,12 +1142,13 @@
       D.act('day_start', null, consent ? { consent: true } : {}, { geo: true });
       buzz(true); render(false);
       toast(t('day_started', { t: hm(new Date()) }));
+      if (canVan() && !vanChecked()) go('van');   // водитель и бригадир: сразу проверка буса (можно отложить кнопкой «назад»)
     };
     if (ls(key) || me().monitoring_ok) { go2(false); return; }
     const s = sheet(`<img src="${img3d('pin')}" alt="" width="72" height="72" class="sheet__img"><p class="sheet__t">${t('consent_t')}</p>
       <p class="consent">${t('consent_p1')}</p><p class="consent">${t('consent_p2')}</p><p class="consent muted">${t('consent_p3')}</p>
       <button class="btn btn--tape btn--block" data-act="consent-ok">${t('consent_ok')}</button>`, 'sheet--consent');
-    s.querySelector('[data-act="consent-ok"]').addEventListener('click', (e) => { e.stopPropagation(); ls(key, new Date().toISOString()); closeSheet(); go2(true); });
+    s.querySelector('[data-act="consent-ok"]').addEventListener('click', (e) => { e.stopPropagation(); if (Date.now() < U.lockT) return; ls(key, new Date().toISOString()); closeSheet(); go2(true); });
   }
   function dayEnd() {
     const d = dayState();
@@ -942,6 +1230,7 @@
       const n = bx.filter((b) => okSet.includes(b.status)).length, miss = bx.filter((b) => !okSet.includes(b.status));
       h = `<div class="meter"><div class="meter__n">${n}<small> ${t('of')} ${bx.length} · ${sc.mode === 'load' ? t('in_van') : t('in_place')}</small></div>
         <div class="meter__bar"><i style="width:${bx.length ? (n / bx.length) * 100 : 0}%"></i></div>
+        ${sc.mode === 'unload' && bx.some((b) => ['placed', 'unpacked'].includes(b.status)) ? `<p class="scan__hint">${t('in_rooms')}: ${bx.filter((b) => ['placed', 'unpacked'].includes(b.status)).length}</p>` : ''}
         ${miss.length && sc.mode === 'load' ? `<div class="miss">${miss.slice(0, 5).map((b) => `<span style="--c:${roomOf(b.room).c}"><i></i>${esc(boxLabel(b))}</span>`).join('')}${miss.length > 5 ? `<span>+${miss.length - 5}</span>` : ''}</div>` : ''}</div>`;
       if (sc.mode === 'unload' && sc.hit) {
         const b = bx.find((x) => x.code === sc.hit) || { code: sc.hit };
@@ -1001,7 +1290,7 @@
     return new Promise((res) => { const s = document.createElement('script'); s.src = '/os/jsqr.js'; s.onload = res; s.onerror = res; document.head.append(s); });
   }
   function flash() { const c = ov.querySelector('[data-cam]'); if (!c) return; c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); }
-  function onScan(raw) {
+  function onScan(raw, manual) {
     const sc = U.sc;
     if (!sc) return;
     const code = parseCode(raw);
@@ -1027,6 +1316,14 @@
       toast(b ? `${esc(boxLabel(b))} → ${t('in_van')}` : t('box_unknown', { code }), b ? '' : 'warn');
     } else {
       sc.hit = code;
+      if (b && b.status === 'unloaded') {
+        // второй скан — коробка уже в комнате (с камеры — не раньше чем через 15 с после выгрузки, чтобы не сработало у буса)
+        if (!manual && Date.now() - (Date.parse(b.unloaded_at) || 0) < 15000) { scanFill(); return; }
+        D.act('box_place', j.id, { code });
+        buzz(true); scanFill(); render(false);
+        toast(t('box_placed', { box: esc(boxLabel(b)) }));
+        return;
+      }
       if (b && UNLOADED.includes(b.status)) { buzz(false); scanFill(); toast(t('box_in_place_already', { box: boxLabel(b) })); return; }
       D.act('box_unload', j.id, { code });
       stat('boxes');
@@ -1058,23 +1355,34 @@
   function stat(k) { const key = `mos-app-stat:${today()}`; const s = lsJ(key) || {}; s[k] = (s[k] || 0) + 1; lsJ(key, s); }
 
   /* ---------- предупреждения от сервера ---------- */
-  function warn({ code, ev, photo }) {
-    const box = ev?.p?.code ? ` ${ev.p.code}` : '';
-    const msg = {
+  function warnText(code, x = {}) {
+    const box = x.box ? ` ${x.box}` : '';
+    if (x.type === 'photo') return ({ photo_size: t('w_photo_size'), photo_job: t('w_photo_job') })[code] || t('w_photo', { code: String(code).replace(/^photo_/, '') });
+    if (code === 'item' && x.type === 'materials') return t('w_mat_item');
+    return ({
       box_other_job: t('w_box_other', { code: box }), box_not_packed: t('w_box_not_packed', { code: box }), box_code: t('w_box_code', { code: box }),
       role: t('w_role'), job: t('w_job'), stage: t('w_stage'), item: t('w_item'), change: t('w_change'), signature: t('w_signature'),
       price: t('w_price'), title: t('w_title'), method: t('w_method'), amount: t('w_amount'),
-    }[code] || (photo ? t('w_photo', { code: code.replace(/^photo_/, '') }) : t('w_generic', { code }));
-    toast(msg, 'warn');
+      van: t('w_van'), fuel: t('w_fuel'), items: t('w_items'), qty: t('w_qty'), dates: t('w_dates'),
+    })[code] || t('w_generic', { code });
+  }
+  function warn({ code, ev, photo }) {
+    toast(esc(warnText(code, { type: photo ? 'photo' : ev?.type, box: ev?.p?.code })), 'warn');
     buzz(false);
   }
+  // действия, которые нельзя выполнить дважды подряд (двойное касание в перчатках)
+  const ONCE = new Set(['day-start', 'day-end', 'break', 'stage-cta', 'stage-force', 'stage-skip', 'stage-reopen', 'stage-start', 'bx-save', 'in-send', 'sg-yes', 'sg-no',
+    'ch-done', 'hand-sign', 'x-sign', 'x-custom', 'logout', 'van-send', 'mat-send', 'mat-none', 'off-send', 'tg-link', 'tg-off', 'rej-ok', 'done-close']);
 
   /* ---------- действия ---------- */
   async function onClick(e) {
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     if (b.classList.contains('is-off')) { buzz(false); return; }
-    const a = b.dataset.act, v = b.dataset.v;
+    const a = b.dataset.act, v = b.dataset.v, now = Date.now();
+    // второе касание сразу после перехода на экран или открытия листа — случайное: главная кнопка стоит там же, где прежняя
+    if (now < U.lockT && b.closest('.dock, .sheet, .sheet-bg, .done')) return;
+    if (ONCE.has(a)) { if (now - (U.last[a] || 0) < 700) return; U.last[a] = now; }
     const r = route(), jid = r.id || U.sc?.job || curJobId();
     switch (a) {
       /* вход */
@@ -1106,6 +1414,13 @@
       case 'menu-close': closeMenu(); return;
       case 'sheet-close': closeSheet(); if (U.sc) scanFill(); return;
       case 'sync-now': closeMenu(); toast(D.status().net ? t('sending') : t('net_off')); D.syncNow(true); return;
+      case 'retry': {
+        if (v === 'list') { D.S.listErr = null; D.refreshAll(true).catch(() => null); } else if (v === 'job') fresh(jid, true); else D.load(v, true);
+        render(false);
+        return;
+      }
+      case 'rejected': rejectedSheet(); return;
+      case 'rej-ok': D.clearRejected(); closeSheet(); return;
       case 'logout': {
         closeMenu();
         const n = D.pendingAll();
@@ -1169,7 +1484,8 @@
       case 'bx-ph-del': { const p = U.bx.ph.splice(Number(v), 1)[0]; if (p) URL.revokeObjectURL(p.url); boxSheet(); return; }
       case 'bx-save': {
         const d = U.bx, j = D.jobView(jid);
-        if (!d || !j) return;
+        if (!d || !j || d.saving) return;
+        d.saving = true;
         d.note = ov.querySelector('[data-el="bx-note"]')?.value || d.note;
         await D.act('box_pack', j.id, { code: d.code, room: d.room, contents: d.note.trim() || undefined, fragile: d.fragile, first_night: d.first });
         for (const p of d.ph) await D.addPhoto({ job: j.id, stage: stageOf(j, 4) ? 4 : '', kind: 'box', box: d.code }, p.blobs);
@@ -1197,7 +1513,8 @@
       case 'in-ph-del': URL.revokeObjectURL(U.inc.ph.url); U.inc.ph = null; incidentSheet(U.inc.item); return;
       case 'in-send': {
         const c = U.inc, j = D.jobView(jid);
-        if (!c || !j) return;
+        if (!c || !j || c.saving) return;
+        c.saving = true;
         const st = curStage(j);
         const iid = M.uuid().toLowerCase();
         await D.act('incident', j.id, { iid, kind: c.kind, severity: c.sev, text: c.text.trim(), ...(c.item ? { item: c.item } : {}) });
@@ -1245,6 +1562,84 @@
         return;
       }
       case 'done-close': ov.querySelector('.done')?.remove(); go('today', {}, { root: true, back: true }); return;
+      /* этап 2: проверка буса */
+      case 'go-van': closeMenu(); go('van'); return;
+      case 'week': U.timeTab = 'week'; go('time', {}, { root: true }); return;
+      case 'time-tab': U.timeTab = v; render(false); return;
+      /* Telegram: ссылка привязки → человек нажимает Start у бота → здесь появляется «подключён» */
+      case 'tg-link': {
+        if (U.busy) return;
+        U.busy = true; b.classList.add('is-busy');
+        try {
+          const x = await M.api('POST', 'app/tg/link', {});
+          tgSheet(x.url, x.minutes || 30);
+        } catch (e) {
+          if (e.code === 'tg_off' || e.code === 'tg_no_token') { U.tgGone = true; render(false); toast(t('tg_gone'), 'warn'); }   // бот отключили — блок скрываем
+          else toast(e.code === 'offline' ? t('need_net') : t('tg_fail'), 'warn');
+        } finally { U.busy = false; b.classList.remove('is-busy'); }
+        return;
+      }
+      case 'tg-off': confirmSheet(t('tg_unlink_q'), t('tg_unlink'), async () => {
+        try { await M.api('DELETE', 'app/tg/link'); await D.loadMe(); render(false); toast(t('tg_unlinked')); } catch (e) { toast(e.code === 'offline' ? t('need_net') : t('tg_fail'), 'warn'); }
+      }, true); return;
+      case 'tg-done': closeSheet(); tgPoll(true); return;
+      case 'go-x': closeMenu(); go(v); return;
+      case 'van-pick': vanDraft().van = v; saveVan(); render(false); return;
+      case 'van-fuel': { const d = vanDraft(); d.fuel = d.fuel === Number(v) ? null : Number(v); saveVan(); render(false); return; }
+      case 'van-kit': { const d = vanDraft(), i = Number(v), k = d.ok.indexOf(i); if (k >= 0) d.ok.splice(k, 1); else d.ok.push(i); saveVan(); render(false); return; }
+      case 'van-all': { const d = vanDraft(), all = kitList().map((x) => x.i); d.ok = all.every((i) => d.ok.includes(i)) ? [] : all; saveVan(); render(false); return; }
+      case 'van-send': {
+        const d = vanDraft(), kit = kitList().map((x) => x.i);
+        if (!d.van || !kit.length) return;
+        const ok = kit.filter((i) => d.ok.includes(i)), missing = kit.filter((i) => !d.ok.includes(i));
+        const odo = Number(String(d.odo).replace(/\D/g, '')) || 0, note = d.note.trim().slice(0, 500);
+        D.act('van_check', null, { van: d.van, ok, missing, ...(odo ? { odo } : {}), ...(d.fuel != null ? { fuel: d.fuel } : {}), ...(note ? { note } : {}) });
+        lsJ(`mos-app-van:${me().id}`, { at: new Date().toISOString(), van: d.van, ok, missing, odo: odo || null, fuel: d.fuel, note });
+        U.van = null; lsJ('mos-app-van-d', null);
+        buzz(true);
+        back();
+        toast(D.status().net ? t('van_sent') : t('van_saved_off'));
+        return;
+      }
+      /* этап 2: материалы */
+      case 'mat-inc': case 'mat-dec': {
+        const j = D.jobView(jid); if (!j) return;
+        const m = matDraft(j);
+        m.q[v] = Math.max(0, Math.round(((Number(m.q[v]) || 0) + (a === 'mat-inc' ? 1 : -1)) * 100) / 100);
+        render(false);
+        return;
+      }
+      case 'mat-send': case 'mat-none': {
+        const j = D.jobView(jid);
+        if (!j || !canMat(j)) return;
+        const m = matDraft(j), prev = matState(j.id);
+        let items = a === 'mat-none' ? [] : matList().map((x) => ({ item_id: x.id, qty: Number(m.q[x.id]) || 0 })).filter((x) => x.qty > 0);
+        if (a === 'mat-send' && !items.length) return;
+        // раньше что-то отправляли, а теперь этой позиции нет — отправляем ноль, чтобы менеджер видел правку
+        const zero = Object.keys(prev?.q || {}).filter((id) => !items.some((x) => x.item_id === id)).map((id) => ({ item_id: id, qty: 0 }));
+        if (items.length || zero.length) D.act('materials', j.id, { items: [...items, ...zero] });
+        lsJ(`mos-app-mat:${j.id}`, { at: new Date().toISOString(), q: Object.fromEntries(items.map((x) => [x.item_id, x.qty])), none: !items.length });
+        delete U.mat[j.id];
+        buzz(true);
+        const nx = curStage(D.jobView(j.id));
+        if (r.next && nx) go('stage', { id: j.id, n: nx.stage }, { replace: true }); else back();
+        toast(t('mat_saved'));
+        return;
+      }
+      /* этап 2: выходной и отпуск */
+      case 'off-new': offSheet(); return;
+      case 'off-kind': if (U.off) { U.off.kind = v; offSheet(); } return;
+      case 'off-send': {
+        const o = U.off;
+        if (!o) return;
+        const from = o.from, to = o.to && o.to >= o.from ? o.to : o.from;
+        const days = /^\d{4}-\d\d-\d\d$/.test(from || '') ? Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 864e5) : -1;
+        if (days < 0 || days > 60) { toast(t('off_bad_dates'), 'warn'); buzz(false); return; }
+        D.act('off_ask', null, { from, to, kind: o.kind, ...(o.note.trim() ? { note: o.note.trim().slice(0, 300) } : {}) });
+        U.off = null; closeSheet(); render(false); buzz(true);
+        toast(D.status().net ? t('off_sent') : t('off_saved_off'));
+        return;
+      }
       default:
     }
   }
@@ -1259,6 +1654,8 @@
     const nx = nextStage(v, s.stage) || curStage(v);
     if (!nx) { doneScreen('job', j.id); return; }
     toast(t('stage_ok', { s: esc(tr(d.t)), t: hm(new Date()) }));
+    // бригадир после выгрузки: «сколько ушло материалов» (один раз; потом — с карточки заказа)
+    if (d.key === 'unload' && canMat(j) && !matState(j.id)) { go('materials', { id: j.id, next: 1 }, { replace: true }); return; }
     go('stage', { id: j.id, n: nx.stage }, { replace: true });
   }
   async function signDone(approve) {
@@ -1302,6 +1699,15 @@
     } finally { U.busy = false; }
   }
 
+  // Пока открыта камера, экран мог перерисоваться (пришли свежие данные) — и поле выбора файла уже не на странице.
+  // Поэтому слушаем само поле: снимок не теряется, даже если его «родной» экран заменён.
+  function bindFiles(root) {
+    root.querySelectorAll('input[type=file]').forEach((inp) => {
+      if (inp._bound) return;
+      inp._bound = true;
+      inp.addEventListener('change', (e) => { e.stopPropagation(); onChange(e); });
+    });
+  }
   // фото: камера / галерея → сжатие → очередь
   async function onChange(e) {
     const inp = e.target;
@@ -1309,9 +1715,11 @@
     if (!(inp instanceof HTMLInputElement) || inp.type !== 'file' || !inp.files?.length) return;
     const files = [...inp.files];
     inp.value = '';
+    const tile = inp.closest('.ph');
+    tile?.classList.add('is-busy');   // пока фото сжимается — на плитке «крутилка»
     for (const file of files) {
       let blobs;
-      try { blobs = await D.compress(file); } catch (err) { toast(t('photo_bad'), 'warn'); continue; }
+      try { blobs = await D.compress(file); } catch (err) { tile?.classList.remove('is-busy'); toast(t('photo_bad'), 'warn'); continue; }
       const from = fsize(file.size), to = fsize(blobs.main.size);
       if (inp.hasAttribute('data-bxph') && U.bx) { U.bx.ph.push({ blobs, url: URL.createObjectURL(blobs.thumb) }); boxSheet(); continue; }
       if (inp.hasAttribute('data-inph') && U.inc) { U.inc.ph = { blobs, url: URL.createObjectURL(blobs.thumb) }; incidentSheet(U.inc.item); continue; }
@@ -1339,6 +1747,29 @@
       ov.querySelector('[data-act="in-send"]')?.classList.toggle('is-off', !(U.inc.kind && (U.inc.text.trim() || U.inc.ph)));
     }
     if (k === 'code') { const c = el.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); if (c !== el.value) el.value = c; }
+    if (k === 'van-odo') {
+      const c = el.value.replace(/\D/g, '').slice(0, 7); if (c !== el.value) el.value = c;
+      const d = vanDraft(); d.odo = c; saveVan();
+      const van = vanList().find((x) => x.id === d.van), hint = scr.querySelector('[data-el="van-odo-hint"]');
+      if (hint && van?.odometer) { const low = c && Number(c) < Number(van.odometer); hint.className = low ? 'hint-warn' : 'muted small'; hint.textContent = t(low ? 'van_odo_low' : 'van_odo_last', { n: num(van.odometer) }); }
+    }
+    if (k === 'van-note') { vanDraft().note = el.value; saveVan(); }
+    if (k === 'mat-q' && jid) {
+      const j = D.jobView(jid); if (!j) return;
+      const m = matDraft(j), n = Math.min(9999, Math.max(0, parseFloat(el.value.replace(',', '.')) || 0));
+      m.q[el.dataset.id] = Math.round(n * 100) / 100;
+      const row = el.closest('.mrow'), any = matList().some((x) => Number(m.q[x.id]) > 0), btn = scr.querySelector('[data-act="mat-send"]');
+      row?.classList.toggle('on', n > 0); row?.querySelector('[data-act="mat-dec"]')?.toggleAttribute('disabled', !(n > 0));
+      if (btn) { btn.classList.toggle('is-off', !any); btn.toggleAttribute('aria-disabled', !any); }
+      scr.querySelector('.dock .dock__hint')?.toggleAttribute('hidden', any);
+    }
+    if (k === 'off-from' && U.off) {
+      U.off.from = el.value;
+      const to = ov.querySelector('[data-el="off-to"]');
+      if (to) { to.min = el.value; if (!U.off.to || U.off.to < el.value) { U.off.to = el.value; to.value = el.value; } }
+    }
+    if (k === 'off-to' && U.off) U.off.to = el.value;
+    if (k === 'off-note' && U.off) U.off.note = el.value;
   }
   function onSubmit(e) {
     const f = e.target.closest('[data-form="code"]');
@@ -1349,7 +1780,7 @@
     if (!code) { buzz(false); toast(t('code_bad'), 'warn'); inp.classList.remove('shake'); void inp.offsetWidth; inp.classList.add('shake'); return; }
     inp.value = '';
     inp.blur();
-    onScan(code);
+    onScan(code, true);
   }
 
   app.addEventListener('click', onClick);
@@ -1374,7 +1805,11 @@
   setInterval(() => {
     if (!D.me()) return;
     const d = dayState();
-    if (d.state === 'running' || d.state === 'break') { const txt = hms(d.worked()); scr.querySelectorAll('[data-clock]').forEach((x) => { if (x.textContent !== txt) x.textContent = txt; }); }
+    if (d.state === 'running' || d.state === 'break') {
+      const txt = hms(d.worked()), short = hmm(d.worked());
+      scr.querySelectorAll('[data-clock]').forEach((x) => { if (x.textContent !== txt) x.textContent = txt; });
+      scr.querySelectorAll('[data-clockm]').forEach((x) => { if (x.textContent !== short) x.textContent = short; });
+    }
     const jc = scr.querySelector('[data-jobclock]');
     if (jc && jc.dataset.since && !jc.dataset.until) jc.textContent = hmm(Date.now() - Date.parse(jc.dataset.since));
   }, 1000);
@@ -1382,11 +1817,14 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && cam) { cam.alive = false; cam.stream?.getTracks().forEach((x) => x.stop()); cam = null; }
     else if (document.visibilityState === 'visible' && U.sc && !cam) startCam();
+    if (document.visibilityState === 'visible' && ov.querySelector('.sheet--tg')) tgPoll(true);
   });
 
   D.on((kind, x) => {
     if (kind === 'data') softRender();
-    else if (kind === 'queue' || kind === 'net') updateNet();
+    else if (kind === 'queue') updateNet();
+    else if (kind === 'net') { updateNet(); softRender(); }
+    else if (kind === 'res') softRender();
     else if (kind === 'warn') { warn(x); softRender(); }
     else if (kind === 'login') { stopScan(); closeSheet(); U.msg = t('session_lost'); U.msgKind = 'info'; render(); }
   });

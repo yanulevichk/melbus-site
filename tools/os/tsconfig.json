@@ -1,0 +1,9 @@
+{
+  "//": "Проверка типов сервера MELBUS OS (в проекте нет общего tsconfig): npx -y -p typescript tsc -p tools/os/tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler", "strict": true, "noEmit": true, "skipLibCheck": true,
+    "lib": ["ES2023"], "types": ["../../node_modules/@cloudflare/workers-types"],
+    "allowImportingTsExtensions": true, "resolveJsonModule": true, "isolatedModules": true, "noUnusedLocals": true
+  },
+  "include": ["../../server/**/*.ts", "../../functions/**/*.ts"]
+}

@@ -11,13 +11,14 @@ export const brand = {
     address: 'ul. Źródlana 40, 05-090 Falenty Duże',
     nip: '1133069416',
   },
-  // TODO: настоящие номера
+  // Контакты: пусто = на сайте НЕ показываем (ни выдуманных номеров, ни чужих адресов). Владелец даст телефон и e-mail —
+  // вписать сюда, и они появятся в шапке, подвале, нижней панели телефона, на «Контактах» и в разметке для Google.
   contact: {
-    phone: '+48 000 000 000',
-    phoneHref: '+48000000000',
-    whatsapp: '48000000000',
-    telegram: 'melbus',
-    email: 'kontakt@melbus.pl',
+    phone: '',        // как показывать: '+48 500 100 200'
+    phoneHref: '',    // для ссылки: '+48500100200'
+    whatsapp: '',     // только цифры: '48500100200'
+    telegram: '',     // имя без @
+    email: '',        // после регистрации домена
   },
   area: 'Warszawa + 100 km',
   hours: '7 / 7',
@@ -28,3 +29,6 @@ export const brand = {
 } as const;
 
 export type Brand = typeof brand;
+const c: { phone: string; whatsapp: string; telegram: string; email: string } = brand.contact;
+/** что из контактов уже задано (пустое на сайте скрыто) */
+export const has = { phone: !!c.phone, whatsapp: !!c.whatsapp, telegram: !!c.telegram, email: !!c.email };

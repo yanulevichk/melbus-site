@@ -30,27 +30,37 @@
     }).join('');
   }
 
-  /* ---------- план / факт ---------- */
+  /* ---------- план / факт: время и деньги — всем; себестоимость и прибыль — только владельцу (менеджеру сервер их не отдаёт) ---------- */
   function pf(j) {
-    const p = j.pf || {}, plan = Number(p.plan_hours) || 0, fact = Number(p.fact_hours) || 0;
-    const cost = Number(p.labour) + Number(p.material), net = p.revenue_net != null ? Number(p.revenue_net) : Math.round(Number(p.revenue) / 1.23);
+    const p = j.pf || {}, plan = Number(p.plan_hours) || 0, fact = Number(p.fact_hours) || 0, fin = ['done', 'closed'].includes(j.status);
+    const time = `<div><span>Время работы бригады (от первого до последнего шага)</span><b>${T.hours(fact)} <small>${plan ? `из ${T.hours(plan)} по плану` : 'план не задан'}</small></b>
+      <div class="bar bar--pf ${plan && fact > plan * 1.1 ? 'bar--warn' : ''}"><i style="--p:${plan ? Math.min(1, fact / plan).toFixed(3) : 0}"></i></div></div>`;
+    if (!T.has(p, 'profit')) return `<div class="pf">${time}<dl class="kv kv--tight"><div><dt>Людей в бригаде</dt><dd>${p.people || 0}</dd></div><div><dt>Бусов</dt><dd>${p.vans || 0}</dd></div><div><dt>Коробок</dt><dd>${p.boxes || 0}</dd></div>
+      <div><dt>Сумма заказа с VAT</dt><dd>${T.zl(p.revenue)}</dd></div><div class="kv__sum"><dt>Оплачено</dt><dd>${T.zl(p.paid)}</dd></div></dl></div>`;
+    const cost = Number(p.labour) + Number(p.material) + Number(p.fuel || 0) + Number(p.expenses || 0), net = Number(p.revenue_net);
     const margin = net ? Math.round((Number(p.profit) / net) * 100) : 0;
-    return `<div class="pf"><div><span>Время работы бригады (от первого до последнего шага)</span><b>${T.hours(fact)} <small>${plan ? `из ${T.hours(plan)} по плану` : 'план не задан'}</small></b>
-      <div class="bar bar--pf ${plan && fact > plan * 1.1 ? 'bar--warn' : ''}"><i style="--p:${plan ? Math.min(1, fact / plan).toFixed(3) : 0}"></i></div></div>
-      <dl class="kv kv--tight"><div><dt>Люди: ${p.people || 0} × ${T.hours(fact)}</dt><dd>${T.zl(p.labour)}</dd></div><div><dt>Коробки и материалы (${p.boxes || 0} шт.)</dt><dd>${T.zl(p.material)}</dd></div>
+    return `<div class="pf">${time}
+      <dl class="kv kv--tight"><div><dt>Люди: ${p.people || 0} × ${T.hours(fact)}</dt><dd>${T.zl(p.labour)}</dd></div>
+        <div><dt>Коробки и материалы${p.material_fact ? ' (списано со склада)' : ` (примерно, ${p.boxes || 0} кор.)`}</dt><dd>${T.zl(p.material)}</dd></div>
+        <div><dt>Топливо${j.route_km != null ? ` (${T.num(j.route_km)} км, ${p.vans || 1} ${T.plural(p.vans || 1, 'бус', 'буса', 'бусов')})` : ''}</dt><dd>${T.zl(p.fuel)}</dd></div>
+        ${Number(p.expenses) ? `<div><dt>Расходы, записанные на заказ</dt><dd>${T.zl(p.expenses)}</dd></div>` : ''}
         <div class="kv__sum"><dt>Себестоимость</dt><dd>${T.zl(cost)}</dd></div><div><dt>Выручка с VAT</dt><dd>${T.zl(p.revenue)}</dd></div><div><dt>Выручка без VAT (23 %)</dt><dd>${T.zl(net)}</dd></div>
-        <div class="kv__profit ${Number(p.profit) < 0 ? 'is-neg' : ''}"><dt>Прибыль${['done', 'closed'].includes(j.status) ? '' : ' (пока)'}</dt><dd>${T.zl(p.profit)} <small>${margin} %</small></dd></div></dl>
-      <p class="hint" style="margin:0">Бусы (топливо) в себестоимость пока не входят. Прибыль — от выручки без VAT.</p></div>`;
+        <div class="kv__profit ${Number(p.profit) < 0 ? 'is-neg' : ''}"><dt>Прибыль${fin ? '' : ' (пока, заказ не закончен)'}</dt><dd>${T.zl(p.profit)} ${fin ? `<small>${margin} %</small>` : ''}</dd></div></dl>
+      <p class="hint" style="margin:0">${p.material_fact ? 'Материалы — по списанию со склада.' : 'Материалы посчитаны примерно — спишите их на вкладке «Материалы», и цифра станет точной.'} Прибыль — от выручки без VAT.</p></div>`;
   }
 
   /* ---------- вкладки ---------- */
-  const TABS = [['overview', 'Обзор'], ['photos', 'Фото'], ['boxes', 'Коробки'], ['items', 'Вещи'], ['extra', 'Доп. работы'], ['money', 'Оплаты'], ['log', 'Журнал']];
+  const TABS = [['overview', 'Обзор'], ['photos', 'Фото'], ['boxes', 'Коробки'], ['items', 'Вещи'], ['extra', 'Доп. работы'], ['materials', 'Материалы'], ['money', 'Оплаты'], ['log', 'Журнал']];
+  let mat = null, stockAll = [];
+  const printUrl = (j, doc) => `/team/print.html#job=${enc(j.id)}&doc=${doc}`;
+  const dec = (v) => { const x = String(v ?? '').trim().replace(/\s/g, '').replace(',', '.'); if (!x) return 0; const n = Number(x); return Number.isFinite(n) && n >= 0 ? n : NaN; };
   const boxF = { room: 'all', st: 'all', q: '' };
   const JT = {};
 
   JT.overview = (j) => {
     const crew = j.crew || [];
-    const incOpen = j.incidents.filter((x) => !x.resolved_at);
+    const incOpen = j.incidents.filter((x) => (x.status ? x.status !== 'done' : !x.resolved_at));
+    const msgs = j.messages || [], msgNew = msgs.filter((m) => !m.seen_at).length, cs = j.client_stats || {};
     const included = j.changes.filter((c) => c.included);
     const vans = [...new Map(crew.filter((c) => c.van_id).map((c) => [c.van_id, c])).values()];
     return `<div class="cols cols--job"><div class="stack">
@@ -58,8 +68,14 @@
         ${crew.length ? `<ul class="next">${crew.map((c) => `<li><span>${T.ava(c.name)}</span><div><p>${esc(c.name)}</p><small>${esc(T.role(c.role))}${c.van_name ? ` · ${esc(c.van_name)} <span class="mono">${esc(c.plate || '')}</span>` : ''}</small></div><a class="btn btn--s" href="${T.tel(c.phone)}" aria-label="Позвонить ${esc(c.name)}">${ico('phone')}</a></li>`).join('')}</ul>`
           : T.empty('Бригада не назначена. Нажмите «Назначить» — выберите людей, роли и бусы.', 'staff', 'empty--s')}
         <p class="hint">${j.crew_size || j.vans_needed ? `Нужно по расчёту: ${j.crew_size || '—'} чел., ${j.vans_needed || '—'} ${T.plural(j.vans_needed || 0, 'бус', 'буса', 'бусов')}. ` : ''}Назначено: ${crew.length} чел., ${vans.length} ${T.plural(vans.length, 'бус', 'буса', 'бусов')}.</p></section>
-      ${j.incidents.length ? `<section class="card"><div class="card__h"><h2>Происшествия</h2>${incOpen.length ? `<span class="cnt">${incOpen.length}</span>` : ''}</div><ul class="inc-l">${j.incidents.map((x) => `<li class="${x.resolved_at ? 'is-ok' : ''}"><header><b>${esc(T.incident(x.kind))}${x.severity >= 3 ? ' · серьёзно' : ''}</b><small>${esc(T.dt(x.reported_at))} · ${esc(T.staffBy(x.reported_by)?.name || '')}</small></header>${x.text ? `<p>${esc(x.text)}</p>` : ''}
-        ${x.resolved_at ? `<small>Решено ${esc(T.dt(x.resolved_at))}${x.resolution ? ': ' + esc(x.resolution) : ''}</small>` : `<div><button class="btn btn--s" type="button" data-resolve="${esc(x.id)}">${ico('check')}Решено</button></div>`}</li>`).join('')}</ul></section>` : ''}
+      ${msgs.length ? `<section class="card"><div class="card__h"><h2>Сообщения клиента</h2>${msgNew ? `<span class="cnt">${msgNew}</span>` : '<span class="muted">все прочитаны</span>'}</div><ul class="inc-l">${msgs.map((m) => `<li class="${m.seen_at ? 'is-ok' : ''}"><header><b>${esc(T.MSG_KIND[m.kind] || 'Сообщение')}${m.kind === 'reschedule' && m.date ? ` на ${esc(T.day(m.date, false))}` : ''}</b><small>${esc(T.dt(m.at))}</small></header>${m.text ? `<p>${esc(m.text)}</p>` : ''}
+        <div class="facts facts--l">${m.seen_at ? `<small>Прочитано ${esc(T.dt(m.seen_at))}</small>` : `<button class="btn btn--s" type="button" data-seen="${esc(m.id)}">${ico('check')}Прочитано</button>`}${m.kind === 'reschedule' && m.date && m.date !== j.date && !m.seen_at ? `<button class="btn btn--s" type="button" data-resched="${esc(m.date)}" data-mid="${esc(m.id)}">Перенести на ${esc(T.dm(m.date))}</button>` : ''}</div></li>`).join('')}</ul>
+        <p class="hint">Клиент пишет из своего кабинета. Ответьте звонком или сообщением — кнопки вверху.</p></section>` : ''}
+      <section class="card"><div class="card__h"><h2>Происшествия и рекламации</h2><div class="acts">${incOpen.length ? `<span class="cnt">${incOpen.length}</span>` : ''}<button class="btn btn--s" type="button" data-inc-add>${ico('plus')}Добавить</button></div></div>
+        ${j.incidents.length ? `<ul class="inc-l">${j.incidents.map((x) => `<li class="${x.status === 'done' ? 'is-ok' : ''}"><header><b>${esc(T.incident(x.kind))}${x.severity >= 3 ? ' · серьёзно' : ''}</b><span class="tags">${T.incSt(x.status || (x.resolved_at ? 'done' : 'new'))}</span></header>${x.text ? `<p>${esc(x.text)}</p>` : ''}
+          <small>${esc(T.INC_SRC[x.source] || 'Бригада')}${T.staffBy(x.reported_by) ? `: ${esc(T.staffBy(x.reported_by).name)}` : ''} · ${esc(T.dt(x.reported_at))}${Number(x.amount) ? ` · компенсация ${T.zl(x.amount)}` : ''}${x.resolution ? ` · ${esc(x.resolution)}` : ''}</small>
+          ${x.client_text ? `<small>Ответ клиенту: ${esc(x.client_text)}</small>` : ''}<div><button class="btn btn--s" type="button" data-inc="${esc(x.id)}">${x.status === 'done' ? 'Открыть' : 'Разобрать'}</button></div></li>`).join('')}</ul>`
+          : T.empty('Всё прошло без происшествий. Если клиент пожалуется — нажмите «Добавить».', 'check', 'empty--s')}</section>
       <section class="card note-ed"><div class="card__h"><h2>Заметки для бригады</h2></div><form data-notes><textarea name="notes" maxlength="2000" aria-label="Заметки для бригады" placeholder="Домофон, хрупкое, особые вещи — бригада увидит в приложении">${esc(j.notes || '')}</textarea><footer><button class="btn" type="submit">Сохранить</button></footer></form></section>
       ${included.length ? `<section class="card"><div class="card__h"><h2>Входит в цену</h2><span class="muted">задачи бригаде</span></div><ul class="lines">${included.map((c) => `<li>${esc(c.title)}${c.qty > 1 ? ` × ${c.qty}` : ''}</li>`).join('')}</ul></section>` : ''}
     </div><div class="stack">
@@ -67,10 +83,12 @@
       <section class="card"><div class="card__h"><h2>Кабинет клиента</h2></div>
         <p class="muted" style="margin-bottom:10px">Клиент видит шаги, бригаду, коробки и фото; соглашается на доп. работы. Язык — ${esc(T.LANGS[j.client?.lang] || j.client?.lang || '')}.</p>
         <div class="linkbox"><code>${esc(trackUrl(j))}</code><button class="btn btn--s" type="button" data-copy="${esc(trackUrl(j))}" data-copy-msg="Ссылка на кабинет скопирована">${ico('copy')}Копировать</button></div>
-        <div class="facts facts--l" style="margin-top:10px">${j.client?.phone ? `<a class="btn btn--s" href="${esc(T.wa(j.client.phone, trackMsg(j)))}" target="_blank" rel="noopener">${ico('chat')}Отправить в WhatsApp</a>` : ''}<a class="btn btn--s" href="${esc(trackUrl(j))}" target="_blank" rel="noopener">${ico('eye')}Открыть как клиент</a></div></section>
+        <div class="facts facts--l" style="margin-top:10px">${j.client?.phone ? `<button class="btn btn--s" type="button" data-msg="wa" data-job="${esc(j.id)}" data-tpl="cabinet">${ico('chat')}Отправить клиенту</button>` : ''}<a class="btn btn--s" href="${esc(trackUrl(j))}" target="_blank" rel="noopener">${ico('eye')}Открыть как клиент</a></div></section>
       <section class="card"><div class="card__h"><h2>Сводка</h2></div><dl class="kv">
         <div><dt>План времени</dt><dd>${T.hours(j.plan_hours)}</dd></div><div><dt>Людей / бусов</dt><dd>${j.crew_size || '—'} / ${j.vans_needed || '—'}</dd></div>
         <div><dt>Коробок по плану</dt><dd>${j.boxes_planned || 0}</dd></div><div><dt>Оплата</dt><dd>${j.pay === 'hourly' ? 'по часам' : 'фиксированная'}</dd></div>
+        ${j.client?.id ? `<div><dt>Клиент</dt><dd><a class="lnk" href="#/client/${enc(j.client.id)}">${cs.jobs ? `уже был: ${cs.jobs} ${T.plural(cs.jobs, 'заказ', 'заказа', 'заказов')}` : 'первый заказ'}</a></dd></div>` : ''}
+        <div><dt>Telegram клиента</dt><dd>${j.client_tg ? 'подключён' : 'не подключён'}</dd></div>
         <div><dt>Создан</dt><dd>${esc(T.dt(j.created_at))}</dd></div><div><dt>Заявка</dt><dd>${j.lead_id ? `<a class="lnk mono" href="#/lead/${enc(j.lead_id)}">${esc(j.lead_id)}</a>` : '—'}</dd></div>
         ${j.rating ? `<div><dt>Оценка клиента</dt><dd>${'★'.repeat(j.rating)}${'☆'.repeat(5 - j.rating)}</dd></div>` : ''}${j.client_comment ? `<div style="grid-column:1/-1"><dt>Отзыв клиента</dt><dd>${esc(j.client_comment)}</dd></div>` : ''}
       </dl></section>
@@ -153,6 +171,25 @@
       ${inc.length ? `<section class="card"><div class="card__h"><h2>Входит в оферту</h2><span class="muted">без доплаты</span></div><ul class="lines">${inc.map((c) => `<li>${esc(c.title)}${c.qty > 1 ? ` × ${c.qty}` : ''}</li>`).join('')}</ul></section>` : ''}`;
   };
 
+  const SRC = { crew: 'сказал бригадир', boxes: 'коробки с наклейками', norm: 'по норме расхода' };
+  JT.materials = () => {
+    const m = mat;
+    if (!m || m.error) return T.empty(m?.error ? T.errText(m.error) : 'Материалы не загрузились. Обновите страницу.', 'stock');
+    const own = T.has(m, 'cost');
+    const more = stockAll.filter((s) => s.active && !m.items.some((i) => i.item_id === s.id));
+    const row = (i) => ({ c: [esc(i.name), `<input class="num-in" inputmode="decimal" data-mq="${esc(i.item_id)}" value="${esc(String(m.written ? i.written : i.qty).replace('.', ','))}" aria-label="${esc(i.name)} — сколько списать"><span class="unit">${esc(i.unit || '')}</span>`,
+      i.src ? `<small class="muted">${SRC[i.src] || ''}: ${T.num(i.qty)}</small>` : '', Number(i.written) ? `${T.num(i.written)} ${esc(i.unit || '')}` : '—', ...(own ? [i.price ? T.zlc(i.price) : '—', Number(i.cost) ? T.zlc(i.cost) : '—'] : [])] });
+    return `<div class="banner ${m.crew ? 'banner--ok' : 'banner--info'}">${ico(m.crew ? 'check' : 'info')}<p>${m.crew ? `<b>Бригадир сообщил расход</b> — ${esc(m.crew.by_name || '')}, ${esc(T.dt(m.crew.at))}. Проверьте числа и спишите со склада.` : '<b>Бригадир ещё не сообщал расход.</b> Числа ниже — расчёт по коробкам заказа и нормам. Поправьте, если знаете точнее.'}</p></div>
+      <section class="card card--flush"><div class="card__h card__h--pad"><h2>Материалы на заказ</h2><span class="muted">коробок на заказе: ${m.boxes} · вещей: ${m.things}</span></div>
+        <form data-mat novalidate>${m.items.length ? T.tbl([['Материал'], ['Списать', 'r'], ['Откуда число'], ['Уже списано', 'r'], ...(own ? [['Цена', 'r'], ['Списано на', 'r']] : [])], m.items.map(row), own ? { foot: ['Всего', '', '', '', '', T.zlc(m.cost)] } : {})
+          : `<div style="padding:0 20px 6px">${T.empty('Для этого заказа списывать нечего: коробок с наклейками нет, нормы не заданы. Можно добавить позицию вручную.', 'stock', 'empty--s')}</div>`}
+          <div data-mextra></div>
+          <div class="tools" style="padding:12px 20px 0;margin:0">${more.length ? `<select data-madd aria-label="Добавить позицию со склада"><option value="">+ Добавить позицию со склада</option>${more.map((x) => `<option value="${esc(x.id)}">${esc(x.name)} (${T.num(x.qty)} ${esc(x.unit || '')})</option>`).join('')}</select>` : ''}</div>
+          <p class="ferr" data-ferr hidden role="alert" style="margin:12px 20px 0"></p>
+          <div class="facts facts--l" style="padding:14px 20px 18px"><button class="btn btn--tape" type="submit">${ico('check')}${m.written ? 'Сохранить изменения' : 'Списать со склада'}</button></div></form>
+        <p class="hint hint--pad">${m.written ? 'По заказу уже списано. Поправьте числа и сохраните снова — система сама досчитает разницу: лишнее вернёт на склад.' : 'В поле — сколько всего ушло на этот заказ. После списания остатки на складе уменьшатся, а прибыль заказа посчитается точно.'}</p></section>`;
+  };
+
   JT.money = (j) => {
     const pays = j.payments;
     const depPaid = pays.filter((p) => p.kind === 'deposit' && p.status === 'paid').reduce((a, p) => a + Number(p.amount), 0);
@@ -165,7 +202,7 @@
         <div><dt>Цена (фиксированная, с VAT)</dt><dd>${T.zl(j.price)}</dd></div><div><dt>Доп. работы (согласованные)</dt><dd>${T.zl(j.extras_total)}</dd></div>
         <div class="kv__sum"><dt>Итого</dt><dd>${T.zl(j.total)}</dd></div><div><dt>Задаток по договорённости</dt><dd>${T.zl(j.deposit)}${j.deposit ? (depPaid >= j.deposit ? ' <span class="st st--ok">получен</span>' : ' <span class="st st--warn">не получен</span>') : ''}</dd></div>
         <div><dt>Оплачено</dt><dd>${T.zl(j.paid)}</dd></div><div class="kv__profit ${j.due > 0 ? '' : ''}"><dt>К оплате</dt><dd>${T.zl(j.due)}</dd></div></dl></section>
-    </div><div class="stack"><section class="card"><div class="card__h"><h2>План / факт и прибыль</h2></div>${pf(j)}</section>
+    </div><div class="stack"><section class="card"><div class="card__h"><h2>${T.isOwner() ? 'План / факт и прибыль' : 'План / факт'}</h2></div>${pf(j)}</section>
       <section class="card"><div class="card__h"><h2>Фактура</h2></div><p class="muted">Фактуры (KSeF) — следующий этап: выставляются через сервис фактур после оплаты остатка.</p></section></div></div>`;
   };
 
@@ -175,17 +212,21 @@
   /* ---------- страница ---------- */
   T.page('job', {
     title: () => (job ? `${job.id} · ${job.client?.name || ''}` : 'Заказ'),
+    tabKey: (a) => a[0] || '',
     live: 60000,
     async render([id, tab0]) {
-      const [r] = await Promise.all([T.api('GET', `crm/jobs/${enc(id)}`), T.dir()]);
-      const j = (job = r.job);
       const tab = TABS.some((t) => t[0] === tab0) ? tab0 : 'overview';
+      const [r, m, st] = await Promise.all([T.api('GET', `crm/jobs/${enc(id)}`), tab === 'materials' ? T.api('GET', `crm/jobs/${enc(id)}/materials`).catch((e) => ({ error: e })) : null,
+        tab === 'materials' ? T.api('GET', 'crm/stock').catch(() => ({ items: [] })) : null, T.dir()]);
+      const j = (job = r.job);
+      mat = m; stockAll = st?.items || [];
       const active = j.stages.find((s) => s.status === 'active');
       const crew = j.crew || [];
       const vans = [...new Set(crew.filter((c) => c.van_name).map((c) => `${c.van_name} ${c.plate || ''}`.trim()))];
-      const count = { photos: j.photos.length, boxes: j.boxes.length, items: j.items.length, extra: j.changes.filter((c) => !c.included).length, money: j.payments.length, log: j.events.length };
-      const A = (a, k) => `<div class="adr"><i class="${k === 'B' ? 'b' : ''}">${k}</i><div><b>${esc(a?.address || 'адрес не указан')}</b>${a?.address ? `<small>${esc([T.floor(a), T.HOUSE[a.house || 0], T.DOOR[a.door || 0]].filter(Boolean).join(' · '))}</small>` : '<small>нажмите «Адреса», чтобы указать</small>'}${a?.access_notes ? `<small>${esc(a.access_notes)}</small>` : ''}</div></div>`;
+      const count = { overview: (j.messages || []).filter((x) => !x.seen_at).length, photos: j.photos.length, boxes: j.boxes.length, items: j.items.length, extra: j.changes.filter((c) => !c.included).length, money: j.payments.length, log: j.events.length };
+      const A = (a, k) => `<div class="adr"><i class="${k === 'B' ? 'b' : ''}">${k}</i><div><b>${esc(a?.address || 'адрес не указан')}</b>${a?.address ? `<small>${esc([T.floor(a), T.HOUSE[a.house || 0], T.DOOR[a.door || 0]].filter(Boolean).join(' · '))}</small>` : '<small>нажмите «Адреса», чтобы указать</small>'}${a?.access_notes ? `<small>${esc(a.access_notes)}</small>` : ''}${a?.client_note ? `<small><b style="display:inline;font-weight:600">Клиент:</b> ${esc(a.client_note)}</small>` : ''}</div></div>`;
       const depOk = j.payments.some((p) => p.kind === 'deposit' && p.status === 'paid');
+      const fin = ['done', 'closed'].includes(j.status);
       return `<div class="jh">
         <div class="jh__top"><a href="#/jobs" class="back">${ico('back')}Заказы</a><div class="jh__st">${T.jobSt(j.status)}${active ? `<span class="stg stg--live">${esc(T.stageName(active.stage))}</span>` : ''}<button class="btn btn--s" type="button" data-status>Статус ▾</button></div></div>
         <div class="jh__main">
@@ -199,8 +240,10 @@
           <button class="btn" type="button" data-crew>${ico('staff')}Бригада и бусы</button>
           <button class="btn" type="button" data-edit>${ico('edit')}Дата, цена</button>
           <button class="btn" type="button" data-addr>${ico('route')}Адреса</button>
-          ${j.client?.phone ? `<a class="btn" href="${T.tel(j.client.phone)}">${ico('phone')}Клиенту</a><a class="btn" href="${esc(T.wa(j.client.phone))}" target="_blank" rel="noopener">${ico('chat')}WhatsApp</a>` : ''}
+          ${T.contactBtns(j.client?.phone, { job: j.id })}
           <button class="btn" type="button" data-copy="${esc(trackUrl(j))}" data-copy-msg="Ссылка на кабинет клиента скопирована">${ico('link')}Кабинет клиента</button>
+          <a class="btn" href="${printUrl(j, 'sheet')}" target="_blank" rel="noopener" data-doc="sheet">${ico('print')}Лист заказа</a>
+          <a class="btn" href="${printUrl(j, 'protocol')}" target="_blank" rel="noopener" data-doc="protocol" ${fin ? '' : 'title="Появится после приёмки"'}>${ico('sign')}Протокол приёмки</a>
           ${!depOk && j.deposit && j.status === 'booked' ? `<button class="btn btn--tape" type="button" data-pay>${ico('finance')}Задаток получен</button>` : ''}
         </div>
       </div>
@@ -216,7 +259,33 @@
       $('[data-addr]')?.addEventListener('click', () => editAddr(j));
       $('[data-status]')?.addEventListener('click', (e) => statusPop(j, e.currentTarget));
       $$('[data-pay]').forEach((b) => b.addEventListener('click', () => payModal(j)));
-      $$('[data-resolve]').forEach((b) => b.addEventListener('click', () => T.resolveIncident(b.dataset.resolve)));
+      $$('[data-inc]').forEach((b) => b.addEventListener('click', () => T.openIncident(b.dataset.inc)));
+      $('[data-inc-add]')?.addEventListener('click', () => T.addIncident(j.id));
+      $$('[data-seen]').forEach((b) => b.addEventListener('click', async () => { if (await T.act(b, () => T.api('POST', `crm/msgs/${enc(b.dataset.seen)}/seen`, {}), 'Отмечено прочитанным')) { T.counts(); T.refresh(); } }));
+      $$('[data-resched]').forEach((b) => b.addEventListener('click', async () => {
+        const d = b.dataset.resched;
+        if (!(await T.confirm({ title: `Перенести переезд на ${esc(T.day(d, false))}?`, text: 'Бригада получит сообщение о новой дате. Клиенту подтвердите перенос сами — звонком или сообщением.', ok: 'Перенести' }))) return;
+        if (await T.act(b, async () => { await T.api('PATCH', `crm/jobs/${enc(j.id)}`, { date: d }); await T.api('POST', `crm/msgs/${enc(b.dataset.mid)}/seen`, {}); }, `Переезд перенесён на ${esc(T.day(d, false))}`)) { T.counts(); T.refresh(); }
+      }));
+      // материалы
+      const mf = $('[data-mat]');
+      if (mf && mat && !mat.error) {
+        const err = $('[data-ferr]', mf);
+        $('[data-madd]', mf)?.addEventListener('change', (e) => {
+          const it = stockAll.find((x) => x.id === e.target.value); if (!it) return;
+          $('[data-mextra]', mf).insertAdjacentHTML('beforeend', `<div class="tools" style="padding:10px 20px 0;margin:0"><b style="flex:1 1 160px;min-width:0">${esc(it.name)}</b><span><input class="num-in" inputmode="decimal" data-mq="${esc(it.id)}" value="1" aria-label="${esc(it.name)} — сколько списать"><span class="unit">${esc(it.unit || '')}</span></span></div>`);
+          e.target.querySelector(`option[value="${CSS.escape(it.id)}"]`).remove(); e.target.value = '';
+        });
+        mf.addEventListener('submit', async (e) => {
+          e.preventDefault(); err.hidden = true;
+          const items = $$('[data-mq]', mf).map((i) => ({ item_id: i.dataset.mq, qty: dec(i.value) }));
+          if (items.some((i) => Number.isNaN(i.qty))) { err.textContent = 'Количество — цифрами, например 12 или 2,5.'; err.hidden = false; return; }
+          if (!items.length) { err.textContent = 'Добавьте хотя бы одну позицию.'; err.hidden = false; return; }
+          const btn = $('button[type=submit]', mf); btn.disabled = true;
+          try { const r2 = await T.api('POST', `crm/jobs/${enc(j.id)}/materials`, { items }); T.toast(r2.moves ? `Склад обновлён: изменений — ${r2.moves}` : 'Числа совпадают со списанным — менять нечего'); T.refresh(); }
+          catch (e2) { err.textContent = T.errText(e2); err.hidden = false; } finally { if (btn.isConnected) btn.disabled = false; }
+        });
+      }
       $('[data-notes]')?.addEventListener('submit', async (e) => { e.preventDefault(); await T.act($('button', e.target), () => T.api('PATCH', `crm/jobs/${enc(j.id)}`, { notes: e.target.notes.value }), 'Заметки сохранены — бригада увидит их в приложении'); });
       // фото
       const list = j.photos.map((p) => ({ src: media(p.id), cap: photoCap(j, p), meta: photoMeta(p) }));
@@ -332,6 +401,9 @@
     kind.addEventListener('change', () => { amt.value = T.zlInput(suggest(kind.value)); });
   }
 
+  /** оплата из любого места Пульта: по номеру заказа или по карточке */
+  T.payModal = async (j) => { try { if (typeof j === 'string') j = (await T.api('GET', `crm/jobs/${enc(j)}`)).job; } catch (e) { T.fail(e); return; } payModal(j); };
+
   function addChange(j) {
     const ex = T.S.meta?.extras || [];
     const inn = T.formModal({
@@ -389,9 +461,19 @@
         const list = rows.filter((r) => r.staff_id);
         const ids = list.map((r) => r.staff_id);
         if (new Set(ids).size !== ids.length) T.bad('Один человек выбран дважды.');
-        await T.api('PUT', `crm/jobs/${enc(j.id)}/crew`, { crew: list.map((r) => ({ staff_id: r.staff_id, role: r.role, van_id: r.van_id || null })) });
+        const res = await T.api('PUT', `crm/jobs/${enc(j.id)}/crew`, { crew: list.map((r) => ({ staff_id: r.staff_id, role: r.role, van_id: r.van_id || null })) });
         T.toast(list.length ? `Бригада сохранена: ${list.length} чел.` : 'Бригада снята с заказа');
         const c = T.cur(); if (c && ['job', 'today', 'schedule', 'jobs'].includes(c.page)) T.refresh();
+        const warn = res.warnings || [];
+        if (warn.length) {
+          T.closeModal();
+          const w = T.modal(`<h3>Бригада сохранена, но проверьте</h3><p class="muted">Система ничего не запретила — решать вам. Вот что стоит учесть:</p>
+            <ul class="warns" data-warns>${warn.map((x) => `<li>${ico('alert')}<span>${esc(x.text || '')}</span></li>`).join('')}</ul>
+            <div class="facts"><button class="btn" type="button" data-again>Изменить бригаду</button><button class="btn btn--tape" type="button" data-fine>Понятно, оставить так</button></div>`, { focus: false });
+          T.$('[data-fine]', w).onclick = T.closeModal;
+          T.$('[data-again]', w).onclick = () => { T.closeModal(); T.crewModal(j.id); };
+          return false;
+        }
       },
     });
     const box = T.$('[data-rows]', inn);

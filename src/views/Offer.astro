@@ -5,7 +5,7 @@
  * Тексты — src/content/offer.ts, пакеты — src/data/pricing.ts, цена — src/data/move.ts (сервер: server/offer.ts).
  */
 import { href, type Locale } from '../i18n/routes';
-import { brand } from '../config/brand';
+import { brand, has } from '../config/brand';
 import { offerText as T } from '../content/offer';
 import { PACKAGES } from '../data/pricing';
 interface Props { locale: Locale }
@@ -16,7 +16,7 @@ const data = {
   // 18.11.2026: пакеты по уровню формы (1 Грузотакси, 2 Перевозка, 3 Под ключ); цена — та же формула, что форма на сайте
   pkgNames: Object.fromEntries(PACKAGES.map((p) => [p.lvl, p.name[L]])), pkgItems: Object.fromEntries(PACKAGES.map((p) => [p.lvl, p.items.map((i) => i[L])])),
 };
-const wa = `https://wa.me/${brand.contact.whatsapp}`;
+const wa = has.whatsapp ? `https://wa.me/${brand.contact.whatsapp}` : '';
 ---
 <section class="of-hero dark grain">
   <div class="container of-hero__in" data-of-hero>
@@ -51,7 +51,7 @@ const wa = `https://wa.me/${brand.contact.whatsapp}`;
           <button type="button" class="btn btn--primary" data-of-accept>{T.accept[L]}</button>
         </div>
         <div class="of__done" data-of-done hidden><strong data-of-done-h></strong><p data-of-done-t></p><a class="btn btn--primary of__cab" data-of-cab hidden></a><p class="of__cab-hint" data-of-cab-hint hidden></p></div>
-        <a class="lux-link" href={wa} target="_blank" rel="noopener">{T.ask[L]}</a>
+        {wa && <a class="lux-link" href={wa} target="_blank" rel="noopener">{T.ask[L]}</a>}
       </aside>
     </div>
   </div>
