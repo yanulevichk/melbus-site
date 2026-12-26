@@ -872,7 +872,8 @@ hr { border: 0; border-top: 1px solid var(--line2); margin: 8px 0; }
   .tbl--cards td::before { content: attr(data-l); flex: none; max-width: 46%; color: var(--muted); font-size: 12.5px; text-align: left; font-weight: 400; }
   .tbl--cards td[data-l=""]::before { display: none; }
   .tbl--cards td[data-l=""] { justify-content: flex-start; text-align: left; }
-  .tbl--cards td:first-child { font-weight: 600; }
+  .tbl--cards td:first-child { font-weight: 600; justify-content: flex-start; text-align: left; font-size: 15px; }
+  .tbl--cards td:first-child::before { display: none; }
   .tbl--cards td:empty { display: none; }
   .tbl--cards tfoot tr { border-top: 1px solid var(--line); border-bottom: 0; }
   .tbl--cards tfoot td { background: none; border: 0; }

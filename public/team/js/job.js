@@ -338,6 +338,9 @@
     kind.addEventListener('change', () => { amt.value = T.zlInput(suggest(kind.value)); });
   }
 
+  /** оплата из любого места Пульта: по номеру заказа или по карточке */
+  T.payModal = async (j) => { try { if (typeof j === 'string') j = (await T.api('GET', `crm/jobs/${enc(j)}`)).job; } catch (e) { T.fail(e); return; } payModal(j); };
+
   function addChange(j) {
     const ex = T.S.meta?.extras || [];
     const inn = T.formModal({
