@@ -5,7 +5,7 @@
   const enc = encodeURIComponent;
   const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
   const isCrew = (r) => T.CREW_ROLES.includes(r);
-  let staff = [], per = 'month';
+  let staff = [], per = 'month', rate0 = 4000;
 
   /** PIN показываем один раз — крупно, с напоминанием, что больше его не увидеть */
   function showPin(name, pin, phone) {
@@ -27,16 +27,16 @@
         <label class="fld"><span>Телефон</span><input name="phone" type="tel" inputmode="tel" placeholder="+48 600 000 000" required></label>
         <label class="fld"><span>Роль</span><select name="role">${roleOpts('mover')}</select></label>
         <label class="fld"><span>Язык приложения</span><select name="lang">${langOpts('uk')}</select></label>
-        <label class="fld fld--zl"><span>Себестоимость часа</span><input name="cost" inputmode="decimal" value="40"><small>С налогами — для расчёта прибыли.</small></label>
+        ${T.isOwner() ? `<label class="fld fld--zl"><span>Ставка за час</span><input name="cost" inputmode="decimal" placeholder="${T.zlInput(rate0)}"><small>Сколько час работы стоит фирме, с налогами. Пусто — общая ставка из «Настроек».</small></label>` : ''}
         <label class="fld" data-pass hidden><span>Пароль для Пульта</span><input name="secret" type="password" autocomplete="new-password" minlength="8"><small>Не короче 8 знаков. Сообщите его лично.</small></label>`,
       submit: 'Добавить',
       onSubmit: async (d) => {
         const cost = T.parseZl(d.cost);
         if (!d.name) T.bad('Укажите имя.');
         if (!d.phone) T.bad('Укажите телефон.');
-        if (Number.isNaN(cost)) T.bad('Себестоимость — цифрами, например 40.');
+        if (Number.isNaN(cost)) T.bad('Ставка — цифрами, например 40.');
         if (!isCrew(d.role) && (d.secret || '').length < 8) T.bad('Для входа в Пульт нужен пароль не короче 8 знаков.');
-        const r = await T.api('POST', 'crm/staff', { name: d.name, phone: d.phone, role: d.role, lang: d.lang, cost_hour: cost ?? 4000, ...(isCrew(d.role) ? {} : { secret: d.secret }) });
+        const r = await T.api('POST', 'crm/staff', { name: d.name, phone: d.phone, role: d.role, lang: d.lang, ...(cost != null ? { cost_hour: cost } : {}), ...(isCrew(d.role) ? {} : { secret: d.secret }) });
         T.S.dirAt = 0;
         T.closeModal();
         if (r.pin) showPin(d.name, r.pin, d.phone); else T.toast(`${esc(d.name)} добавлен(а)`);
@@ -55,15 +55,15 @@
         <label class="fld"><span>Телефон</span><input name="phone" type="tel" value="${esc(T.phone(s.phone))}" required></label>
         <label class="fld"><span>Роль</span><select name="role" ${s.role === 'owner' && T.S.me?.role !== 'owner' ? 'disabled' : ''}>${roleOpts(s.role)}</select></label>
         <label class="fld"><span>Язык приложения</span><select name="lang">${langOpts(s.lang)}</select></label>
-        <label class="fld fld--zl"><span>Себестоимость часа</span><input name="cost" inputmode="decimal" value="${T.zlInput(s.cost_hour)}"><small>С налогами — для расчёта прибыли.</small></label>`,
+        ${T.has(s, 'cost_hour') ? `<label class="fld fld--zl"><span>Ставка за час</span><input name="cost" inputmode="decimal" value="${T.zlInput(s.cost_hour)}"><small>Сколько час работы стоит фирме, с налогами.</small></label>` : ''}`,
       onSubmit: async (d) => {
         const b = {};
         if (d.name !== s.name) b.name = d.name;
         if (d.phone.replace(/\s/g, '') !== String(s.phone || '').replace(/\s/g, '')) b.phone = d.phone;
         if (d.role && d.role !== s.role) b.role = d.role;
         if (d.lang !== s.lang) b.lang = d.lang;
-        const cost = T.parseZl(d.cost);
-        if (Number.isNaN(cost)) T.bad('Себестоимость — цифрами, например 40.');
+        const cost = T.has(s, 'cost_hour') ? T.parseZl(d.cost) : null;
+        if (Number.isNaN(cost)) T.bad('Ставка — цифрами, например 40.');
         if (cost != null && cost !== Number(s.cost_hour)) b.cost_hour = cost;
         if (!Object.keys(b).length) return;
         await T.api('PATCH', `crm/staff/${enc(s.id)}`, b);
@@ -91,7 +91,7 @@
     return `<article class="sf-c ${s.active ? '' : 'is-off'}" style="--i:${Math.min(i, 12)}"><header>${T.ava(s.name, 'ava--l')}<div><b>${esc(s.name)}</b><small>${esc(T.role(s.role))} · ${esc(T.LANGS[s.lang] || s.lang)}</small></div>${s.active ? (s.id === T.S.me?.id ? '<span class="st st--live">это вы</span>' : '') : '<span class="st st--mute">отключён</span>'}</header>
       <div class="sf-c__h"><span><b>${T.hours(s.hours)}</b> ${per === 'month' ? 'в этом месяце' : 'в прошлом месяце'}</span><span><b>${s.jobs}</b> ${T.plural(s.jobs, 'заказ', 'заказа', 'заказов')}</span></div>
       <div class="bar"><i style="--p:${Math.min(1, (Number(s.hours) || 0) / 168).toFixed(3)}"></i></div>
-      <p class="sf-c__m">${crew ? (mon ? `${ico('shield', 'i--in')} Уведомление о фиксации времени подписано ${esc(mon)}` : `${ico('alert', 'i--in')} Уведомление ещё не подписано — при первом входе в приложение`) : 'Вход в Пульт по паролю'} · час ${T.zl(s.cost_hour)}${s.has_secret ? '' : ' · <span class="warn-t">нет PIN/пароля</span>'}</p>
+      <p class="sf-c__m">${crew ? (mon ? `${ico('shield', 'i--in')} Уведомление о фиксации времени подписано ${esc(mon)}` : `${ico('alert', 'i--in')} Уведомление ещё не подписано — при первом входе в приложение`) : 'Вход в Пульт по паролю'} ${T.has(s, 'cost_hour') ? `· час ${T.zl(s.cost_hour)}` : ''}${s.has_secret ? '' : ' · <span class="warn-t">нет PIN/пароля</span>'}</p>
       <footer><a href="${T.tel(s.phone)}" class="lnk">${esc(T.phone(s.phone))}</a><div class="acts">
         <button class="btn btn--s" type="button" data-sec="${esc(s.id)}">${ico('key')}${crew ? 'Новый PIN' : 'Пароль'}</button>
         <button class="btn btn--s" type="button" data-ed="${esc(s.id)}">${ico('edit')}Изменить</button>
@@ -110,7 +110,7 @@
       const crew = act.filter((s) => isCrew(s.role));
       const h = crew.reduce((a, s) => a + Number(s.hours || 0), 0), cost = crew.reduce((a, s) => a + Number(s.hours || 0) * Number(s.cost_hour || 0), 0);
       const mName = MONTHS[Number(from.slice(5, 7)) - 1];
-      return `${T.head(`${mName[0].toUpperCase() + mName.slice(1)}: бригада ${T.hours(h)} · себестоимость ${T.zl(cost)}`, 'Сотрудники', `<div class="chips"><button class="chip ${per === 'month' ? 'on' : ''}" type="button" data-per="month">Этот месяц</button><button class="chip ${per === 'prev' ? 'on' : ''}" type="button" data-per="prev">Прошлый</button></div><button class="btn btn--tape" type="button" data-add>${ico('plus')}Сотрудник</button>`)}
+      return `${T.head(`${mName[0].toUpperCase() + mName.slice(1)}: бригада ${T.hours(h)}${T.isOwner() ? ` · по ставкам ${T.zl(cost)}` : ''}`, 'Сотрудники', `<div class="chips"><button class="chip ${per === 'month' ? 'on' : ''}" type="button" data-per="month">Этот месяц</button><button class="chip ${per === 'prev' ? 'on' : ''}" type="button" data-per="prev">Прошлый</button></div><button class="btn btn--tape" type="button" data-add>${ico('plus')}Сотрудник</button>`)}
       ${act.length ? `<div class="staff">${act.map(card).join('')}</div>` : T.empty('Сотрудников нет. Добавьте бригаду — каждый получит PIN для приложения.', 'staff')}
       <p class="hint">Часы — по отметкам «начал день / закончил день» в приложении, без перерывов. Координаты берутся только в момент отметки (сотрудник подписывает уведомление, Kodeks pracy art. 22³).</p>
       ${off.length ? `<section class="card" style="margin-top:20px"><div class="card__h"><h2>Отключены</h2><span class="cnt">${off.length}</span></div><div class="staff" style="margin:0">${off.map(card).join('')}</div></section>` : ''}`;

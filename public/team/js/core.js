@@ -2,6 +2,8 @@
  * Пульт MELBUS — ядро: справочники и подписи, деньги и даты, запросы к API (/os/api.js → MOS), меню и маршруты (#/…),
  * окна (модальное, всплывающее, просмотр фото, тосты), перетаскивание, поиск, вход и первый запуск.
  * Страницы регистрируются в своих файлах: T.page('leads', { title, render: async (args) => html, after(args) {} }).
+ * Этап 2 (23.12.2026): меню из 14 разделов, нижняя панель на телефоне, права владельца и менеджера (T.isOwner()),
+ * ошибки этапа 2 по-русски, таблицы-карточки (T.tbl), даты «23 дек, ср», всё время — по Варшаве.
  */
 (() => {
   'use strict';
@@ -11,6 +13,10 @@
   T.$ = $; T.$$ = $$;
   const esc = (T.esc = MOS.esc);
   const OFFICE = ['owner', 'manager'];
+  /** владелец видит всё; менеджеру сервер не отдаёт прибыль, себестоимость, ставки, расходы и настройки */
+  T.isOwner = () => T.S.me?.role === 'owner';
+  /** поле есть в ответе (у менеджера полей себестоимости нет вовсе — проверяем наличие, а не «равно ли нулю») */
+  T.has = (o, k) => !!o && k in o && o[k] != null;
 
   /* ---------- числа и деньги (API — в грошах) ---------- */
   const nf = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
@@ -41,7 +47,6 @@
   T.weekStart = (ymd) => { const d = D(ymd), w = (d.getUTCDay() + 6) % 7; return T.addDays(ymd, -w); };
   T.monthStart = (ymd) => `${ymd.slice(0, 7)}-01`;
   T.monthEnd = (ymd) => { const d = D(T.monthStart(ymd)); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d.toISOString().slice(0, 10); };
-  const fDay = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
   const fDayL = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
   const fDM = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'short' });
   const fDMY = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
@@ -49,8 +54,13 @@
   const fTime = new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
   const clean = (s) => s.replace(/\.$/, '').replace(/ /g, ' ');
   T.rel = (ymd) => { if (!ymd) return ''; const t = T.S.today || T.ymd(); return ymd === t ? 'сегодня' : ymd === T.addDays(t, 1) ? 'завтра' : ymd === T.addDays(t, -1) ? 'вчера' : ''; };
-  /** «пн, 7 дек.» (или «сегодня, 7 дек.») */
-  T.day = (ymd, rel = true) => { if (!ymd) return 'без даты'; const r = rel && T.rel(ymd); const s = clean(fDay.format(D(ymd))); return r ? `${r}, ${clean(fDM.format(D(ymd)))}` : s; };
+  /** «23 дек, ср» (или «сегодня, 23 дек») */
+  T.day = (ymd, rel = true) => { if (!ymd) return 'без даты'; const r = rel && T.rel(ymd); const dm = clean(fDM.format(D(ymd))); return r ? `${r}, ${dm}` : `${dm}, ${clean(fWd.format(D(ymd)))}`; };
+  /** период «30–31 дек» / «30 дек – 2 янв» */
+  T.span = (a, b) => { if (!a) return '—'; if (!b || a === b) return T.day(a, false); const A = clean(fDM.format(D(a))), B = clean(fDM.format(D(b))); return a.slice(0, 7) === b.slice(0, 7) ? `${T.dnum(a)}–${B}` : `${A} – ${B}`; };
+  /** «через 10 дней», «сегодня», «просрочено 3 дня» */
+  T.inDays = (n) => (n < 0 ? `просрочено на ${-n} ${T.plural(-n, 'день', 'дня', 'дней')}` : n === 0 ? 'сегодня' : n === 1 ? 'завтра' : `через ${n} ${T.plural(n, 'день', 'дня', 'дней')}`);
+  T.daysTo = (ymd) => Math.round((D(ymd) - D(T.S.today || T.ymd())) / 864e5);
   T.dayLong = (ymd) => { const s = fDayL.format(D(ymd)); return s[0].toUpperCase() + s.slice(1); };
   T.dm = (ymd) => (ymd ? clean(fDM.format(D(ymd))) : '—');
   T.dmy = (ymd) => (ymd ? clean(fDMY.format(D(ymd))).replace(/ г$/, '') : '—');
@@ -62,12 +72,33 @@
   T.dtFull = (iso) => { if (!iso) return '—'; const d = new Date(iso); return `${T.dm(T.ymd(d))}, ${fTime.format(d)}`; };
   T.ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); if (m < 1) return 'только что'; if (m < 60) return `${m} мин назад`; const h = Math.round(m / 60); if (h < 24) return `${h} ${T.plural(h, 'час', 'часа', 'часов')} назад`; return T.dt(iso); };
   T.hours = (h) => (h == null ? '—' : `${T.num(Math.round(Number(h) * 10) / 10)} ч`);
+  /** время по Варшаве → значение для <input type="datetime-local"> и обратно в ISO */
+  const fLocal = new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  T.toLocalInput = (iso) => fLocal.format(new Date(iso)).replace(' ', 'T');
+  T.fromLocalInput = (v) => {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v || '')) return null;
+    let t = Date.parse(`${v.slice(0, 16)}:00Z`);
+    for (let i = 0; i < 3; i++) t -= Date.parse(`${T.toLocalInput(new Date(t).toISOString())}:00Z`) - Date.parse(`${v.slice(0, 16)}:00Z`);
+    return new Date(t).toISOString();
+  };
 
   /* ---------- подписи ---------- */
   T.LEAD_ST = [['new', 'Новые'], ['contacted', 'Связались'], ['video', 'Видео получено'], ['offer_sent', 'Оферта отправлена'], ['won', 'Принята'], ['lost', 'Потеряна']];
   T.leadSt = (s) => (T.LEAD_ST.find((x) => x[0] === s) || [s, s])[1];
   T.SRC = { site: 'Сайт', phone: 'Телефон', whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', referral: 'Рекомендация', other: 'Другое' };
-  T.LOST = ['Дорого', 'Выбрали другую фирму', 'Не отвечает', 'Перенесли переезд', 'Не наш регион', 'Передумали'];
+  /** причина потери: id из справочника meta.lost или свой текст */
+  T.lostReason = (v) => MOS.t((T.S.meta?.lost || []).find((x) => x.id === v)?.t, 'ru') || v || '';
+  const metaT = (list, id) => MOS.t((T.S.meta?.[list] || []).find((x) => x.id === id)?.t, 'ru') || id || '';
+  T.stockKind = (id) => metaT('stock_kinds', id);
+  T.stockReason = (id) => metaT('stock_reasons', id);
+  T.expCat = (id) => metaT('expense_cats', id);
+  T.offKind = (id) => metaT('off_kinds', id);
+  T.OFF_ST = { asked: ['Ждёт ответа', 'warn'], ok: ['Согласовано', 'ok'], no: ['Не согласовано', 'mute'] };
+  T.INC_ST = { new: ['Новая', 'bad'], work: ['В работе', 'warn'], done: ['Решена', 'ok'] };
+  T.incSt = (s) => { const [t, c] = T.INC_ST[s] || [s, 'mute']; return `<span class="st st--${c}">${t}</span>`; };
+  T.INC_SRC = { crew: 'Бригада', client: 'Клиент', office: 'Офис' };
+  T.MSG_KIND = { msg: 'Вопрос', reschedule: 'Просит перенести', cancel: 'Просит отменить' };
+  T.VAN_DUE = { insp: 'техосмотр', oc: 'страховка OC' };
   T.JOB_ST = { booked: ['Ждёт задаток', 'warn'], confirmed: ['Подтверждён', 'ok'], in_progress: ['Идёт', 'live'], done: ['Выполнен', 'done'], closed: ['Закрыт', 'done'], cancelled: ['Отменён', 'mute'] };
   T.jobSt = (s) => { const [t, c] = T.JOB_ST[s] || [s, 'mute']; return `<span class="st st--${c}">${t}</span>`; };
   T.OFFER_ST = { sent: ['Отправлена', 'warn'], viewed: ['Просмотрена', 'live'], accepted: ['Принята', 'ok'], declined: ['Отклонена', 'bad'], expired: ['Истекла', 'mute'] };
@@ -92,10 +123,13 @@
   T.room = (id) => { const r = (T.S.meta?.rooms || []).find((x) => x.id === id); return r ? { id, c: r.c, n: MOS.t(r.n, 'ru') } : { id, c: '#DCE1E7', n: id ? String(id) : 'Без комнаты' }; };
   T.stageName = (n) => MOS.t(T.S.meta?.stages?.[Number(n) - 1]?.t, 'ru') || `Шаг ${n}`;
   T.incident = (id) => MOS.t((T.S.meta?.incidents || []).find((x) => x.id === id)?.t, 'ru') || id;
-  T.EVENT = { lead_created: 'Заявка создана', lead_status: 'Статус заявки изменён', offer_sent: 'Оферта отправлена клиенту', offer_viewed: 'Клиент открыл оферту', payment: 'Оплата' };
+  T.EVENT = { lead_created: 'Заявка создана', lead_status: 'Статус заявки изменён', offer_sent: 'Оферта отправлена клиенту', offer_viewed: 'Клиент открыл оферту', payment: 'Оплата',
+    lead_updated: 'Заявка изменена', client_msg: 'Сообщение клиента', client_note: 'Клиент оставил заметку для бригады', materials: 'Бригадир сообщил расход материалов', job_materials: 'Материалы списаны со склада',
+    van_check: 'Проверка буса', off_ask: 'Просьба о выходном', claim: 'Рекламация клиента', incident_updated: 'Рекламация изменена', day_start: 'Начал день', day_end: 'Закончил день',
+    break_start: 'Перерыв', break_end: 'Перерыв окончен', arrive: 'На месте', leave: 'Уехал', handover: 'Приёмка: клиент подписал', note: 'Заметка', box_unpack: 'Коробка распакована', rate: 'Оценка клиента' };
   T.eventText = (e) => {
     let p = {}; try { p = typeof e.payload === 'string' ? JSON.parse(e.payload) : e.payload || {}; } catch { p = {}; }
-    if (e.type === 'lead_status') return `Статус: ${T.leadSt(p.status)}${p.reason ? ` — ${p.reason}` : ''}`;
+    if (e.type === 'lead_status') return `Статус: ${T.leadSt(p.status)}${p.reason ? ` — ${T.lostReason(p.reason)}` : ''}`;
     if (e.type === 'lead_created') return `Заявка создана${p.source ? ` · ${T.SRC[p.source] || p.source}` : ''}`;
     if (e.type === 'offer_sent') return `Оферта отправлена клиенту${p.total ? ` · ${T.num(p.total)} zł` : ''}`;
     if (e.type === 'payment' && p.amount) return `Оплата ${T.zlc(p.amount)} · ${T.PAY_KIND[p.kind] || ''} ${T.PAY_METHOD[p.method] || p.method || ''}`.replace(/\s+/g, ' ').trim();
@@ -104,7 +138,10 @@
     if (e.type === 'change_propose' && p.extra) { const ex = (T.S.meta?.extras || []).find((x) => x.id === p.extra); if (ex) return `Предложена доп. работа: ${MOS.t(ex.name, 'ru')}`; }
     if (e.type === 'incident' && p.kind) return `Происшествие: ${T.incident(p.kind)}${p.text ? ` — ${p.text}` : ''}`;
     if (e.type === 'item_step') return e.text || 'Этап вещи';
-    return e.text && e.text !== e.type ? e.text : T.EVENT[e.type] || e.type;
+    if (e.type === 'materials') return `Бригадир сообщил, сколько ушло материалов${Array.isArray(p.items) ? `: ${p.items.length} ${T.plural(p.items.length, 'позиция', 'позиции', 'позиций')}` : ''}`;
+    if (e.type === 'off_ask' && p.from) return `Просьба о выходном: ${T.span(p.from, p.to)}`;
+    if (e.type === 'client_msg') return `${T.MSG_KIND[p.kind] || 'Сообщение клиента'}${p.kind === 'reschedule' && p.date ? ` на ${T.day(p.date, false)}` : ''}${p.text ? `: ${p.text}` : ''}`;
+    return e.text && e.text !== e.type ? e.text : T.EVENT[e.type] || 'Событие';
   };
 
   /** «Клиент принял оферту» — имя не повторяем, если текст уже с него начинается */
@@ -153,6 +190,21 @@
     refresh: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/>',
     wrench: '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3z"/>',
     shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/>',
+    clients: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.7-3.8 3.4-5.8 7-5.8s6.3 2 7 5.8"/><path d="M4 4h3M4 4v3M20 4h-3M20 4v3"/>',
+    stock: '<path d="M3 9l9-5 9 5v10H3z"/><path d="M8 19v-6h8v6M8 16h8"/>',
+    incidents: '<path d="M5 4h14v12H10l-5 4z"/><path d="M12 7.5v3.5M12 13.5v.3"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
+    more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+    tg: '<path d="M20.5 4.5L3.5 11l5.2 1.9 1.9 5.6 3-3.6 4.4 3.2z"/><path d="M8.7 12.9l8-5.6"/>',
+    cash: '<rect x="3" y="7" width="18" height="11" rx="1.5"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10v5M18 10v5"/>',
+    down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    count: '<path d="M5 6h14M5 12h14M5 18h8"/><path d="M16 17l2 2 3-4"/>',
+    cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9 14h2M13 14h2"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/>',
+    star: '<path d="M12 4l2.5 5.2 5.6.8-4 4 1 5.6-5.1-2.7L6.9 19.6l1-5.6-4-4 5.6-.8z"/>',
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.3"/>',
   };
   T.ico = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
   const ico = T.ico;
@@ -173,15 +225,47 @@
     crew: 'Не получилось сохранить бригаду.', step: 'Неверный этап.', server: 'Ошибка на сервере. Попробуйте ещё раз через минуту.',
     no_route: 'Сервер не знает такой команды — обновите страницу.', http_404: 'API не найден. Сервер MELBUS OS не запущен?',
     http_500: 'Ошибка на сервере. Попробуйте ещё раз через минуту.', http_502: 'Сервер недоступен. Попробуйте позже.', http_503: 'Сервер недоступен. Попробуйте позже.',
+    // этап 2
+    limit: 'Слишком часто. Подождите минуту и попробуйте снова.', key: 'Эту настройку изменить нельзя. Обновите страницу.', tpl: 'Этот текст для такого случая не подходит — выберите другой.',
+    ref: 'Не выбран заказ или заявка.', text: 'Напишите текст — хотя бы пару слов.', dates: 'Проверьте даты: начало должно быть раньше конца, а период — не длиннее 60 дней.',
+    date: 'Проверьте дату.', at: 'Время не подходит: оно не может быть в будущем и позже 16 часов от начала дня.', reason: 'Выберите, что сделать: приход, списание или пересчёт.',
+    delta: 'Укажите количество больше нуля.', qty: 'Укажите количество цифрами.', min_qty: 'Минимальный остаток — число от нуля.', item: 'Такой позиции на складе нет — обновите страницу.',
+    items: 'Список материалов пуст.', cat: 'Выберите, на что потратили.', staff: 'Такого сотрудника нет — обновите страницу.', van: 'Такого буса нет — обновите страницу.',
+    job: 'Заказ с таким номером не найден.', job_id: 'Заказ с таким номером не найден.', van_id: 'Такого буса нет — обновите страницу.',
+    email: 'Проверьте e-mail — в нём ошибка.', account: 'Проверьте номер счёта: 26 цифр, можно с PL в начале.', review_url: 'Ссылка на отзывы должна начинаться с https://',
+    deposit_pct: 'Задаток в процентах — число от 0 до 100.', deposit_min: 'Минимальный задаток — сумма цифрами.', staff_cost_hour: 'Ставка — сумма цифрами.', fuel_km: 'Топливо на километр — число цифрами.',
+    km_per_job_extra: 'Запас километров — число цифрами.', jobs_per_day: 'Число бригад — от 0 до 100.', stock_norms: 'Нормы расхода — числа, например 0,05.', company: 'Проверьте контакты фирмы.', pay: 'Проверьте реквизиты.',
+    rates: 'Проверьте ставки.', capacity: 'Проверьте число бригад.',
+    closed: 'Уже закрыто — менять нельзя.', no_day: 'У сотрудника нет начатого рабочего дня.', claim_early: 'Рекламацию можно подать после начала переезда.',
+    claim_closed: 'Срок для рекламации вышел (14 дней после переезда).', box_not_delivered: 'Коробку ещё не привезли.', not_ready: 'Протокол появится после приёмки — когда клиент подпишет её на телефоне бригадира.',
+    tg_no_token: 'Бот ещё не подключён к системе: ключ бота задаётся один раз в Cloudflare. Напишите Claude — он подскажет, что сделать.',
+    tg_off: 'Telegram-бот ещё не подключён. Подключите его в «Настройках».', tg_no_chat: 'Группа команды не выбрана. Добавьте бота в группу и выберите её в «Настройках».',
+    tg_fail: 'Telegram не принял запрос. Попробуйте ещё раз через минуту.', forbidden: 'Запрос отклонён защитой.', test_only: 'Это действие доступно только при проверке системы.',
+    type: 'Такой файл не подходит — нужна картинка.', size: 'Файл слишком большой.', http_403: 'Нет доступа.', http_409: 'Сейчас это сделать нельзя. Обновите страницу.', http_429: 'Слишком часто. Подождите минуту.',
   };
-  T.errText = (e) => (e && ERR[e.code]) || (e && e.code ? `Не получилось (${e.code}).` : 'Что-то пошло не так. Попробуйте ещё раз.');
+  /** Telegram отвечает по-английски — переводим частые причины на понятный язык */
+  const tgWhy = (d) => { d = String(d || '').toLowerCase(); return /https/.test(d) ? 'Telegram работает только с сайтом по защищённому адресу (https). На рабочем сайте бот подключится без ошибки.'
+    : /unauthorized|not found|401|404/.test(d) ? 'Telegram не узнал бота: ключ бота в Cloudflare неверный или устарел.'
+      : /chat not found|kicked|not a member|blocked/.test(d) ? 'Бота нет в этой группе. Добавьте его в группу заново и выберите её ещё раз.' : ''; };
+  T.errText = (e) => {
+    if (!e || !e.code) return 'Что-то пошло не так. Попробуйте ещё раз.';
+    if (e.code === 'role' && T.S.me && OFFICE.includes(T.S.me.role)) return 'Это может делать только владелец.';
+    if (e.code === 'amount' && e.detail != null && Number.isFinite(Number(e.detail))) return `Сумма больше, чем есть на руках: сейчас ${T.zlc(Number(e.detail))}.`;
+    if (e.code === 'tg_fail') return tgWhy(e.detail) || ERR.tg_fail;
+    return ERR[e.code] || 'Не получилось. Обновите страницу и попробуйте ещё раз.';
+  };
 
+  /** как MOS.api, но ошибка несёт пояснение сервера (e.detail) — например, сколько наличных на руках */
   T.api = async (method, path, body) => {
-    try { return await MOS.api(method, path, body); }
-    catch (e) {
-      if (e.code === 'login' && T.S.me) { T.S.me = null; gate('login', 'Вход устарел — войдите заново.'); }
-      throw e;
-    }
+    let r, d = null;
+    try { r = await fetch(`/api/os/${path}`, { method, credentials: 'same-origin', headers: { 'x-mos': '1', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+    catch { throw new MOS.Err(0, 'offline'); }
+    try { d = await r.json(); } catch { d = null; }
+    if (r.ok && d && d.ok !== false) return d;
+    const e = new MOS.Err(r.status, (d && d.error) || `http_${r.status}`);
+    e.detail = d && d.detail;
+    if (e.code === 'login' && T.S.me) { T.S.me = null; gate('login', 'Вход устарел — войдите заново.'); }
+    throw e;
   };
 
   /* ---------- сотрудники и бусы (справочник для имён) ---------- */
@@ -200,19 +284,51 @@
   T.ava = (name, cls = '', title = '') => `<span class="ava ${cls}" title="${esc(title || name || '')}">${esc(T.initials(name))}</span>`;
   T.floor = (a) => (a ? `этаж ${a.floor ?? 0}${Number(a.floor) > 0 ? (a.lift ? ' · лифт' : ' · без лифта') : ''}` : '');
   T.lang = (l) => (l ? `<span class="lang">${esc(l === 'uk' ? 'UA' : l)}</span>` : '');
+  /** пустое состояние с подсказкой, что сделать дальше */
+  T.emptyDo = (t, act, i = 'jobs', cls = '') => `<div class="empty ${cls}">${ico(i)}<p>${t}</p>${act || ''}</div>`;
+  /** таблица, которая на телефоне становится карточками: cols — [[заголовок, класс?], …], rows — [{ a: атрибуты tr, c: [ячейки] }] */
+  T.tbl = (cols, rows, o = {}) => `<div class="tw"><table class="tbl tbl--cards ${o.cls || ''}"><thead><tr>${cols.map(([t, c]) => `<th class="${c || ''}">${t}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr ${r.a || ''}>${r.c.map((v, i) => `<td class="${cols[i][1] || ''}" data-l="${esc(cols[i][2] ?? cols[i][0])}">${v}</td>`).join('')}</tr>`).join('')}</tbody>${o.foot ? `<tfoot><tr>${o.foot.map((v, i) => `<td class="${cols[i]?.[1] || ''}" data-l="${esc(cols[i]?.[2] ?? cols[i]?.[0] ?? '')}">${v}</td>`).join('')}</tr></tfoot>` : ''}</table></div>`;
+  /** периоды для «Денег», «Отчётов», «Сотрудников» */
+  T.PERIODS = [['month', 'Этот месяц'], ['prev', 'Прошлый месяц'], ['d30', '30 дней'], ['year', 'С начала года']];
+  T.range = (P) => {
+    const t = T.S.today || T.ymd();
+    if (P.mode === 'prev') { const f = T.monthStart(T.addDays(T.monthStart(t), -1)); return [f, T.monthEnd(f)]; }
+    if (P.mode === 'd30') return [T.addDays(t, -29), t];
+    if (P.mode === 'year') return [`${t.slice(0, 4)}-01-01`, t];
+    if (P.mode === 'custom') return [P.from || T.monthStart(t), P.to || t];
+    return [T.monthStart(t), t];
+  };
+  T.periodBar = (P, from, to) => `<div class="chips">${T.PERIODS.map(([k, n]) => `<button class="chip ${k === P.mode ? 'on' : ''}" type="button" data-mode="${k}">${n}</button>`).join('')}</div>
+    <span class="tools__dates">с <input type="date" data-from value="${esc(from)}" aria-label="С даты"> по <input type="date" data-to value="${esc(to)}" aria-label="По дату"></span>`;
+  T.bindPeriod = (P) => {
+    $$('[data-mode]').forEach((b) => b.addEventListener('click', () => { P.mode = b.dataset.mode; T.refresh(); }));
+    const set = () => { const f = $('[data-from]').value, t = $('[data-to]').value; if (f && t && f > t) { toast('Начало периода позже конца', { bad: true }); return; } P.mode = 'custom'; P.from = f; P.to = t; T.refresh(); };
+    $('[data-from]')?.addEventListener('change', set); $('[data-to]')?.addEventListener('change', set);
+  };
   const loader = () => '<div class="loading" aria-busy="true" aria-label="Загрузка"><div class="sk sk--h"></div><div class="sk sk--row"></div><div class="sk sk--big"></div></div>';
   const failBox = (e) => `<div class="fail" role="alert"><h2>Не получилось загрузить</h2><p>${esc(T.errText(e))}</p><button class="btn" type="button" data-retry>${ico('refresh')}Повторить</button></div>`;
 
   /* ---------- меню ---------- */
-  const NAV = [['today', 'Сегодня', '#/'], ['leads', 'Заявки', '#/leads'], ['offers', 'Оферты', '#/offers'], ['schedule', 'Расписание', '#/schedule'], ['jobs', 'Заказы', '#/jobs'],
-    null, ['staff', 'Сотрудники', '#/staff'], ['vans', 'Бусы', '#/vans'], ['labels', 'Наклейки', '#/labels'], ['reports', 'Отчёты', '#/reports']];
-  const NAV_OF = { lead: 'leads', job: 'jobs', 'new-job': 'jobs' };
+  // [ключ, название, адрес, только владельцу]; null — разделитель. Первые четыре с пометкой tab — в нижней панели телефона.
+  const NAV = [['today', 'Сегодня', '#/'], ['leads', 'Заявки', '#/leads'], ['offers', 'Оферты', '#/offers'], ['schedule', 'Расписание', '#/schedule'], ['jobs', 'Заказы', '#/jobs'], ['clients', 'Клиенты', '#/clients'],
+    null, ['finance', 'Деньги', '#/finance'], ['stock', 'Склад', '#/stock'], ['staff', 'Сотрудники', '#/staff'], ['vans', 'Бусы', '#/vans'], ['labels', 'Наклейки', '#/labels'],
+    null, ['incidents', 'Рекламации', '#/incidents'], ['reports', 'Отчёты', '#/reports'], ['settings', 'Настройки', '#/settings', true]];
+  const TABS = ['today', 'leads', 'schedule', 'jobs'];
+  const NAV_OF = { lead: 'leads', job: 'jobs', 'new-job': 'jobs', client: 'clients' };
+  const COUNTED = ['leads', 'incidents'];
   function drawNav() {
-    $('#nav').innerHTML = NAV.map((n) => (n ? `<a href="${n[2]}" data-nav="${n[0]}">${ico(n[0])}<span>${n[1]}</span>${n[0] === 'leads' ? '<em data-count="leads"></em>' : ''}</a>` : '<i class="side__sep" aria-hidden="true"></i>')).join('');
+    const list = NAV.filter((n) => !n || !n[3] || T.isOwner());
+    $('#nav').innerHTML = list.map((n) => (n ? `<a href="${n[2]}" data-nav="${n[0]}" ${TABS.includes(n[0]) ? 'data-tab' : ''}>${ico(n[0])}<span>${n[1]}</span>${COUNTED.includes(n[0]) ? `<em data-count="${n[0]}"></em>` : ''}</a>` : '<i class="side__sep" aria-hidden="true"></i>')).join('');
+    $('#tabbar').innerHTML = `${TABS.map((k) => { const n = NAV.find((x) => x && x[0] === k); return `<a href="${n[2]}" data-nav="${k}">${ico(k)}<span>${n[1]}</span>${COUNTED.includes(k) ? `<em data-count="${k}"></em>` : ''}</a>`; }).join('')}
+      <button type="button" data-act="menu" data-nav-more aria-label="Ещё разделы">${ico('more')}<span>Ещё</span><em data-count="more"></em></button>`;
   }
-  T.counts = async () => {
-    try { const r = await T.api('GET', 'crm/leads?status=new'); $$('[data-count="leads"]').forEach((e) => { e.textContent = r.leads.length || ''; }); } catch { /* тихо */ }
+  /** счётчики в меню: новые заявки и новые рекламации (те же данные, что на «Сегодня») */
+  T.setCounts = (d) => {
+    const n = { leads: d.leads?.new || 0, incidents: d.attention?.claims?.length || 0 };
+    n.more = n.incidents;
+    Object.entries(n).forEach(([k, v]) => $$(`[data-count="${k}"]`).forEach((e) => { e.textContent = v || ''; }));
   };
+  T.counts = async () => { try { T.setCounts(await T.api('GET', 'crm/dash')); } catch { /* тихо */ } };
 
   /* ---------- маршруты ---------- */
   T.page = (name, def) => { T.pages[name] = def; };
@@ -222,14 +338,15 @@
   async function render(opt = {}) {
     if (!T.S.me) return;
     const { page, args } = parse();
-    // вкладки одного заказа — без мигания и прокрутки наверх
-    const soft = !!opt.soft || (page === 'job' && cur?.page === 'job' && (cur.args[0] || '') === (args[0] || ''));
     const P = T.pages[page] || T.pages.notfound;
+    // вкладки одной страницы (заказ, деньги) — без мигания и прокрутки наверх: у страницы есть tabKey(args)
+    const soft = !!opt.soft || (!!P.tabKey && cur?.page === page && P.tabKey(cur.args) === P.tabKey(args));
     const my = ++tok, v = view();
     closePop(); closeSide();
     if (!soft) { closeModal(); qres().hidden = true; }
     const nav = page === 'today' ? 'today' : NAV_OF[page] || page;
     $$('[data-nav]').forEach((a) => { a.classList.toggle('on', a.dataset.nav === nav); a.toggleAttribute('aria-current', a.dataset.nav === nav); });
+    $('[data-nav-more]')?.classList.toggle('on', !TABS.includes(nav));
     const y = scrollY;
     const ld = soft ? 0 : setTimeout(() => { if (my === tok) { v.classList.remove('in'); v.innerHTML = loader(); } }, 140);
     let html;
@@ -264,6 +381,8 @@
   window.addEventListener('hashchange', () => render());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cur?.P?.live && canLive()) render({ soft: true }); });
 
+  /** страница только для владельца: менеджеру — понятное объяснение вместо ошибки */
+  T.ownerOnly = (title) => `${T.head('', title)}${T.empty('Этот раздел видит только владелец фирмы.', 'shield')}<p><a class="btn" href="#/">${ico('today')}На «Сегодня»</a></p>`;
   T.page('notfound', { title: 'Не найдено', render: async () => `${T.head('', 'Такой страницы нет')}${T.empty('Проверьте ссылку или откройте раздел в меню слева.', 'alert')}<p><a class="btn" href="#/">${ico('today')}На «Сегодня»</a></p>` });
 
   /* ---------- окна ---------- */
@@ -515,7 +634,7 @@
   }
   async function logout() {
     try { await MOS.api('POST', 'auth/logout', {}); } catch { /* всё равно выходим */ }
-    T.S.me = null; T.S.staff = null; T.S.dirAt = 0;
+    T.S.me = null; T.S.staff = null; T.S.dirAt = 0; cur = null;
     gate('login', 'Вы вышли из Пульта.');
   }
 
@@ -524,9 +643,10 @@
     T.S.me = me;
     $('#gate').hidden = true; $('#gate').innerHTML = ''; $('#app').hidden = false;
     $('#me').innerHTML = `${T.ava(me.name, 'ava--me')}<div><b>${esc(me.name)}</b><small>${esc(T.role(me.role))}</small></div>`;
+    drawNav();
     if (!started) {
       started = true;
-      drawNav(); bindSearch();
+      bindSearch();
       if (window.OS) { OS.magnetic('.btn--tape'); OS.grain('.side'); }
       setInterval(() => { if (T.S.me && document.visibilityState === 'visible') T.counts(); }, 90000);
     }

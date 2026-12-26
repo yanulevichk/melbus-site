@@ -30,17 +30,23 @@
     }).join('');
   }
 
-  /* ---------- план / факт ---------- */
+  /* ---------- план / факт: время и деньги — всем; себестоимость и прибыль — только владельцу (менеджеру сервер их не отдаёт) ---------- */
   function pf(j) {
-    const p = j.pf || {}, plan = Number(p.plan_hours) || 0, fact = Number(p.fact_hours) || 0;
-    const cost = Number(p.labour) + Number(p.material), net = p.revenue_net != null ? Number(p.revenue_net) : Math.round(Number(p.revenue) / 1.23);
+    const p = j.pf || {}, plan = Number(p.plan_hours) || 0, fact = Number(p.fact_hours) || 0, fin = ['done', 'closed'].includes(j.status);
+    const time = `<div><span>Время работы бригады (от первого до последнего шага)</span><b>${T.hours(fact)} <small>${plan ? `из ${T.hours(plan)} по плану` : 'план не задан'}</small></b>
+      <div class="bar bar--pf ${plan && fact > plan * 1.1 ? 'bar--warn' : ''}"><i style="--p:${plan ? Math.min(1, fact / plan).toFixed(3) : 0}"></i></div></div>`;
+    if (!T.has(p, 'profit')) return `<div class="pf">${time}<dl class="kv kv--tight"><div><dt>Людей в бригаде</dt><dd>${p.people || 0}</dd></div><div><dt>Бусов</dt><dd>${p.vans || 0}</dd></div><div><dt>Коробок</dt><dd>${p.boxes || 0}</dd></div>
+      <div><dt>Сумма заказа с VAT</dt><dd>${T.zl(p.revenue)}</dd></div><div class="kv__sum"><dt>Оплачено</dt><dd>${T.zl(p.paid)}</dd></div></dl></div>`;
+    const cost = Number(p.labour) + Number(p.material) + Number(p.fuel || 0) + Number(p.expenses || 0), net = Number(p.revenue_net);
     const margin = net ? Math.round((Number(p.profit) / net) * 100) : 0;
-    return `<div class="pf"><div><span>Время работы бригады (от первого до последнего шага)</span><b>${T.hours(fact)} <small>${plan ? `из ${T.hours(plan)} по плану` : 'план не задан'}</small></b>
-      <div class="bar bar--pf ${plan && fact > plan * 1.1 ? 'bar--warn' : ''}"><i style="--p:${plan ? Math.min(1, fact / plan).toFixed(3) : 0}"></i></div></div>
-      <dl class="kv kv--tight"><div><dt>Люди: ${p.people || 0} × ${T.hours(fact)}</dt><dd>${T.zl(p.labour)}</dd></div><div><dt>Коробки и материалы (${p.boxes || 0} шт.)</dt><dd>${T.zl(p.material)}</dd></div>
+    return `<div class="pf">${time}
+      <dl class="kv kv--tight"><div><dt>Люди: ${p.people || 0} × ${T.hours(fact)}</dt><dd>${T.zl(p.labour)}</dd></div>
+        <div><dt>Коробки и материалы${p.material_fact ? ' (списано со склада)' : ` (примерно, ${p.boxes || 0} кор.)`}</dt><dd>${T.zl(p.material)}</dd></div>
+        <div><dt>Топливо${j.route_km != null ? ` (${T.num(j.route_km)} км, ${p.vans || 1} ${T.plural(p.vans || 1, 'бус', 'буса', 'бусов')})` : ''}</dt><dd>${T.zl(p.fuel)}</dd></div>
+        ${Number(p.expenses) ? `<div><dt>Расходы, записанные на заказ</dt><dd>${T.zl(p.expenses)}</dd></div>` : ''}
         <div class="kv__sum"><dt>Себестоимость</dt><dd>${T.zl(cost)}</dd></div><div><dt>Выручка с VAT</dt><dd>${T.zl(p.revenue)}</dd></div><div><dt>Выручка без VAT (23 %)</dt><dd>${T.zl(net)}</dd></div>
-        <div class="kv__profit ${Number(p.profit) < 0 ? 'is-neg' : ''}"><dt>Прибыль${['done', 'closed'].includes(j.status) ? '' : ' (пока)'}</dt><dd>${T.zl(p.profit)} <small>${margin} %</small></dd></div></dl>
-      <p class="hint" style="margin:0">Бусы (топливо) в себестоимость пока не входят. Прибыль — от выручки без VAT.</p></div>`;
+        <div class="kv__profit ${Number(p.profit) < 0 ? 'is-neg' : ''}"><dt>Прибыль${fin ? '' : ' (пока, заказ не закончен)'}</dt><dd>${T.zl(p.profit)} ${fin ? `<small>${margin} %</small>` : ''}</dd></div></dl>
+      <p class="hint" style="margin:0">${p.material_fact ? 'Материалы — по списанию со склада.' : 'Материалы посчитаны примерно — спишите их на вкладке «Материалы», и цифра станет точной.'} Прибыль — от выручки без VAT.</p></div>`;
   }
 
   /* ---------- вкладки ---------- */
@@ -165,7 +171,7 @@
         <div><dt>Цена (фиксированная, с VAT)</dt><dd>${T.zl(j.price)}</dd></div><div><dt>Доп. работы (согласованные)</dt><dd>${T.zl(j.extras_total)}</dd></div>
         <div class="kv__sum"><dt>Итого</dt><dd>${T.zl(j.total)}</dd></div><div><dt>Задаток по договорённости</dt><dd>${T.zl(j.deposit)}${j.deposit ? (depPaid >= j.deposit ? ' <span class="st st--ok">получен</span>' : ' <span class="st st--warn">не получен</span>') : ''}</dd></div>
         <div><dt>Оплачено</dt><dd>${T.zl(j.paid)}</dd></div><div class="kv__profit ${j.due > 0 ? '' : ''}"><dt>К оплате</dt><dd>${T.zl(j.due)}</dd></div></dl></section>
-    </div><div class="stack"><section class="card"><div class="card__h"><h2>План / факт и прибыль</h2></div>${pf(j)}</section>
+    </div><div class="stack"><section class="card"><div class="card__h"><h2>${T.isOwner() ? 'План / факт и прибыль' : 'План / факт'}</h2></div>${pf(j)}</section>
       <section class="card"><div class="card__h"><h2>Фактура</h2></div><p class="muted">Фактуры (KSeF) — следующий этап: выставляются через сервис фактур после оплаты остатка.</p></section></div></div>`;
   };
 
