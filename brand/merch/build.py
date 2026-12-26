@@ -47,8 +47,63 @@ def lh(kind, w):
     return w * vh / vw
 
 
-def text(x, y, s, size=13, fill=G, weight=400, anchor='start', ls=0, op=1):
-    return f'<text x="{x}" y="{y}" {FONT} font-size="{size}" font-weight="{weight}" fill="{fill}" text-anchor="{anchor}" letter-spacing="{ls}" opacity="{op}">{s}</text>'
+_fonts = {}
+_missing = set()
+
+
+def _font(family, weight):
+    """Шрифты сайта (Onest — текст, Unbounded — заголовки): нужный вес из вариативного файла, по наборам знаков."""
+    key = (family, weight)
+    if key not in _fonts:
+        from fontTools.ttLib import TTFont
+        from fontTools.varLib import instancer
+        out = []
+        for part in ('latin', 'latin-ext', 'cyrillic', 'cyrillic-ext'):
+            f = TTFont(os.path.join(ROOT, 'public', 'os', 'fonts', f'{family}-{part}-wght-normal.woff2'))
+            lo = 200 if family == 'unbounded' else 100
+            f = instancer.instantiateVariableFont(f, {'wght': max(lo, min(900, weight))})
+            out.append((f.getBestCmap(), f.getGlyphSet(), f['hmtx'], {}))
+        _fonts[key] = out
+    return _fonts[key]
+
+
+def _glyph(family, weight, ch):
+    from fontTools.pens.svgPathPen import SVGPathPen
+    for cmap, gs, hmtx, cache in _font(family, weight):
+        gn = cmap.get(ord(ch))
+        if gn:
+            if gn not in cache:
+                pen = SVGPathPen(gs)
+                gs[gn].draw(pen)
+                cache[gn] = (pen.getCommands(), hmtx[gn][0])
+            return cache[gn]
+    if ch != ' ':
+        _missing.add(ch)
+    return ('', 300 if ch == ' ' else 500)
+
+
+def text_w(s, size=13, weight=400, ls=0, family='onest'):
+    return sum(_glyph(family, weight, c)[1] * size / 1000 + ls for c in s) - (ls if s else 0)
+
+
+def text(x, y, s, size=13, fill=G, weight=400, anchor='start', ls=0, op=1, family='onest'):
+    """Текст в кривых (без шрифтов в файле): одинаково выглядит везде и годится в печать."""
+    s = str(s)
+    w = text_w(s, size, weight, ls, family)
+    cx = x - (w / 2 if anchor == 'middle' else w if anchor == 'end' else 0)
+    k = size / 1000
+    parts = []
+    for c in s:
+        d, adv = _glyph(family, weight, c)
+        if d:
+            parts.append(f'<path transform="translate({cx:.2f},{y:.2f}) scale({k:.5f},{-k:.5f})" d="{d}"/>')
+        cx += adv * k + ls
+    o = f' opacity="{op}"' if op != 1 else ''
+    return f'<g fill="{fill}"{o}>' + ''.join(parts) + '</g>'
+
+
+def head(x, y, s, size=24, fill=G, weight=500, anchor='start', ls=0, op=1):
+    return text(x, y, s, size, fill, weight, anchor, ls, op, family='unbounded')
 
 
 def dim(x1, y1, x2, y2, label, side=1, off=16, col=T2):
@@ -81,11 +136,11 @@ def sheet(name, title, sub, body, w=1000, h=660, legend=None):
         lx = 40
         for col, lab in legend:
             lg += f'<rect x="{lx}" y="{h - 36}" width="14" height="14" rx="2" fill="{col}" stroke="{SV}"/>' + text(lx + 20, h - 24, lab, 12, '#5A6672')
-            lx += 34 + len(lab) * 6.6
+            lx += 34 + text_w(lab, 12)
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">'
            f'<rect width="{w}" height="{h}" fill="{PAPER}"/>'
            f'<rect x="0" y="0" width="6" height="{h}" fill="{T}"/>'
-           + text(40, 46, title, 24, G, 600) + text(40, 70, sub, 13, '#5A6672')
+           + head(40, 48, title, 22, G, 500) + text(40, 72, sub, 13, '#5A6672')
            + logo('melbus-light', w - 40 - 150, 26, 150)
            + f'<path d="M40,88 H{w - 40}" stroke="{SV}" stroke-width="1"/>'
            + body + lg + '</svg>')
@@ -154,12 +209,12 @@ LEG = [(CLOTH, 'графит'), (T, 'бирюза #14DCD5'), (WHITE, 'белый
 def sheet_tee():
     y = 120
     b = g(FX, y, tee() + logo('melbus-dark', 222, 120, 37) + view_label(200, 430, 'ПЕРЕД')) \
-        + g(BX, y, tee(True) + logo('melbus-dark', 148, 96, 104) + text(200, 136, 'PRZEPROWADZKI', 8, WHITE, 500, 'middle', 3.4, .85) + view_label(200, 430, 'СПИНА'))
+        + g(BX, y, tee(True) + logo('melbus-dark', 148, 96, 104) + head(200, 136, 'PRZEPROWADZKI', 7.2, WHITE, 400, 'middle', 2.2, .9) + view_label(200, 430, 'СПИНА'))
     b += dim(FX + 222, y + 120, FX + 259, y + 120, '10 см', -1, 12) + dim(BX + 148, y + 96, BX + 252, y + 96, '28 см', -1, 12)
     b += marks([(FX + 240, y + 150, 'Логотип слева на груди, ширина 10 см'),
                 (FX + 52, y + 136, 'Бирюзовый кант 4 мм по краю рукава'),
                 (FX + 200, y + 76, 'Бирюзовый кант по горловине'),
-                (BX + 200, y + 76, 'Логотип на спине, ширина 28 см, 9 см от воротника'),
+                (BX + 272, y + 108, 'Логотип на спине, ширина 28 см, 9 см от воротника'),
                 (BX + 200, y + 158, 'Подпись «Przeprowadzki» — по желанию')], 590)
     return sheet('01-futbolka', 'Футболка', 'Графит, хлопок 180–200 г/м² · логотип: DTF-печать или вышивка · 3 шт. на человека', b, h=700, legend=LEG)
 
@@ -389,14 +444,14 @@ def sheet_tape():
     s2, _ = tape_strip(40, 330, 920, 96, 'white')
     b = text(40, 116, 'ВАРИАНТ А — бирюзовая лента, графитовая печать (основной)', 12, G, 600, ls=.5) + s1
     b += dim(960, 130, 960, 226, '48 мм', 1, 14)
-    b += dim(64, 226, 64 + step, 226, 'повтор рисунка ≈ 27 см', 1, 20)
+    b += dim(64, 226, 64 + step, 226, 'повтор рисунка 26,4 см', 1, 20)
     b += text(40, 316, 'ВАРИАНТ Б — белая лента, цветная печать (дешевле: одна краска на ленте, без заливки фона)', 12, G, 600, ls=.5) + s2
     # рулон
     b += '<g transform="translate(120,480)">' + f'<ellipse cx="80" cy="70" rx="80" ry="70" fill="{T}" stroke="{T2}"/><ellipse cx="80" cy="70" rx="44" ry="38" fill="#C9B38A" stroke="#A8936A"/><ellipse cx="80" cy="70" rx="38" ry="32" fill="{PAPER}" stroke="{SV}"/>' + '</g>'
     b += text(310, 500, 'Что заказывать', 14, G, 600)
     for i, s in enumerate(['Лента полипропиленовая (PP), клей акриловый или каучуковый (hot-melt), 48 мм × 66 м',
-                           'Печать: 1 краска (графит) по бирюзовому фону; логотип — повтор каждые ≈ 27 см',
-                           'Цвета по вееру Pantone: фон ≈ 3252 C, краска ≈ Black 6 C — сверить у печатника',
+                           'Печать: 1 краска (графит) по бирюзовому фону; повтор рисунка каждые 26,4 см',
+                           'Цвета по вееру Pantone: фон — 3252 C, краска — Black 6 C; сверить у печатника',
                            'Поставщику отправить файл «skotch-48mm» из папки «В печать» и этот лист']):
         b += f'<circle cx="316" cy="{522 + i * 24}" r="3" fill="{T2}"/>' + text(328, 526 + i * 24, s, 13, '#2B3642')
     return sheet('09-skotch', 'Фирменный скотч', 'Упаковочная лента 48 мм × 66 м с логотипом', b, h=660)
@@ -458,8 +513,8 @@ def sheet_box():
                            'Печать: 2 краски (графит + бирюза)', 'или 1 краска (графит) — дешевле',
                            'Малая для книг и посуды: 400×300×300 мм']):
         b += (f'<circle cx="606" cy="{474 + i * 22}" r="3" fill="{T2}"/>' if i in (0, 2, 4) else '') + text(618, 478 + i * 22, s, 12.5, '#2B3642')
-    b += marks([(A1[0] + 150, A1[1] - 62, 'Бирюзовый скотч по шву и на торцы'), (B[0] + 62, B[1] - 150, 'Наклейка комнаты с QR — на торце'), (A[0] + 150, A[1] - 110, 'Логотип на обеих длинных сторонах')], 520, x0=40, col_w=470, per_col=3)
-    return sheet('10-korobka', 'Коробка белая с логотипом', 'Основная коробка переезда: 60 × 40 × 40 см, до 25 кг', b, h=640)
+    b += marks([(A1[0] + 150, A1[1] - 62, 'Бирюзовый скотч по шву и на торцы'), (B[0] + 62, B[1] - 150, 'Наклейка комнаты с QR — на торце'), (A[0] + 150, A[1] - 110, 'Логотип на обеих длинных сторонах')], 580, x0=40, col_w=470, per_col=3)
+    return sheet('10-korobka', 'Коробка белая с логотипом', 'Основная коробка переезда: 60 × 40 × 40 см, до 25 кг', b, h=690)
 
 
 # ---------------------------------------------------------------- наклейка комнаты
@@ -486,7 +541,7 @@ def label(x, y, k, col, room, num, code, seed):
     w, h = 99 * k, 57 * k
     o = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{2 * k}" fill="#fff" stroke="{ST}"/>'
     o += f'<path d="M{x + 2 * k},{y} H{x + 15 * k} V{y + h} H{x + 2 * k} Q{x},{y + h} {x},{y + h - 2 * k} V{y + 2 * k} Q{x},{y} {x + 2 * k},{y} Z" fill="{col}"/>'
-    o += text(x + 20 * k, y + 13 * k, room, 5.2 * k, G, 600, ls=.3) + text(x + 20 * k, y + 36 * k, num, 19 * k, G, 600)
+    o += text(x + 20 * k, y + 13 * k, room, 5.2 * k, G, 600, ls=.3) + head(x + 20 * k, y + 36 * k, num, 17 * k, G, 500)
     o += text(x + 20 * k, y + 50 * k, code, 4.6 * k, '#5A6672', 500, ls=.6)
     o += qr_fake(x + w - 37 * k, y + 6 * k, 32 * k, seed=seed)
     o += logo('melbus-light', x + w - 37 * k, y + 43 * k, 32 * k)
@@ -504,13 +559,175 @@ def sheet_label():
         b += f'<rect x="{cx}" y="{cy}" width="26" height="26" rx="3" fill="{c}"/>' + text(cx + 34, cy + 18, n, 13, G, 500)
     b += text(440, 268, 'Как это работает', 14, G, 600)
     for i, s in enumerate(['Лист A4 = 10 наклеек 99×57 мм (обычные листы самоклеящихся этикеток)',
-                           'Печатаются из Пульта → «Наклейки»: у каждой свой код и QR',
+                           'Печатаются из Пульта, раздел «Наклейки»: у каждой свой код и QR',
                            'Бригада сканирует при упаковке, погрузке и выгрузке — ничего не теряется',
                            'Клиент наводит камеру на QR и видит фото содержимого своей коробки']):
         b += f'<circle cx="446" cy="{290 + i * 24}" r="3" fill="{T2}"/>' + text(458, 294 + i * 24, s, 12.5, '#2B3642')
     return sheet('11-nakleyka', 'Наклейка комнаты с QR', '99 × 57 мм · цветная полоса = комната · номер коробки · код и QR', b, h=420)
 
 
+# ---------------------------------------------------------------- магнитные таблички на бус
+def magnet(x, y, w, h, kind, k):
+    """Табличка на графитовом фоне. k — пикселей в 1 см. kind: door | side | rear | phone"""
+    r = 2 * k
+    o = f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{r:.1f}" fill="{G}"/>'
+    if kind == 'phone':
+        o += f'<rect x="{x + 1.2 * k:.1f}" y="{y + 1.2 * k:.1f}" width="{w - 2.4 * k:.1f}" height="{h - 2.4 * k:.1f}" rx="{r * .6:.1f}" fill="none" stroke="{T}" stroke-width="{max(.6, .18 * k):.2f}" stroke-dasharray="{1.2 * k:.1f} {1.2 * k:.1f}" opacity=".7"/>'
+        o += head(x + w / 2, y + h / 2 + 2.3 * k, 'TELEFON  ·  STRONA', 6.4 * k, WHITE, 400, 'middle', .5 * k, .55)
+        return o
+    lw = w * (.70 if kind == 'side' else .74)
+    lhh = lh('melbus-dark', lw)
+    th = lhh * (.30 if kind == 'side' else .32)                         # высота букв подписи
+    gap = lhh * .42
+    top = y + (h - (lhh + gap + th)) / 2
+    o += logo('melbus-dark', x + (w - lw) / 2, top, lw)
+    o += head(x + w / 2, top + lhh + gap + th, 'PRZEPROWADZKI', th * 1.36, WHITE, 400, 'middle', th * .34, .95)
+    o += f'<rect x="{x + (w - lw) / 2:.1f}" y="{y + h - 1.6 * k:.1f}" width="{lw:.1f}" height="{.5 * k:.2f}" fill="{T}"/>'
+    return o
+
+
+def van_side(X0, Y0, k, left=False):
+    """Fiat Ducato L3H2 сбоку, 1 см = k px. Длина 600 см, высота 252 см, оси на 95 и 498 см."""
+    def V(x, hgt):
+        xx = (600 - x) if left else x
+        return X0 + xx * k, Y0 - hgt * k
+
+    def pts(lst):
+        return ' '.join(f'{V(x, hh)[0]:.1f},{V(x, hh)[1]:.1f}' for x, hh in lst)
+
+    def rect(x1, h1, x2, h2, **kw):
+        ax, ay = V(x1, h2)
+        bx, by = V(x2, h1)
+        x, w = min(ax, bx), abs(bx - ax)
+        at = ' '.join(f'{a.replace("_", "-")}="{v}"' for a, v in kw.items())
+        return f'<rect x="{x:.1f}" y="{ay:.1f}" width="{w:.1f}" height="{by - ay:.1f}" {at}/>'
+    body = [(4, 34), (0, 62), (6, 96), (72, 128), (150, 236), (196, 250), (590, 252), (598, 244), (600, 70), (597, 34)]
+    o = f'<polygon points="{pts(body)}" fill="#FFFFFF" stroke="{ST}" stroke-width="1.4" stroke-linejoin="round"/>'
+    o += f'<polygon points="{pts([(4, 34), (0, 62), (3, 70), (108, 70), (108, 34)])}" fill="#2B3642"/>'                      # передний бампер
+    o += rect(108, 62, 596, 84, fill='#2B3642')                                                                               # пластиковая полоса
+    o += rect(108, 34, 598, 62, fill='#E7EBEF')
+    o += f'<polygon points="{pts([(84, 134), (152, 228), (214, 228), (214, 134)])}" fill="#C9D3DC" stroke="{ST}" stroke-width="1"/>'   # стекло кабины
+    for x in (108, 220, 228, 378, 594):                                                                                       # стыки дверей
+        ax, ay = V(x, 84 if x != 108 else 62)
+        bx, by = V(x, 246)
+        o += f'<path d="M{ax:.1f},{ay:.1f} L{bx:.1f},{by:.1f}" stroke="{SV}" stroke-width="1.2"/>'
+    ax, ay = V(108, 122)
+    bx, by = V(594, 122)
+    o += f'<path d="M{ax:.1f},{ay:.1f} L{bx:.1f},{by:.1f}" stroke="{SV}" stroke-width="1.2"/>'                               # поясная линия
+    for x1, x2 in ((234, 372), (386, 480), (488, 586)):                                                                       # выштамповки под окна
+        o += rect(x1, 130, x2, 197, rx=6 * k, fill='#F7F9FB', stroke=SV, stroke_width=1.2)
+    if not left:
+        o += rect(372, 118, 520, 122, fill=ST, opacity='.7')                                                                  # рельс сдвижной двери
+    for x in (200, 240):                                                                                                      # ручки
+        o += rect(x, 112, x + 12, 117, rx=2, fill=ST)
+    o += rect(592, 110, 600, 190, fill='#C0392B', opacity='.75')                                                              # задний фонарь
+    o += rect(0, 100, 10, 112, fill='#F2C94C', opacity='.8')
+    for ax_ in (95, 498):
+        cx, cy = V(ax_, 37)
+        o += f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{46 * k:.1f}" fill="{PAPER}" stroke="{SV}" stroke-width="1"/>'
+        o += f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{37 * k:.1f}" fill="{G}"/><circle cx="{cx:.1f}" cy="{cy:.1f}" r="{20 * k:.1f}" fill="{SV}"/><circle cx="{cx:.1f}" cy="{cy:.1f}" r="{6 * k:.1f}" fill="{ST}"/>'
+    gx, gy = V(0, 0)
+    o += f'<path d="M{X0 - 20:.1f},{gy:.1f} H{X0 + 600 * k + 20:.1f}" stroke="{SV}" stroke-width="1.5"/>'
+    return o, V
+
+
+def van_rear(X0, Y0, k):
+    def V(x, hgt):
+        return X0 + x * k, Y0 - hgt * k
+
+    def rect(x1, h1, x2, h2, **kw):
+        ax, ay = V(x1, h2)
+        bx, by = V(x2, h1)
+        at = ' '.join(f'{a.replace("_", "-")}="{v}"' for a, v in kw.items())
+        return f'<rect x="{ax:.1f}" y="{ay:.1f}" width="{bx - ax:.1f}" height="{by - ay:.1f}" {at}/>'
+    o = rect(0, 40, 205, 252, rx=10 * k, fill='#FFFFFF', stroke=ST, stroke_width=1.4)
+    o += rect(2, 34, 203, 62, rx=4, fill='#2B3642')
+    o += rect(0, 100, 12, 190, fill='#C0392B', opacity='.75') + rect(193, 100, 205, 190, fill='#C0392B', opacity='.75')
+    ax, ay = V(102.5, 62)
+    bx, by = V(102.5, 246)
+    o += f'<path d="M{ax:.1f},{ay:.1f} L{bx:.1f},{by:.1f}" stroke="{SV}" stroke-width="1.4"/>'
+    for x1 in (16, 106):
+        o += rect(x1, 130, x1 + 83, 197, rx=6 * k, fill='#F7F9FB', stroke=SV, stroke_width=1.2)
+    o += rect(30, 76, 82, 88, rx=2, fill='#FFFFFF', stroke=ST, stroke_width=1)                                               # место под номер
+    o += rect(108, 104, 122, 109, rx=2, fill=ST)
+    for cx_ in (22, 183):
+        cx, cy = V(cx_, 34)
+        o += f'<rect x="{cx - 12 * k:.1f}" y="{cy - 4 * k:.1f}" width="{24 * k:.1f}" height="{34 * k + 4 * k:.1f}" rx="4" fill="{G}"/>'
+    gx, gy = V(0, 0)
+    o += f'<path d="M{X0 - 16:.1f},{gy:.1f} H{X0 + 205 * k + 16:.1f}" stroke="{SV}" stroke-width="1.5"/>'
+    return o, V
+
+
+def sheet_van():
+    k = 1.22
+    side, V = van_side(60, 470, k)
+    b = text(60, 122, 'ПРАВЫЙ БОРТ (со сдвижной дверью)', 11, ST, 600, ls=1) + side
+    # магниты на борту: передняя дверь 60×40, сдвижная дверь 120×50
+    x, y = V(128, 118)
+    b += magnet(x, y, 60 * k, 30 * k, 'door', k)
+    x, y = V(243, 189)
+    b += magnet(x, y, 120 * k, 50 * k, 'side', k)
+    b += text(V(158, 0)[0], V(0, 96)[1] + 30, '60 × 30 см', 12, T2, 600, 'middle')
+    b += dim(V(243, 139)[0], V(243, 139)[1], V(363, 139)[0], V(363, 139)[1], '120×50 см', 1, 10)
+    rear, R = van_rear(60 + 600 * k + 40, 470, k)
+    b += text(60 + 600 * k + 40, 122, 'СЗАДИ', 11, ST, 600, ls=1) + rear
+    for x1 in (27.5, 117.5):
+        x, y = R(x1, 184)
+        b += magnet(x, y, 60 * k, 40 * k, 'rear', k)
+    b += dim(V(0, 0)[0], V(0, 0)[1], V(600, 0)[0], V(600, 0)[1], 'длина 5,998 м', 1, 22, ST)
+    # таблички крупно
+    y0 = 560
+    b += text(60, y0 - 16, 'ТАБЛИЧКИ (все — магнитная плёнка 0,7–0,8 мм, скруглённые углы R 2 см, ламинат)', 11, ST, 600, ls=1)
+    kk = 2.3
+    cap = lambda x, yy, a, b_: text(x, yy + 20, a, 12.5, '#2B3642', 600) + text(x, yy + 38, b_, 12.5, '#5A6672')
+    x1, x2, x3, x4 = 60, 60 + 60 * kk + 36, 60 + 120 * kk + 72, 60 + 240 * kk + 108
+    b += magnet(x1, y0, 60 * kk, 30 * kk, 'door', kk) + cap(x1, y0 + 50 * kk, 'Двери кабины', '60 × 30 см · 2 шт.')
+    b += magnet(x2, y0, 60 * kk, 40 * kk, 'rear', kk) + cap(x2, y0 + 50 * kk, 'Задние двери', '60 × 40 см · 2 шт.')
+    b += magnet(x3, y0, 120 * kk, 50 * kk, 'side', kk) + cap(x3, y0 + 50 * kk, 'Борта: сдвижная дверь и панель слева за кабиной', '120 × 50 см · 2 шт.')
+    b += magnet(x4, y0, 100 * kk, 15 * kk, 'phone', kk) + cap(x4, y0 + 15 * kk, 'Полоса с телефоном и сайтом', '100 × 15 см · закажем, когда будет номер')
+    rules = ['Только на ровный металл: целиком внутри выштамповки или целиком на гладкой полосе — не через рёбра и стыки дверей',
+             'Перед заказом приложить к бусу картонный шаблон и проверить магнитом холодильника, что под ним сталь, а не шпаклёвка',
+             'Снимать перед мойкой и минимум раз в неделю, протирать бус и табличку насухо, хранить ровно (не скручивать)',
+             'Первый заказ — один комплект на пробу: 2–3 недели езды, в том числе по трассе и в мороз']
+    for i, t_ in enumerate(rules):
+        b += f'<circle cx="66" cy="{y0 + 50 * kk + 76 + i * 24:.0f}" r="3" fill="{T2}"/>' + text(78, y0 + 50 * kk + 80 + i * 24, t_, 12.5, '#2B3642')
+    return sheet('12-magnity-na-bus', 'Магнитные таблички на бус', 'Fiat Ducato L3H2 · съёмные: поставил на переезд — снял после · комплект 6 шт., около 2 м²', b, w=1180, h=y0 + 50 * kk + 184)
+
+
+def print_files():
+    """Файлы «в печать» в настоящем размере (1 единица = 1 мм), всё в кривых."""
+    PR = os.path.join(ROOT, 'brand', 'merch', 'print')
+    os.makedirs(PR, exist_ok=True)
+
+    def save(name, w, h, body, note_=''):
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}">{body}</svg>'
+        open(os.path.join(PR, name + '.svg'), 'w', encoding='utf-8').write(svg)
+        return (name, w, h, note_)
+    out = []
+    for kind, w, h, name in (('door', 600, 300, 'magnit-dver-kabiny-600x300mm'), ('rear', 600, 400, 'magnit-zadnyaya-dver-600x400mm'), ('side', 1200, 500, 'magnit-bort-1200x500mm'), ('phone', 1000, 150, 'magnit-polosa-1000x150mm-zagotovka')):
+        out.append(save(name, w, h, magnet(0, 0, w, h, kind, 10), 'магнитная плёнка, скруглить углы R 20 мм'))
+    # скотч: один повтор рисунка 264 × 48 мм, два варианта
+    for var, bg, kind, mark in (('biryuzovyi', T, 'melbus-black', 'mark-black'), ('belyi', WHITE, 'melbus-light', 'mark-light')):
+        lw = 139.0
+        body = f'<rect width="264" height="48" fill="{bg}"/>' + logo(kind, 12, (48 - lh(kind, lw)) / 2, lw) + logo(mark, 12 + lw + (264 - 12 - lw - 24) / 2 - 6, (48 - lh(mark, 24)) / 2, 24, op=.9)
+        out.append(save(f'skotch-48mm-povtor-264mm-{var}', 264, 48, body, 'один повтор рисунка; лента 48 мм'))
+    # коробка: печать на длинной стороне 600 × 400 мм
+    for var, kind in (('2-kraski', 'melbus-light'), ('1-kraska', 'melbus-black')):
+        body = '<rect width="600" height="400" fill="#FFFFFF"/>' + logo(kind, 130, 105, 340)
+        body += f'<g stroke="{G}" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M52,350 V312 M43,324 L52,312 L61,324 M80,350 V312 M71,324 L80,312 L89,324 M40,356 H92"/><path d="M122,314 H154 Q154,336 138,336 Q122,336 122,314 M138,336 V352 M127,356 H149"/></g>'
+        body += text(560, 354, 'max 25 kg', 20, G, 600, 'end')
+        out.append(save(f'korobka-600x400mm-{var}', 600, 400, body, 'печать на двух длинных сторонах короба 600×400×400'))
+    # логотип для нанесения на одежду
+    for kind, w, name in (('melbus-dark', 100, 'logo-grud-100mm-na-temnoe'), ('melbus-dark', 280, 'logo-spina-280mm-na-temnoe'), ('melbus-white', 100, 'logo-grud-100mm-belyi-odnocvet'), ('mark-dark', 50, 'znak-kepka-50mm')):
+        h = round(lh(kind, w), 1)
+        out.append(save(name, w, h, logo(kind, 0, 0, w), 'для вышивки / DTF; фон прозрачный'))
+    return out
+
+
 if __name__ == '__main__':
-    made = [sheet_tee(), sheet_polo(), sheet_hoodie(), sheet_soft(), sheet_vest(), sheet_pants(), sheet_shorts(), sheet_small(), sheet_tape(), sheet_box(), sheet_label()]
+    made = [sheet_tee(), sheet_polo(), sheet_hoodie(), sheet_soft(), sheet_vest(), sheet_pants(), sheet_shorts(), sheet_small(), sheet_tape(), sheet_box(), sheet_label(), sheet_van()]
     print('\n'.join(made))
+    for n, w, h, t_ in print_files():
+        print(f'print/{n}.svg  {w}×{h} мм  {t_}')
+    if _missing:
+        print('НЕТ ЗНАКОВ В ШРИФТЕ:', ' '.join(sorted(_missing)))
