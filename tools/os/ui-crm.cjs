@@ -56,7 +56,7 @@ async function audit(page, label, shot) {
   ok(m.sw === m.iw, `${label}: нет горизонтальной прокрутки`, `${m.sw} > ${m.iw}`);
   ok(!m.bad, `${label}: в тексте нет NaN / undefined / null`, m.bad && m.bad.join(','));
   if (m.iw < 700) ok(!m.small.length, `${label}: кнопки не ниже 44 px`, m.small.slice(0, 4).join('; '));
-  if (shot) await page.screenshot({ path: path.join(SHOTS, `${shot}.png`) });
+  if (shot) { await sleep(1300); await page.screenshot({ path: path.join(SHOTS, `${shot}.png`) }); }   // ждём, пока докрутятся цифры-барабаны
 }
 /** ждём сообщение-тост; несколько вариантов текста — через «|» */
 const toast = async (page, part) => { try { await page.waitForFunction((p) => [...document.querySelectorAll('.toast')].some((t) => p.split('|').some((x) => t.innerText.includes(x))), part, { timeout: 8000 }); return true; } catch { return false; } };

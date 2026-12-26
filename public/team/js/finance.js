@@ -9,7 +9,7 @@
   const enc = encodeURIComponent;
   const P = { mode: 'month', from: '', to: '' };
   let F = null, PR = null;
-  const jobLink = (id) => (id ? `<a class="lnk mono" href="#/job/${enc(id)}">${esc(id)}</a>` : '—');
+  const jobLink = (id) => (id ? `<a class="lnk mono nowrap" href="#/job/${enc(id)}">${esc(id)}</a>` : '—');
   const csvBtn = (name, from, to, label = 'Скачать таблицу') => `<a class="btn btn--s" href="/api/os/crm/export/${name}.csv?from=${from}&to=${to}" download data-csv="${name}">${ico('down')}${label}</a>`;
 
   /** менеджер принял наличные у бригадира */
