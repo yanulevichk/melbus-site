@@ -301,7 +301,8 @@
     <button class="tab" data-act="tab" data-v="today" ${cur === 'today' ? 'aria-current="page"' : ''}>${ic('home')}<span>${t('tab_today')}</span></button>
     <button class="tab" data-act="tab" data-v="job" ${cur === 'job' ? 'aria-current="page"' : ''}>${ic('job')}<span>${t('tab_job')}</span></button>
     <button class="tab tab--scan" data-act="tab" data-v="scan"><span>${ic('qr')}</span><span>${t('tab_scan')}</span></button>
-    <button class="tab" data-act="tab" data-v="time" ${cur === 'time' ? 'aria-current="page"' : ''}>${ic('clock')}<span>${t('tab_time')}</span></button></nav>`;
+    <button class="tab" data-act="tab" data-v="time" ${cur === 'time' ? 'aria-current="page"' : ''}>${ic('clock')}<span>${t('tab_time')}</span></button>
+    <button class="tab" data-act="tab" data-v="more" ${cur === 'more' ? 'aria-current="page"' : ''}>${ic('user')}<span>${t('tab_more')}</span></button></nav>`;
 
   /* ---------- вход ---------- */
   function vLogin() {
@@ -404,14 +405,16 @@
     const hi = h >= 5 && h < 12 ? t('hello_morning') : h >= 12 && h < 18 ? t('hello_day') : t('hello_evening');
     const plates = new Set();
     for (const j of list?.jobs || []) if (j.date === td) { const v = D.jobView(j.id); const c = v && myCrew(v); if (c?.plate) plates.add(c.plate); }
-    const jobs = (list?.jobs || []).filter((j) => j.date >= td || !['done', 'closed'].includes(j.status));
+    const all = (list?.jobs || []).filter((j) => j.date >= td || !['done', 'closed'].includes(j.status));
+    const jobs = all.filter((j) => j.date <= addDays(td, 1)), later = all.length - jobs.length;
+    const noToday = !all.some((j) => j.date === td);
     const groups = [];
     for (const j of jobs) { let g = groups.find((x) => x.d === j.date); if (!g) groups.push(g = { d: j.date, list: [] }); g.list.push(j); }
     const body = !list
       ? (st.listErr ? errBox('list', st.listErr === 'offline') : skel(3))
-      : groups.length
-        ? groups.map((g) => `<div class="row row--sb"><h2 class="h h--s">${esc(dayLabel(g.d))}</h2><span class="muted small">${tn('jobs_n', g.list.length)}</span></div>${g.list.map(jobCard).join('')}`).join('')
-        : `<div class="empty"><img src="${img3d('calendar')}" alt="" width="96" height="96"><p><b>${t('no_jobs')}</b><br>${t('no_jobs_sub')}</p></div>`;
+      : `${noToday ? `<div class="empty" data-empty="today"><img src="${img3d('calendar')}" alt="" width="96" height="96"><p><b>${t('no_jobs_today')}</b>${all.length ? '' : `<br>${t('no_jobs_sub')}`}</p></div>` : ''}
+        ${groups.map((g) => `<div class="row row--sb"><h2 class="h h--s">${esc(dayLabel(g.d))}</h2><span class="muted small">${tn('jobs_n', g.list.length)}</span></div>${g.list.map(jobCard).join('')}`).join('')}
+        ${later ? `<button class="btn btn--ghost btn--block" data-act="week">${t('week_more', { n: later })}${ic('chev')}</button>` : ''}`;
     return `${bar(`<img src="/brand/melbus-dark.svg" alt="MELBUS" width="112" height="24" class="bar__logo">`, '', false)}
       <main class="view"><section class="hello"><p class="hello__d">${esc(longDate(td))}</p><h1 class="hello__t">${esc(hi)},<br>${esc(firstName(m.name))}</h1>
         <p class="hello__r">${esc(roleName(m.role))}${plates.size ? ` · ${t('van')} ${esc([...plates].join(', '))}` : ''}</p>${dayBox()}</section>
@@ -935,29 +938,111 @@
   }
 
   /* ---------- «Мой день» ---------- */
+  const monday = (ymd) => addDays(ymd, -((new Date(`${ymd}T12:00:00Z`).getUTCDay() + 6) % 7));
+  const wdShort = (ymd) => new Intl.DateTimeFormat(LOC[L], { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${ymd}T12:00:00Z`));
+  const place = (a) => String(a || '—').replace(/^Warszawa,\s*/i, '');
+  const agenda = (rows) => `<div class="agenda">${rows.map((j) => `<button class="ag" data-act="open-job" data-v="${esc(j.id)}"><span class="ag__d">${Number(j.date.slice(8))}<small>${esc(wdShort(j.date))}</small></span>
+    <span class="ag__t"><b>${esc(j.window || '—')} · ${esc(j.client || '—')}</b><small>${esc(place(j.addr_from))} → ${esc(place(j.addr_to))} · ${esc(levelName(j.level))}</small></span>${ic('chev')}</button>`).join('')}</div>`;
   function vTime() {
-    const d = dayState(), hr = need('hours'), month = today().slice(0, 7);
-    const hrs = hr.data ? { days: (hr.data.days || []).filter((x) => x.date.startsWith(month)) } : null;
-    if (hrs) hrs.total = hrs.days.reduce((a, x) => a + Number(x.hours || 0), 0);
-    const started = d.state !== 'none';
-    const days = (hrs ? hrs.days : []).filter((x) => Number(x.hours) > 0).reverse();
-    return `${bar(t('my_day'), esc(longDate(today())), false)}
-      <main class="view"><section class="hello"><p class="hello__d">${t('worked_today')}</p><div class="hello__t hello__t--n" data-clock>${started ? hms(d.worked()) : '0:00:00'}</div>
-        <p class="hello__r">${started ? `${t('started_at', { t: hm(d.start) })}${d.breaks ? ` · ${tn('breaks_n', d.breaks)}` : ''}${d.end ? ` · ${t('ended_at', { t: hm(d.end) })}` : ''}` : t('day_not_started')}</p>
-        ${d.state === 'running' || d.state === 'break' ? `<div class="grid2"><button class="btn btn--ghost-d" data-act="break">${d.state === 'break' ? ic('play') + t('break_end') : ic('pause') + t('break_start')}</button><button class="btn btn--tape" data-act="day-end">${t('day_end')}</button></div>`
-          : d.state === 'none' ? `<button class="btn btn--tape btn--block" data-act="day-start">${ic('play')}${t('day_start')}</button>` : ''}</section>
-      <div class="pad"><div class="card"><div class="row row--sb"><span class="k">${t('this_month')}</span><span class="big big--s">${hrs ? fmtH(hrs.total) : '—'}</span></div>
-        ${days.length ? `<div class="days">${days.map((x) => `<div class="row row--sb"><span>${esc(longDate(x.date))}</span><b>${fmtH(x.hours)}</b></div>`).join('')}</div>` : `<p class="muted small">${hrs ? t('no_hours') : D.status().net ? t('loading') : t('no_data_offline')}</p>`}
-        <p class="muted small">${t('hours_note')}</p></div>
-        <div class="card"><p class="k">${t('settings')}</p><p class="small"><b>${esc(me().name)}</b> · ${esc(roleName(me().role))}<br><span class="muted">${esc(me().phone || '')}</span></p>
-          <div class="langs" role="group" aria-label="${t('language')}">${LANGS.map((l) => `<button data-act="lang" data-v="${l}" aria-pressed="${l === L}">${LNAME[l]}</button>`).join('')}</div>
-          <button class="btn btn--ghost btn--block" data-act="logout">${ic('out')}${t('logout')}</button></div>
-        <p class="muted small">${t('geo_note')}</p></div></main>${tabs('time')}`;
+    const d = dayState(), td = today(), week = U.timeTab === 'week';
+    const hr = need('hours'), days = hr.data?.days || [];
+    const started = d.state !== 'none', live = d.state === 'running' || d.state === 'break';
+    const runDate = live ? wDate(new Date(d.start)) : '';
+    // «день не закрыт» — с сервера (app/hours: open), кроме дня, который идёт сейчас
+    const open = days.filter((x) => x.open && x.date !== runDate).map((x) => x.date);
+    if (d.stale && !open.includes(d.stale)) open.push(d.stale);
+    const warnOpen = open.length ? `<p class="hello__warn" data-open-day>${ic('warn')}${t('day_stale', { d: open.map(shortDate).join(', ') })}</p>` : '';
+    const seg = `<div class="seg2" role="group" aria-label="${t('my_day')}"><button data-act="time-tab" data-v="day" aria-pressed="${!week}">${t('today')}</button><button data-act="time-tab" data-v="week" aria-pressed="${week}">${t('seg_week')}</button></div>`;
+    const list = D.list()?.jobs || [];
+    let hero, body;
+    if (!week) {
+      const mine = list.filter((j) => j.date === td);
+      hero = `<p class="hello__d">${t('worked_today')}</p><div class="hello__t hello__t--n" data-clock>${started ? hms(d.worked()) : '0:00:00'}</div>
+        <p class="hello__r">${started ? `${t('started_at', { t: hm(d.start) })}${d.breaks ? ` · ${tn('breaks_n', d.breaks)}` : ''}${d.end ? ` · ${t('ended_at', { t: hm(d.end) })}` : ''}` : t('day_not_started')}</p>${warnOpen}
+        ${live ? `<div class="grid2"><button class="btn btn--ghost-d" data-act="break">${d.state === 'break' ? ic('play') + t('break_end') : ic('pause') + t('break_start')}</button><button class="btn btn--tape" data-act="day-end">${t('day_end')}</button></div>`
+          : `<button class="btn btn--tape btn--block" data-act="day-start">${ic('play')}${d.state === 'ended' ? t('day_again') : t('day_start')}</button>`}
+        ${started && canVan() ? vanBox() : ''}`;
+      body = `<div class="row row--sb"><h2 class="h h--s">${t('today')}</h2><span class="muted small">${tn('jobs_n', mine.length)}</span></div>
+        ${mine.length ? agenda(mine) : `<p class="muted small" data-empty="day">${t('no_jobs_today')}</p>`}
+        <p class="muted small">${t('geo_note')}</p>`;
+    } else {
+      need('off', 5 * 60e3);
+      const mon = monday(td), hOf = (ymd) => (ymd === runDate ? d.worked() / 3.6e6 : Number(days.find((x) => x.date === ymd)?.hours || 0));
+      const wk = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+      const max = Math.max(8, ...wk.map(hOf)), total = wk.reduce((a, x) => a + hOf(x), 0);
+      const month = days.filter((x) => x.date.startsWith(td.slice(0, 7))).reduce((a, x) => a + (x.date === runDate ? hOf(x.date) : Number(x.hours || 0)), 0);
+      const offs = (D.res('off').data?.off || []).filter((o) => o.status === 'ok');
+      const rows = wk.map((x) => {
+        const h = hOf(x), o = offs.find((y) => y.from_date <= x && y.to_date >= x);
+        return `<div class="wk__r${x === td ? ' is-today' : ''}${h ? '' : ' is-zero'}"><span>${esc(longDate(x))}${open.includes(x) ? ` <em class="badge badge--amber">${t('day_open_badge')}</em>` : ''}${o ? ` <em class="badge badge--tape">${t(`off_k_${['off', 'vacation', 'sick'].includes(o.kind) ? o.kind : 'off'}`)}</em>` : ''}</span>
+          <b>${h ? fmtH(h) : '—'}</b>${h ? `<div class="wk__bar"><i style="width:${Math.min(100, (h / max) * 100).toFixed(1)}%"></i></div>` : ''}</div>`;
+      }).join('');
+      const next = list.filter((j) => j.date >= td);
+      hero = `<p class="hello__d">${t('week_t')} · ${esc(dRange(mon, wk[6]))}</p><div class="hello__t hello__t--n" data-week-total>${hr.data ? fmtH(total) : '—'}</div>
+        <p class="hello__r">${t('this_month')}: ${hr.data ? fmtH(month) : '—'}</p>${warnOpen}`;
+      body = `${hr.data ? `<div class="card"><div class="wk">${rows}</div><p class="muted small">${t('hours_note')}</p></div>` : hr.error ? errBox('hours', hr.error === 'offline') : skel(4, 'sks--rows')}
+        <div class="row row--sb"><h2 class="h h--s">${t('week_jobs')}</h2><span class="muted small">${next.length ? tn('jobs_n', next.length) : ''}</span></div>
+        ${next.length ? agenda(next) : `<p class="muted small" data-empty="week">${t('week_no_jobs')}</p>`}`;
+    }
+    return `${bar(t('my_day'), esc(longDate(td)), false)}<main class="view"><section class="hello">${seg}${hero}</section><div class="pad">${body}</div></main>${tabs('time')}`;
+  }
+
+  /* ---------- «Ещё»: профиль, наличные, проверка буса, выходные, Telegram, стандарты, язык, выход ---------- */
+  const APP_V = '2.0';
+  const tgCard = (m) => (m.tg
+    ? `<div class="card" data-tg="on"><div class="row"><span class="rowb__i">${ic('tg')}</span><span class="rowb__t"><b>${t('tg_on')}</b></span></div><p class="small muted">${t('tg_on_sub')}</p>
+        <button class="btn btn--ghost btn--block" data-act="tg-off">${t('tg_unlink')}</button></div>`
+    : `<div class="card" data-tg="off"><div class="row"><span class="rowb__i">${ic('tg')}</span><span class="rowb__t"><b>${t('tg_offer')}</b></span></div><p class="small muted">${t('tg_offer_sub')}</p>
+        <button class="btn btn--dark btn--block" data-act="tg-link">${ic('tg')}${t('tg_link')}</button></div>`);
+  function vMore() {
+    const m = me(), st = D.status(), pub = need('pub', 10 * 60e3).data;
+    if (isLead()) need('cash', 60e3);
+    if (canVan()) need('kit', 10 * 60e3);
+    need('off', 5 * 60e3);
+    const cash = D.res('cash').data, vc = canVan() ? vanChecked() : null;
+    const wait = offItems().filter((x) => x.status === 'asked' || x.status === 'queue').length;
+    const row = (act, v, icon, title, sub) => `<button class="rowb" data-act="${act}"${v ? ` data-v="${v}"` : ''}><span class="rowb__i">${ic(icon)}</span><span class="rowb__t"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span><span></span>${ic('chev')}</button>`;
+    return `${bar(t('tab_more'), '', false)}<main class="view"><div class="pad">
+      <div class="card who"><span class="who__i">${esc(String(m.name || '?').slice(0, 1))}</span><span><b>${esc(m.name)}</b><small>${esc(roleName(m.role))}${m.phone ? ` · ${esc(m.phone)}` : ''}</small></span></div>
+      <div class="card rows">
+        ${isLead() ? row('go-x', 'cash', 'cash', t('cash_t'), cash ? t('more_cash_sub', { a: zl(cash.left) }) : '') : ''}
+        ${canVan() ? row('go-van', '', 'van', t('van_t'), vc ? `${t('van_done_at', { t: hm(vc.at) })} · ${vc.missing.length ? t('van_done_miss', { n: vc.missing.length }) : t('van_done_ok')}` : t('more_van_no')) : ''}
+        ${row('go-x', 'off', 'cal', t('off_t'), wait ? t('more_off_wait', { n: wait }) : t('more_off_ask'))}
+        ${row('go-x', 'rules', 'book', t('rules_t'), t('more_rules_sub'))}
+        ${row('sync-now', '', 'sync', t('send_now'), st.pending ? t('net_waiting', { n: st.pending }) : t('sync_clean'))}
+      </div>
+      ${pub?.tg_bot && !U.tgGone ? tgCard(m) : ''}
+      <div class="card"><p class="k">${t('language')}</p><div class="langs" role="group" aria-label="${t('language')}">${LANGS.map((l) => `<button data-act="lang" data-v="${l}" aria-pressed="${l === L}">${LNAME[l]}</button>`).join('')}</div></div>
+      <button class="btn btn--ghost btn--block" data-act="logout">${ic('out')}${t('logout')}</button>
+      <p class="ver">MELBUS · ${APP_V}</p></div></main>${tabs('more')}`;
+  }
+  function tgSheet(url, minutes) {
+    sheet(`<p class="sheet__t">${t('tg_sheet_t')}</p><ol class="tgs"><li>${t('tg_step1')}</li><li>${t('tg_step2')}</li></ol><p class="muted small">${t('tg_valid', { n: minutes })}</p>
+      <a class="btn btn--tape btn--block" href="${esc(url)}" target="_blank" rel="noopener" data-tg-url>${ic('tg')}${t('tg_open')}</a>
+      <button class="btn btn--ghost btn--block" data-act="tg-done">${t('ready')}</button>`, 'sheet--tg');
+    tgPoll();
+  }
+  // пока открыт лист со ссылкой (и когда человек вернулся из Telegram) — проверяем, привязался ли
+  let tgT = 0, tgN = 0;
+  function tgPoll(once) {
+    clearTimeout(tgT);
+    if (!once) tgN = 0;
+    const tick = async () => {
+      const m = await D.loadMe().catch(() => null);
+      if (m?.tg) { if (ov.querySelector('.sheet--tg')) closeSheet(); render(false); toast(t('tg_on')); return; }
+      if (!once && ov.querySelector('.sheet--tg') && ++tgN < 40) tgT = setTimeout(tick, 3000);
+    };
+    tgT = setTimeout(tick, once ? 0 : 3000);
+  }
+  /* ---------- «Стандарты MELBUS»: 12 правил (тексты в i18n.js — открываются без сети) ---------- */
+  function vRules() {
+    return `${bar(t('rules_t'))}<main class="view"><div class="pad"><h1 class="h">${t('rules_t')}</h1><p class="muted lead">${t('rules_sub')}</p>
+      <ol class="rules">${(DICT.rules || []).map((x, i) => `<li><span>${pad2(i + 1)}</span><p>${esc(x[L] || x.pl)}</p></li>`).join('')}</ol></div></main>`;
   }
   const LNAME = { pl: 'Polski', en: 'English', ru: 'Русский', uk: 'Українська' };
 
   /* ---------- отрисовка ---------- */
-  const VIEWS = { today: vToday, job: vJob, stage: vStage, items: vItems, extra: vExtra, time: vTime, van: vVan, materials: vMaterials, cash: vCash, off: vOff };
+  const VIEWS = { today: vToday, job: vJob, stage: vStage, items: vItems, extra: vExtra, time: vTime, van: vVan, materials: vMaterials, cash: vCash, off: vOff, more: vMore, rules: vRules };
   let dirty = false, softT = 0;
   function render(anim = 'fwd') {
     dirty = false;
@@ -1044,10 +1129,7 @@
     ov.insertAdjacentHTML('beforeend', `<div class="menu-bg" data-act="menu-close"></div><div class="menu" role="menu">
       <p class="menu__h">${ic('globe', 'i16')}${t('language')}</p><div class="langs langs--m">${LANGS.map((l) => `<button data-act="lang" data-v="${l}" aria-pressed="${l === L}">${l.toUpperCase()}</button>`).join('')}</div>
       <button data-act="sync-now" role="menuitem">${ic('sync', 'i18')}<span>${t('send_now')}</span>${n ? `<b class="menu__n">${n}</b>` : ''}</button>
-      <button data-act="go-time" role="menuitem">${ic('clock', 'i18')}<span>${t('my_day')}</span></button>
-      ${canVan() ? `<button data-act="go-van" role="menuitem">${ic('van', 'i18')}<span>${t('van_t')}</span></button>` : ''}
-      ${isLead() ? `<button data-act="go-x" data-v="cash" role="menuitem">${ic('cash', 'i18')}<span>${t('cash_t')}</span></button>` : ''}
-      <button data-act="go-x" data-v="off" role="menuitem">${ic('cal', 'i18')}<span>${t('off_t')}</span></button>
+      <button data-act="go-x" data-v="rules" role="menuitem">${ic('book', 'i18')}<span>${t('rules_t')}</span></button>
       <button data-act="logout" role="menuitem">${ic('out', 'i18')}<span>${t('logout')}</span></button></div>`);
   }
 
@@ -1480,6 +1562,25 @@
       case 'done-close': ov.querySelector('.done')?.remove(); go('today', {}, { root: true, back: true }); return;
       /* этап 2: проверка буса */
       case 'go-van': closeMenu(); go('van'); return;
+      case 'week': U.timeTab = 'week'; go('time', {}, { root: true }); return;
+      case 'time-tab': U.timeTab = v; render(false); return;
+      /* Telegram: ссылка привязки → человек нажимает Start у бота → здесь появляется «подключён» */
+      case 'tg-link': {
+        if (U.busy) return;
+        U.busy = true; b.classList.add('is-busy');
+        try {
+          const x = await M.api('POST', 'app/tg/link', {});
+          tgSheet(x.url, x.minutes || 30);
+        } catch (e) {
+          if (e.code === 'tg_off' || e.code === 'tg_no_token') { U.tgGone = true; render(false); toast(t('tg_gone'), 'warn'); }   // бот отключили — блок скрываем
+          else toast(e.code === 'offline' ? t('need_net') : t('tg_fail'), 'warn');
+        } finally { U.busy = false; b.classList.remove('is-busy'); }
+        return;
+      }
+      case 'tg-off': confirmSheet(t('tg_unlink_q'), t('tg_unlink'), async () => {
+        try { await M.api('DELETE', 'app/tg/link'); await D.loadMe(); render(false); toast(t('tg_unlinked')); } catch (e) { toast(e.code === 'offline' ? t('need_net') : t('tg_fail'), 'warn'); }
+      }, true); return;
+      case 'tg-done': closeSheet(); tgPoll(true); return;
       case 'go-x': closeMenu(); go(v); return;
       case 'van-pick': vanDraft().van = v; saveVan(); render(false); return;
       case 'van-fuel': { const d = vanDraft(); d.fuel = d.fuel === Number(v) ? null : Number(v); saveVan(); render(false); return; }
@@ -1705,6 +1806,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && cam) { cam.alive = false; cam.stream?.getTracks().forEach((x) => x.stop()); cam = null; }
     else if (document.visibilityState === 'visible' && U.sc && !cam) startCam();
+    if (document.visibilityState === 'visible' && ov.querySelector('.sheet--tg')) tgPoll(true);
   });
 
   D.on((kind, x) => {
