@@ -28,9 +28,12 @@ def _logo_src(kind):
     return _src[kind]
 
 
-def logo(kind, x, y, w, rot=0, op=1):
-    """Настоящий логотип (melbus-dark / melbus-light / melbus-white / melbus-black / mark-*) шириной w, левый верх в (x, y)."""
+def logo(kind, x, y, w, rot=0, op=1, mono=None):
+    """Настоящий логотип (melbus-dark / melbus-light / melbus-white / melbus-black / mark-*) шириной w, левый верх в (x, y).
+    mono — перекрасить одноцветный вариант (melbus-black / mark-black) в этот цвет."""
     vb, inner = _logo_src(kind)
+    if mono:
+        inner = inner.replace('#070A0F', mono)
     vx, vy, vw, vh = [float(v) for v in vb.split()]
     h = w * vh / vw
     k = next(_n)
@@ -421,40 +424,45 @@ def sheet_small():
 
 
 # ---------------------------------------------------------------- скотч
+TAPES = {   # вариант: (фон, логотип, знак, перекраска)
+    'a': (T, 'melbus-white', 'mark-white', None),          # бирюзовый фон печатается одной краской, логотип остаётся белым
+    'b': (T, 'melbus-black', 'mark-black', None),          # бирюзовый фон + графитовый логотип = две краски
+    'c': (WHITE, 'melbus-black', 'mark-black', T2),        # белая лента, логотип одной бирюзовой краской
+}
+
+
 def tape_strip(x, y, w, h, variant):
-    bg, kind, mark = (T, 'melbus-black', 'mark-black') if variant == 'turq' else (WHITE, 'melbus-light', 'mark-light')
+    bg, kind, mark, mono = TAPES[variant]
     o = f'<clipPath id="tp{variant}{y}"><rect x="{x}" y="{y}" width="{w}" height="{h}"/></clipPath><g clip-path="url(#tp{variant}{y})">'
     o += f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{bg}"/>'
     lw = h * 2.9
     step = lw * 1.9
     xx = x + 24
-    i = 0
     while xx < x + w + step:
-        o += logo(kind, xx, y + (h - lh(kind, lw)) / 2, lw)
+        o += logo(kind, xx, y + (h - lh(kind, lw)) / 2, lw, mono=mono)
         mw = h * .5
-        o += logo(mark, xx + lw + (step - lw - mw) / 2, y + (h - lh(mark, mw)) / 2, mw, op=.9)
+        o += logo(mark, xx + lw + (step - lw - mw) / 2, y + (h - lh(mark, mw)) / 2, mw, op=.9, mono=mono)
         xx += step
-        i += 1
-    o += '</g>' + f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="{SV if variant != "turq" else T2}" stroke-width="1"/>'
+    o += '</g>' + f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="{SV if bg == WHITE else T2}" stroke-width="1"/>'
     return o, step
 
 
 def sheet_tape():
-    s1, step = tape_strip(40, 130, 920, 96, 'turq')
-    s2, _ = tape_strip(40, 330, 920, 96, 'white')
-    b = text(40, 116, 'ВАРИАНТ А — бирюзовая лента, графитовая печать (основной)', 12, G, 600, ls=.5) + s1
-    b += dim(960, 130, 960, 226, '48 мм', 1, 14)
-    b += dim(64, 226, 64 + step, 226, 'повтор рисунка 26,4 см', 1, 20)
-    b += text(40, 316, 'ВАРИАНТ Б — белая лента, цветная печать (дешевле: одна краска на ленте, без заливки фона)', 12, G, 600, ls=.5) + s2
-    # рулон
-    b += '<g transform="translate(120,480)">' + f'<ellipse cx="80" cy="70" rx="80" ry="70" fill="{T}" stroke="{T2}"/><ellipse cx="80" cy="70" rx="44" ry="38" fill="#C9B38A" stroke="#A8936A"/><ellipse cx="80" cy="70" rx="38" ry="32" fill="{PAPER}" stroke="{SV}"/>' + '</g>'
-    b += text(310, 500, 'Что заказывать', 14, G, 600)
-    for i, s in enumerate(['Лента полипропиленовая (PP), клей акриловый или каучуковый (hot-melt), 48 мм × 66 м',
-                           'Печать: 1 краска (графит) по бирюзовому фону; повтор рисунка каждые 26,4 см',
-                           'Цвета по вееру Pantone: фон — 3252 C, краска — Black 6 C; сверить у печатника',
-                           'Поставщику отправить файл «skotch-48mm» из папки «В печать» и этот лист']):
-        b += f'<circle cx="316" cy="{522 + i * 24}" r="3" fill="{T2}"/>' + text(328, 526 + i * 24, s, 13, '#2B3642')
-    return sheet('09-skotch', 'Фирменный скотч', 'Упаковочная лента 48 мм × 66 м с логотипом', b, h=660)
+    s1, step = tape_strip(40, 136, 920, 84, 'a')
+    s2, _ = tape_strip(40, 290, 920, 84, 'b')
+    s3, _ = tape_strip(40, 444, 920, 84, 'c')
+    b = text(40, 122, 'ВАРИАНТ А — бирюзовая лента, белый логотип · 1 краска (советую)', 12, G, 600, ls=.5) + s1
+    b += dim(960, 136, 960, 220, '48 мм', 1, 14)
+    b += dim(64, 220, 64 + step, 220, 'повтор рисунка 23 см', 1, 20)
+    b += text(40, 276, 'ВАРИАНТ Б — бирюзовая лента, графитовый логотип · 2 краски', 12, G, 600, ls=.5) + s2
+    b += text(40, 430, 'ВАРИАНТ В — белая лента, бирюзовый логотип · 1 краска', 12, G, 600, ls=.5) + s3
+    b += text(40, 580, 'Что заказывать', 14, G, 600)
+    for i, s in enumerate(['Лента полипропиленовая (PP) белая, клей каучуковый (hot-melt), 48 мм × 60–66 м',
+                           'Готовой бирюзовой ленты у поставщиков нет: бирюзовый фон печатают краской по белой ленте',
+                           'Вариант А: одна краска Pantone 3252 C закрывает фон, логотип остаётся белым — так дешевле всего',
+                           'Поставщику отправить файл «skotch-48mm» из папки «В печать» и этот лист, попросить пробный оттиск']):
+        b += f'<circle cx="46" cy="{602 + i * 24}" r="3" fill="{T2}"/>' + text(58, 606 + i * 24, s, 13, '#2B3642')
+    return sheet('09-skotch', 'Фирменный скотч', 'Упаковочная лента 48 мм с логотипом — три варианта печати', b, h=700)
 
 
 # ---------------------------------------------------------------- коробка
@@ -736,11 +744,12 @@ def print_files():
     out = []
     for kind, w, h, name in (('door', 600, 300, 'magnit-dver-kabiny-600x300mm'), ('rear', 600, 400, 'magnit-zadnyaya-dver-600x400mm'), ('side', 1200, 500, 'magnit-bort-1200x500mm'), ('phone', 1000, 150, 'magnit-polosa-1000x150mm-zagotovka')):
         out.append(save(name, w, h, magnet(0, 0, w, h, kind, 10), 'магнитная плёнка, скруглить углы R 20 мм'))
-    # скотч: один повтор рисунка 264 × 48 мм, два варианта
-    for var, bg, kind, mark in (('biryuzovyi', T, 'melbus-black', 'mark-black'), ('belyi', WHITE, 'melbus-light', 'mark-light')):
+    # скотч: один повтор рисунка 264 × 48 мм, три варианта
+    for var, name in (('a', 'A-biryuzovyi-fon-belyi-logotip-1-kraska'), ('b', 'B-biryuzovyi-fon-grafitovyi-logotip-2-kraski'), ('c', 'V-belaya-lenta-biryuzovyi-logotip-1-kraska')):
+        bg, kind, mark, mono = TAPES[var]
         lw = 139.0
-        body = f'<rect width="264" height="48" fill="{bg}"/>' + logo(kind, 12, (48 - lh(kind, lw)) / 2, lw) + logo(mark, 12 + lw + (264 - 12 - lw - 24) / 2 - 6, (48 - lh(mark, 24)) / 2, 24, op=.9)
-        out.append(save(f'skotch-48mm-povtor-264mm-{var}', 264, 48, body, 'один повтор рисунка; лента 48 мм'))
+        body = f'<rect width="264" height="48" fill="{bg}"/>' + logo(kind, 12, (48 - lh(kind, lw)) / 2, lw, mono=mono) + logo(mark, 12 + lw + (264 - 12 - lw - 24) / 2 - 6, (48 - lh(mark, 24)) / 2, 24, op=.9, mono=mono)
+        out.append(save(f'skotch-48mm-povtor-264mm-{name}', 264, 48, body, 'один повтор рисунка; лента 48 мм'))
     # коробка: печать на длинной стороне 600 × 400 мм
     for var, kind in (('2-kraski', 'melbus-light'), ('1-kraska', 'melbus-black')):
         body = '<rect width="600" height="400" fill="#FFFFFF"/>' + logo(kind, 130, 105, 340)

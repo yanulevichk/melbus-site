@@ -110,7 +110,7 @@ Three price levels exist: Polish/budget stretch trousers at about 110–125 zł 
 ## 3. Hoodies / sweatshirts / softshell / winter jackets / bodywarmers: models and prices
 
 ### Takeaway
-In the same Malfini family a zip hoodie costs about 84–100 zł netto, a softshell 155–229 zł netto, a 3-in-1 winter jacket 270–290 zł netto and an insulated bodywarmer 81–100 zł netto. Ebony gray is confirmed for the hoodies; steel gray is confirmed for the 3-in-1 jacket.
+In the same Malfini family a zip hoodie costs about 84–100 zł netto, a softshell 155–229 zł netto, a 3-in-1 winter jacket 270–290 zł netto and an insulated bodywarmer 81–100 zł netto. Ebony gray is confirmed for the hoodies and the bodywarmer; the Nano softshell and the 3-in-1 jacket come only in the lighter steel gray (or black).
 
 ### Cited Findings
 - Malfini Trendy Zipper 410 (men's zip hoodie; colours include ebony gray 94 and steel gray 36): 84.32 zł netto at Rena-Pol, 88.54 zł netto (white) / 89.96 zł netto (black) at Texon for S–2XL (3XL costs more), 91.70 zł netto at M-Production, 99.60 zł netto at Logos — [Rena-Pol](https://rena-pol.sklep.pl/malfini-trendy-zipper-410-bluza-meska-p9529); [Texon](https://texon.pl/bluzy/6051-malfini-bluza-meska-trendy-zipper-410.html); [M-Production](https://www.mproduction.pl/bluzy-adler-malfini); [Logos](https://sklep-logos.pl/pl/p/Bluza-meska-z-kapturem-Malfini-Trendy-Zipper-410-Adler/463); colours: [nakoszulkach.pl](https://www.nakoszulkach.pl/bluzy-malfini/410-bluza-meska-malfini-trendy-zipper.html)
@@ -327,6 +327,8 @@ Warsaw has local one-stop options (LOGO, Na Pokaz, ATBS, ORFI, NeoNadruki), but 
 - ORFI — Warsaw; DTF as main technique (from 1 piece, up to 35 × 45 cm) plus computer embroidery; published brutto price lists; discounts 2–25 % by order value — [ORFI embroidery](https://orfi.pl/haft-komputerowy-warszawa/); [ORFI DTF](https://orfi.pl/nadruki-dtf-warszawa/); [ORFI company T-shirts](https://orfi.pl/koszulki-firmowe-z-nadrukiem/)
 - NeoNadruki.PL (4Smart Spółdzielnia Socjalna) — Warsaw; from 1 piece; own machines (DTF, DTG, sublimation, flex on the spot; screen print and embroidery to order); standard 24–48 h after approval, express 24 h for DTF/DTG/sublimation/flex; no subcontracting — [neonadruki.pl](https://neonadruki.pl/); [company clothing](https://neonadruki.pl/nadruki-dla-firm-profesjonalna-odziez-reklamowa-z-logo/)
 - Optimum BHP — head shop in Tychy with a Warsaw branch; embroidery on polos, work sweatshirts, jackets and caps, prints on T-shirts and vests — [Optimum BHP Warsaw](https://optimumbhp.pl/Odziez-robocza-z-logo-Warszawa)
+- Sepi-Nadruki.pl — ul. Planetowa 28, Warsaw; computer embroidery and prints on clothing (directory listing, no prices or terms shown) — [Oferteo, Sepi-Nadruki](https://www.oferteo.pl/sepi-nadruki-pl/firma/132033)
+- Benchmark for lead time: a public-sector contract for logo-marked workwear set delivery at no more than 30 calendar days from the order — [gov.pl contract annex](https://www.gov.pl/attachment/eade9c9c-427d-4434-9d41-2c475ad96417)
 - Sewteam — company clothing and advertising (Warsaw pages); marking of stock models from European warehouses takes 7–14 working days — [Sewteam](https://sewteam.pl/odziez-reklamowa/)
 
 **Rest of Poland, shipping to Warsaw**
@@ -344,7 +346,7 @@ Warsaw has local one-stop options (LOGO, Na Pokaz, ATBS, ORFI, NeoNadruki), but 
 - Ordering one size run of samples first (one piece each of S–XXL in the chosen T-shirt, polo, hoodie, trousers) costs about 700–900 zł netto and avoids returns of decorated goods, which are normally non-returnable (general trade practice, not sourced).
 
 ### Gaps
-- ORFI's street address, and minimum order and lead time for most Warsaw suppliers, were not in the extracts.
+- ORFI's street address, and minimum order and lead time for LOGO, ATBS, Na Pokaz and Optimum BHP, were not in the extracts; two dedicated searches on 26.12.2026 returned nothing for ATBS and LOGO. These must be asked by phone or e-mail.
 - No supplier was confirmed to offer a logged-in reorder portal; Lynka's and OpenHaft's online tools are quote/configurator pages.
 - None of the listed suppliers' quotes for this exact kit exist yet; all per-piece decoration figures are list prices.
 
